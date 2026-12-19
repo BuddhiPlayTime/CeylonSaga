@@ -1,0 +1,178 @@
+// Both river meshes and placement checks use these bank positions.
+function river(side,z){
+  const bend=3.1*Math.sin(z*.089+side)+1.25*Math.sin(z*.21);
+  const width=4.3+.65*Math.cos(z*.14+side);
+  const center=side*(63+bend);
+  // Keep the western channel beyond the western meadow.
+  return {x:side<0?Math.min(center,-58-width):center,width};
+}
+function touchesRiver(x,z,w,d){
+  if(Math.abs(x)+w<52)return false;
+  for(let row=Math.floor(z-d);row<=Math.ceil(z+d);row++){
+    const bank=river(Math.sign(x),row);
+    if(Math.abs(x-bank.x)<=w+bank.width+.65)return true;
+  }
+  return false;
+}
+function createRivers(scene){
+  const positions=[],colors=[],indices=[];
+  const bands=[[-1.1,0xb38c54],[-1,0xe3bf81],[-.94,0x72d1bd],[-.71,0x2aabaa],
+    [-.35,0x127c93],[.28,0x126f89],[.73,0x2aabaa],[.94,0x72d1bd],[1,0xe3bf81],[1.1,0xb38c54]];
+  for(const side of [-1,1]){
+    for(let z=-104;z<=104;z++){
+      const {x,width}=river(side,z);
+      for(let j=0;j<bands.length;j++){
+        const [offset,color]=bands[j],i=positions.length/3;
+        positions.push(x+offset*width,.045,z);
+        colors.push(...new T.Color(color).toArray());
+        if(z>-104&&j>0){
+          const a=i-bands.length;
+          indices.push(a-1,i-1,i,a-1,i,a);
+        }
+      }
+      const next=river(side,z+1);
+      const angle=Math.atan(next.x-x);
+      for(let k=0;k<2;k++){
+        add(cube,0x82d7cf,x+(random()-.5)*width*1.55,.056,z+random(),.05,.014,.35+random(),angle);
+      }
+      for(const edge of [-1,1]){
+        const bx=x+edge*width;
+        if(random()<.42){
+          const r=.18+random()*.36;
+          add(leaf,0x81796a,bx,.07,z,r,r*.68,r*1.45,angle);
+        }else if(random()<.35){
+          for(let k=0;k<5;k++)add(pole,0x81a343,bx+random()*.36,.3,z+random()*.4,.055,.6+random()*.6,.055,angle,k*.13-.26);
+        }
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const water=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.55}));
+  water.receiveShadow=true;
+  scene.add(water);
+}
+
+// Bake the terrain once. The same path mask keeps grass off the roads.
+function createTerrain(scene){
+  const size=2048, extent=208, scale=size/extent;
+  let state=537;
+  function rand(){
+    state=Math.imul(1664525,state)+1013904223|0;
+    return (state>>>0)/4294967296;
+  }
+  const grid=Float32Array.from({length:65536},rand);
+  function mix(a,b,t){return a+(b-a)*t;}
+  function smooth(t){
+    t=Math.max(0,Math.min(1,t));
+    return t*t*(3-2*t);
+  }
+  function noise(x,y){
+    const i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j);
+    const k=(i+j*256)&65535;
+    return mix(mix(grid[k],grid[(k+1)&65535],u),
+               mix(grid[(k+256)&65535],grid[(k+257)&65535],u),v);
+  }
+  const roads=new Float32Array(size*size).fill(4);
+  function trail(points,width){
+    const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)));
+    for(const p of curve.getSpacedPoints(1100)){
+      const cx=size/2+p.x*scale,cy=size/2-p.z*scale;
+      const r=Math.ceil((width+1.6)*scale);
+      for(let y=Math.floor(cy)-r;y<=cy+r;y++){
+        for(let x=Math.floor(cx)-r;x<=cx+r;x++){
+          const d=Math.sqrt((x-cx)**2+(y-cy)**2)/scale-width;
+          roads[y*size+x]=Math.min(roads[y*size+x],d);
+        }
+      }
+    }
+  }
+  trail([[-60,45],[-20,16],[-4,4],[6,-3],[13,-21],[20,-65]],2.1);
+  trail([[-51,-15],[-19,-6],[-4,4],[13,8],[56,34]],1.42);
+
+  const pixels=new Uint8ClampedArray(size*size*4);
+  const shade=[77,97,42],sunlit=[128,144,60],soil=[174,133,55],sand=[195,151,75];
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=y*size+x;
+    const broad=noise(x/135,y/135),patch=noise(x/48,y/48),fine=noise(x/10,y/10);
+    const green=smooth(.5*broad+.32*patch+.18*fine);
+    const grain=rand()-.5;
+    const edge=roads[i]+(patch-.5)*.36;
+    // Broad dry patches fade into olive grass before reaching the paths.
+    const dryness=.68*noise(x/154+31,y/154+17)+.24*patch+.08*fine;
+    const exposed=smooth((dryness-.34)/.4);
+    const path=1-smooth((edge+1.1)/3.1);
+    const cloud=smooth((noise(x/195,y/195)-.42)*2.1);
+    const detail=grain*3+(fine-.5)*12+(noise((x+y*.6)/4,y/3)-.5)*7;
+    for(let c=0;c<3;c++){
+      const meadow=mix(mix(shade[c],sunlit[c],green),soil[c],exposed);
+      const base=mix(meadow,sand[c]+(patch-.5)*10,path);
+      pixels[4*i+c]=base*(1-cloud*(.14-c*.025))+detail;
+    }
+    pixels[4*i+3]=255;
+  }
+  const texture=new T.DataTexture(new Uint8Array(pixels.buffer),size,size);
+  texture.colorSpace=T.SRGBColorSpace;
+  texture.generateMipmaps=true;
+  texture.minFilter=T.LinearMipmapLinearFilter;
+  texture.magFilter=T.LinearFilter;
+  texture.needsUpdate=true;
+  const ground=new T.Mesh(new T.PlaneGeometry(extent,extent),
+    new T.MeshStandardMaterial({map:texture,roughness:1}));
+  ground.rotation.x=-Math.PI/2;
+  ground.position.y=-.05;
+  ground.receiveShadow=true;
+  scene.add(ground);
+
+  // Small clusters of tapered blades with darker roots and lime tips.
+  const vertices=[],colors=[],tufts=[];
+  for(let i=0;i<7400;i++){
+    const x=rand()*152-76,z=rand()*152-76;
+    if(touchesRiver(x,z,.35,0))continue;
+    const index=Math.floor(size/2-z*scale)*size+Math.floor(size/2+x*scale);
+    if(roads[index]<.65||pixels[index*4]>pixels[index*4+1]+5||noise(x/4,z/4)<.38)continue;
+    const h=.09+rand()*.18;
+    tufts.push({x,z,start:vertices.length/3});
+    for(let j=0;j<5;j++){
+      const a=j*2.4+x,dx=Math.cos(a),dz=Math.sin(a);
+      const u=x+dx*.085,v=z+dz*.085;
+      vertices.push(u-dz*.055,-.05,v+dx*.055,u+dz*.055,-.05,v-dx*.055,
+                    u+dx*h*.55,h*(.55+rand()*.45),v+dz*h*.55);
+      colors.push(.08,.105,.019,.12,.155,.025,.22+rand()*.08,.34,.042);
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const grass=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+  grass.receiveShadow=true;
+  scene.add(grass);
+
+  return function paintFoundation({x,z,w,d}){
+    // Convert the rotated footprint to texture coordinates, including a soft apron.
+    const cx=size/2+x*scale,cy=size/2-z*scale;
+    const rx=(w+2)*scale,ry=(d+2)*scale;
+    const earth=[167,116,64];
+    for(let v=Math.floor(cy-ry);v<=cy+ry;v++){
+      for(let u=Math.floor(cx-rx);u<=cx+rx;u++){
+        const dx=Math.max(0,Math.abs(u-cx)/scale-w);
+        const dz=Math.max(0,Math.abs(v-cy)/scale-d);
+        const edge=Math.hypot(dx,dz)+.38*(noise(u/9,v/9)-.5);
+        const blend=1-smooth((edge-.48)/1.26);
+        const detail=18*(noise(u/15,v/15)-.5)+7*(noise(u/3,v/3)-.5);
+        const index=4*(v*size+u);
+        for(let c=0;c<3;c++)pixels[index+c]=mix(pixels[index+c],earth[c]+detail,blend);
+      }
+    }
+    texture.needsUpdate=true;
+    const indices=[];
+    for(const tuft of tufts){
+      if(Math.abs(tuft.x-x)<w+.65&&Math.abs(tuft.z-z)<d+.65)tuft.cleared=true;
+      if(!tuft.cleared)for(let i=0;i<15;i++)indices.push(tuft.start+i);
+    }
+    geometry.setIndex(indices);
+  };
+}

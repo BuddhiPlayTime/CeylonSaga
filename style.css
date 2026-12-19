@@ -1,0 +1,50 @@
+* { box-sizing: border-box; }
+html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: #17261d; color: #f5eed7; font-family: Georgia, serif; }
+canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+canvas.dragging { cursor: grabbing; }
+.hud { position: absolute; top: 18px; left: 20px; padding: 12px 17px; border: 1px solid #d7c08b88; border-radius: 8px; background: #17241edb; box-shadow: 0 4px 18px #0005; pointer-events: none; }
+h1 { margin: 0 0 5px; font-size: 24px; letter-spacing: .05em; }
+p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
+#build { position:absolute; bottom:16px; left:2%; max-width:96%; padding:10px; background:#14281ffa; border:1px solid #cfaf70; border-radius:12px; box-shadow:0 5px 20px #0006; }
+#build:not([hidden]) {display:flex;align-items:center;gap:14px}
+#portrait {width:110px;height:120px;border:1px solid #bc995d;border-radius:7px;background:radial-gradient(#888759,#263d32);cursor:default}
+.stats {min-width:164px;font:13px/1.7 Arial,sans-serif;color:#ded8bc}
+.stats strong {font:bold 20px Georgia;color:#ffe0a1}
+.stats b {float:right;color:#fff6dc}
+#activity {color:#bce39d}
+#progress {width:100%;height:8px;accent-color:#efc26b}
+.orders {border-left:1px solid #847951;padding:6px 0 6px 14px;text-align:center}
+@media(max-width:960px){
+  #build:not([hidden]) {flex-wrap:wrap;gap:6px;max-width:min(96%,580px)}
+  #portrait {width:76px;height:84px}
+  .stats {flex:1;line-height:1.35}
+  .orders {border:0;padding:0;width:100%}
+}
+#hint { font:14px/1.5 Arial,sans-serif; margin-bottom:9px; }
+.choices { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+button { background:#304939; color:#fff2cf; border:1px solid #847951; border-radius:6px; padding:10px 14px; font:bold 16px Georgia,serif; cursor:pointer; }
+button:hover { border-color:#ffe098; }
+button[aria-pressed=true] { background:#edcb81; color:#233228; }
+canvas.building { cursor:crosshair; }
+#stock { position:absolute; top:18px; right:20px; display:flex; padding:6px; background:#14281ff5; border:1px solid #cfaf70; border-radius:10px; box-shadow:0 4px 18px #0005; }
+#stock .resource { display:grid; gap:4px; min-width:88px; text-align:center; font:13px Arial,sans-serif; color:#ded8bc; padding:5px; }
+#stock strong { color:#fff1c5; font: bold 21px Georgia,serif; font-variant-numeric:tabular-nums; }
+#stock small { color:#b8df98; }
+.cost { display:block; margin-top:6px; font:12px Arial,sans-serif; }
+.short { color:#ffad94; font-weight:bold; }
+.choices button:disabled { background:#252f29; cursor:not-allowed; color:#c2bcab; }
+@media(max-width:850px){
+  .hud {display:none}
+  #stock {top:8px; right:2%; width:96%}
+  #stock .resource {min-width:0; flex:1; font-size:12px; padding:3px 0}
+  .choices button {padding:7px; font-size:14px}
+}
+#buildingPanel {position:absolute;left:2%;bottom:16px;width:min(390px,96vw);padding:16px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
+#buildingName {margin:0 0 6px;font-size:21px;color:#ffe0a1}
+#closeBuilding {float:right;padding:3px 9px}
+#buildingInfo {line-height:1.6}
+#crew div {display:flex;align-items:center;justify-content:space-between;border-top:1px solid #84795188;margin-top:10px;padding-top:9px;font:14px/1.5 Arial,sans-serif}
+#crew small {display:block;color:#bce39d}
+#crew button {padding:7px 12px;font-size:14px}
+#crew button:disabled {opacity:.55;cursor:default}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TalesOfLanka</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <canvas id="game" aria-label="TalesOfLanka game map"></canvas>
+    <div class="hud">
+      <h1>TalesOfLanka</h1>
+      <p>WASD move · Drag to pan · Scroll to zoom</p>
+      <p>Select a villager to build</p>
+    </div>
+    <section id="stock" aria-label="Gather resources"></section>
+    <section id="buildingPanel" hidden aria-label="Selected building">
+      <button id="closeBuilding" aria-label="Deselect building">×</button>
+      <h2 id="buildingName"></h2>
+      <p id="buildingInfo"></p>
+      <div id="crew"></div>
+    </section>
+    <section id="build" hidden aria-label="Selected villager">
+      <canvas id="portrait" width="220" height="240" aria-label="Villager portrait"></canvas>
+      <div class="stats">
+        <strong id="unitName"></strong>
+        <div id="activity"></div>
+        <progress id="progress" max="100" hidden></progress>
+        <div>Speed <b>5 units/s</b></div>
+        <div>Built <b id="built"></b></div>
+      </div>
+      <div class="orders">
+      <div id="hint" role="status">Choose a building to place</div>
+      <div class="choices">
+        <button data-kind="0">🏠 House</button>
+        <button data-kind="1">🌾 Granary</button>
+        <button data-kind="2">🗼 Watchtower</button>
+        <button data-kind="3">🪓 Lumber Camp</button>
+        <button data-kind="4">⛏ Stone Quarry</button>
+        <button id="cancel" hidden>Cancel</button>
+      </div>
+      </div>
+    </section>
+  </main>
+  <script src="build/three.min.js"></script>
+  <script src="terrain.js"></script>
+  <script src="build/trees.js"></script>
+  <script src="forest.js"></script>
+  <script src="build/villager.js"></script>
+  <script src="build/villager-textures.js"></script>
+  <script src="villagers.js"></script>
+  <script src="paddies.js"></script>
+  <script src="buildings.js"></script>
+  <script src="build/granary.js"></script>
+  <script src="granary.js"></script>
+  <script src="build/house.js"></script>
+  <script src="build/lumbercamp.js"></script>
+  <script src="lumbercamp.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
