@@ -132,8 +132,8 @@ function frame(now){
     const step=dt*span*.52/Math.hypot(x,z);
     move(x*step,z*step);
   }
-  const growing=growPaddies(dt);
-  advanceVillagers(dt);
+  const growing=!scouting&&growPaddies(dt);
+  if(!scouting)advanceVillagers(dt);
   for(const unit of allUnits())animateUnit(unit,dt);
   if(dirty||villagers.length||growing){
     if(selected)updatePanel();
@@ -177,6 +177,7 @@ addEventListener('keyup',e=>keys.delete(e.code));
 function release(){selectionBox.hidden=true;drag=null;canvas.classList.remove('dragging');}
 addEventListener('blur',()=>{keys.clear();edgePointer=null;canvas.classList.remove('pan');release();});
 canvas.onpointerdown=e=>{
+  if(scouting&&!keys.has('Space'))return;
   if(e.button!==0||!e.isPrimary)return;
   drag={start:e,last:e,moved:false,pan:keys.has('Space')};
   canvas.setPointerCapture(e.pointerId);
@@ -428,15 +429,18 @@ buttons.forEach((button,i)=>{
 addEventListener('blur',()=>{if(placement)choose(null);});
 canvas.onpointerleave=()=>{pointer=null;dirty=true;};
 canvas.oncontextmenu=e=>{
+  if(scouting)return e.preventDefault();
   e.preventDefault();
   if(kind!==null)choose(null);
   else if(selection.length)orderGroup(e);
 };
 addEventListener('keydown',e=>{
+  if(scouting){if(e.code==='Escape')returnHome();return;}
   if(e.code==='Escape'){if(kind===null)selectVillager(null);choose(null);}
   if(e.code==='KeyR'&&!e.repeat){turn=(turn+1)%4;dirty=true;}
 });
 canvas.onpointerup=e=>{
+  if(scouting)return;
   if(e.button!==0||drag?.last.pointerId!==e.pointerId||drag.pan)return;
   if(drag.moved){
     if(kind===null){

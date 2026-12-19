@@ -121,7 +121,7 @@ function restoreGame(data){
 
 let savesReady=false;
 function saveGame(){
-  if(savesReady)queueCloudSave(snapshot());
+  if(savesReady&&!scouting)queueCloudSave(snapshot());
 }
 function startVillage(data){
   if(data)restoreGame(data);

@@ -12,6 +12,11 @@
     return;
   }
   let owner=null,active=false,pending=null,writing=null,lastSave=null;
+  window.fetchScoutBase=async token=>{
+    const {data,error}=await client.rpc('scout_base',{after_base:token});
+    if(error)throw error;
+    return data;
+  };
   const table=()=>client.from('player_saves');
   function fail(error){
     status(error.message||'Could not load your village.');
@@ -65,11 +70,8 @@
       active=true;
       notice(data?'Cloud village loaded.':'Creating your village…');
       startVillage(data?.save_data);
-      el('accountButton').textContent='☁ '+user.email;
-      try{
-        const previous=localStorage.getItem('TalesOfLanka.browser-owner.v1');
-        el('importLocalSave').hidden=!!(previous&&previous!==owner)||!localStorage.getItem(saveKey);
-      }catch{}
+      el('accountEmailDisplay').textContent=user.email;
+      el('accountButton').title='Account · '+user.email;
       gate.hidden=true;
       main.hidden=false;
       resize();
@@ -109,16 +111,6 @@
     const panel=el('accountPanel');
     panel.hidden=!panel.hidden;
     el('accountButton').setAttribute('aria-expanded',String(!panel.hidden));
-  };
-  el('importLocalSave').onclick=()=>{
-    if(!active||!confirm('Replace your cloud village with the previous save on this browser?'))return;
-    const current=snapshot();
-    try{
-      restoreGame(JSON.parse(localStorage.getItem(saveKey)));
-      ensurePalace();
-      localStorage.setItem('TalesOfLanka.browser-owner.v1',owner);
-      saveGame();
-    }catch(error){restoreGame(current);notice(error.message)}
   };
   logout.onclick=el('signOutButton').onclick=async()=>{
     if(active){

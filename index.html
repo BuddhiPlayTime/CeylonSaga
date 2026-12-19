@@ -32,14 +32,21 @@
       <p>WASD or edges to move · Scroll to zoom</p>
       <p>Drag to select · Space + drag to pan</p>
     </div>
+    <button id="findBase">⚑ Find Base</button>
+    <section id="scoutBar" hidden aria-label="Scouting">
+      <strong>Scouting · Read only</strong>
+      <button id="nextBase">Next Base</button>
+      <button id="returnHome">Return Home</button>
+    </section>
+    <p id="scoutNotice" role="status"></p>
     <section id="stock" aria-label="Gather resources"></section>
     <button id="settingsButton" aria-expanded="false" aria-controls="graphicsPanel">⚙ Settings</button>
-    <button id="accountButton" aria-controls="accountPanel" aria-expanded="false">☁ Cloud save</button>
+    <button id="accountButton" aria-label="Account" title="Account" aria-controls="accountPanel" aria-expanded="false">👤</button>
     <section id="accountPanel" hidden>
-      <h2>Cloud save</h2>
-      <p id="cloudStatus" role="status"></p>
+      <h2>Account</h2>
+      <p id="accountEmailDisplay"></p>
+      <p id="cloudStatus" role="status" aria-live="polite"></p>
       <div id="accountActions">
-        <button id="importLocalSave" hidden>Import previous browser village</button>
         <button id="signOutButton">Sign out</button>
       </div>
     </section>
@@ -132,6 +139,7 @@
   <script src="build/barrack.js"></script>
   <script src="game.js"></script>
   <script src="saves.js"></script>
+  <script src="scout.js"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js"></script>

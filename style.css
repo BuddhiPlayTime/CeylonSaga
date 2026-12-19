@@ -97,9 +97,10 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #groupPanel p {margin-top:6px}
 
 #accountButton,#accountPanel {position:absolute;right:2%;z-index:6;background:#14281ff5;border:1px solid #cfaf70;box-shadow:0 4px 16px #0005}
-#accountButton {top:140px;padding:7px 12px;font-size:14px;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+#accountButton {top:140px;width:38px;height:36px;padding:0;font-size:19px}
 #accountPanel {top:180px;width:min(300px,96vw);padding:16px;border-radius:10px}
 #accountPanel h2 {margin:0 0 8px;color:#ffe0a1;font-size:20px}
+#accountEmailDisplay {overflow-wrap:anywhere;color:#ffe0a1;font-size:14px}
 #accountPanel p {line-height:1.5;margin-bottom:12px}
 #accountPanel label {display:block;margin:10px 0;font:13px Arial,sans-serif}
 #accountPanel input {display:block;width:100%;margin-top:5px;background:#e9e6d9;color:#17261d;border:1px solid #847951;border-radius:5px;padding:8px;font-size:15px}
@@ -116,3 +117,12 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #loginCard button {width:100%;margin:10px 0 0;padding:12px;font-size:16px}
 #loginCard button[type=submit] {background:#edcb81;color:#17261d}
 #loginCard button:disabled {opacity:.6}
+
+#findBase,#scoutBar,#scoutNotice {position:absolute;bottom:18px;right:2%;background:#14281ff5;color:#ffe1a0;border:1px solid #cfaf70;border-radius:10px;box-shadow:0 4px 16px #0005}
+#scoutBar:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px;padding:12px;max-width:96vw}
+#scoutBar strong {padding:0 8px}
+#returnHome,#findBase {background:#edcb81;color:#17261d}
+#scoutNotice {bottom:104px;max-width:96vw;padding:10px;pointer-events:none}
+#scoutNotice:empty,main.scouting #stock,main.scouting .hud,main.scouting #findBase {display:none}
+#nextBase:disabled,#findBase:disabled {opacity:.65;cursor:wait}
+main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #findBase {bottom:auto;top:188px}
