@@ -4,6 +4,8 @@ function spawnVillager(x,z){
   unit.route=[];
   unit.phase=0;
   unit.built=0;
+  unit.job=null;
+  unit.work=null;
   function part(geometry,tint,x,y,z){
     const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({color:tint}));
     mesh.position.set(x,y,z);

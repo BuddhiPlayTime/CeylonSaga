@@ -190,46 +190,13 @@ const models=buildings.map(()=>new T.Group());
 models[0].add(createHouse());
 models[1].add(createGranary());
 flush(models[1]);
-for(const x of [-1.4,1.4]) for(const z of [-1.4,1.4]){
-  add(cube,0x72432a,x,4,z,.32,8,.32);
-}
-for(const y of [1,3,5.5,6.5]) for(const s of [-1,1]){
-  add(cube,0xad7039,0,y,s*1.4,3,.19,.2);
-  add(cube,0xad7039,s*1.4,y,0,.2,.19,3);
-}
-add(cube,0x945031,0,5.2,0,3.9,.4,3.9);
-for(let i=0;i<4;i++){
-  const a=i*Math.PI/2;
-  for(const sign of [-1,1])add(cube,0x865032,1.4*Math.sin(a),2.67,1.4*Math.cos(a),5.48,.22,.17,a,sign*.99);
-  add(cube,0x194661,1.84*Math.sin(a),5.98,1.84*Math.cos(a),3.86,1.07,.17,a);
-  add(cube,0xf3b24b,1.84*Math.sin(a),6.51,1.84*Math.cos(a),4,.14,.23,a);
-}
-add(cube,0x293e47,0,7.79,0,4.52,.25,4.52);
-add(roof,0x236078,0,8.7,0,3.2,1.8,3.2);
-add(cube,0xe9aa44,0,9.63,0,1.15,.19,1.15);
-add(pole,0x4c3431,0,10.58,0,.08,2,.08);
-add(cube,0xbe4126,.89,10.96,0,1.78,.95,.09);
-add(cube,0xffc856,.55,10.96,0,.22,.97,.1);
-flush(models[2]);
+models[2].add(createWatchtower());
+
 
 models[3].add(createLumberCamp());
 
-// Mason's yard with a timber lifting frame and suspended stone block.
-add(cube,0x797365,0,.12,0,7.7,.26,6.7);
-for(const x of [-2.9,1.2]){
-  for(const side of [-1,1]){
-    add(cube,0x885332,x,2.4,side*1.18,.36,5.4,.36,Math.PI/2,-side*.46);
-    add(cube,0x505762,x,.54,side*2.14,.75,.78,.85);
-  }
-}
-add(cube,0x693e26,-.65,4.94,0,6.4,.48,.54);
-add(round,0xe1a43c,-.82,4.78,0,.54,.72,.54,0,Math.PI/2);
-for(const x of [-1.44,-.2])add(pole,0xc69a55,x,3.12,0,.057,3.5,.057);
-add(cube,0xb8bec5,-.82,1.71,0,1.94,1.12,1.4);
-for(let j=0;j<3;j++)for(let k=0;k<4-j;k++){
-  add(cube,(k+j)%2?0x758397:0xa1abb7,2.79,.65+j*.8,-2.2+k*1.49+j*.74,1.62,.76,1.42);
-}
-flush(models[4]);
+models[4].add(createStoneQuarry());
+
 
 const placed=[];
 const villagers=[spawnVillager(-3,2),spawnVillager(0,3),spawnVillager(3,2)];
@@ -267,7 +234,8 @@ function updateStock(){
   });
 }
 updateStock();
-const hint=document.querySelector('#hint'),cancel=document.querySelector('#cancel');
+const hint=document.querySelector('#hint');
+let placement=null;
 const pad=new T.Mesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:.66}));
 scene.add(pad);
 let kind=null,pointer=null,turn=0;
@@ -278,7 +246,12 @@ function choose(next){
   turn=0;
   if(kind!==null)scene.add(models[kind]);
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===kind));
-  cancel.hidden=kind===null;
+  if(next===null&&placement){
+    const {button,id}=placement;
+    placement=null;
+    if(button.hasPointerCapture(id))button.releasePointerCapture(id);
+  }
+  document.body.classList.toggle('placing',kind!==null);
   canvas.classList.toggle('building',kind!==null);
   dirty=true;
 }
@@ -292,7 +265,7 @@ function blocked(x,z,w,d){
 function preview(){
   pad.visible=false;
   if(kind===null){
-    hint.textContent=selected?.job?'Assigned to '+selected.job.name+' · Select another villager':'Right-click to move · Choose a building';
+    hint.textContent=selected?.job?'Assigned to '+selected.job.name+' · Select another villager':'Right-click to move · Drag a building onto the map';
     if(selected?.unreachable)hint.textContent='No clear route · Right-click open ground';
     if(selected?.work)hint.textContent='Assigned to '+selected.work.camp.name+' · Select the building to manage workers';
     return;
@@ -300,7 +273,7 @@ function preview(){
   const model=models[kind];
   model.visible=!!pointer;
   if(!pointer){
-    hint.textContent='Point at the map · R rotates · Esc cancels';
+    hint.textContent='Drag onto the map · R rotates · Esc cancels';
     return;
   }
   const x=Math.round(focus.x+(pointer.clientX-innerWidth/2)*span/innerHeight);
@@ -316,12 +289,37 @@ function preview(){
   pad.material.color.setHex(invalid?0xff3020:0x32ff87);
   const site={x,z,w,d,core:kind===1?3:null};
   const clearing=!invalid&&trees.some(tree=>overlapsTree(tree,site));
-  hint.textContent=(invalid?'Blocked · Find clear ground':clearing?'Click to clear trees and build':'Click to place')+' · R rotates · Esc cancels';
+  hint.textContent=(invalid?'Blocked · Find clear ground':clearing?'Release to clear trees and build':'Release to build')+' · R rotates · Esc cancels';
   if(kind===1&&!invalid)hint.textContent='Granary + 4 rice paddies · Clears vegetation · R rotates · Esc cancels';
   if(!invalid)return site;
 }
-buttons.forEach((b,i)=>b.onclick=()=>choose(kind===i?null:i));
-cancel.onclick=()=>choose(null);
+buttons.forEach((button,i)=>{
+  button.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0||placement||button.disabled||!selected||selected.job||selected.work)return;
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    placement={button,id:e.pointerId,x:e.clientX,y:e.clientY};
+    pointer=null;
+    choose(i);
+  };
+  function track(e){
+    if(placement?.id!==e.pointerId)return false;
+    const moved=Math.hypot(e.clientX-placement.x,e.clientY-placement.y)>=5;
+    pointer=moved&&document.elementFromPoint(e.clientX,e.clientY)===canvas?e:null;
+    dirty=true;
+    return true;
+  }
+  button.onpointermove=track;
+  button.onpointerup=e=>{
+    if(!track(e))return;
+    if(pointer&&e.button===0)placeBuilding();
+    if(placement)choose(null);
+  };
+  button.onlostpointercapture=button.onpointercancel=e=>{
+    if(placement?.id===e.pointerId)choose(null);
+  };
+});
+addEventListener('blur',()=>{if(placement)choose(null);});
 canvas.onpointerleave=()=>{pointer=null;dirty=true;};
 canvas.oncontextmenu=e=>{
   e.preventDefault();
@@ -334,13 +332,12 @@ addEventListener('keydown',e=>{
 });
 canvas.onpointerup=e=>{
   if(e.button!==0||drag?.last.pointerId!==e.pointerId||drag.moved)return;
-  if(kind===null){
-    const unit=pickVillager(e);
-    selectVillager(unit);
-    if(!unit)selectBuilding(pickBuilding(e));
-    return;
-  }
-  pointer=e;
+  if(placement)return;
+  const unit=pickVillager(e);
+  selectVillager(unit);
+  if(!unit)selectBuilding(pickBuilding(e));
+};
+function placeBuilding(){
   const site=preview();
   if(!selected||selected.job||selected.work||!site||!affordable(kind))return;
   // Reserve temporarily so paths account for the new footprint.
@@ -371,5 +368,8 @@ canvas.onpointerup=e=>{
   updateStock();
   renderer.shadowMap.needsUpdate=true;
   choose(null);
+  saveGame();
 };
+
+
 

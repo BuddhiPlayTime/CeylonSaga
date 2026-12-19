@@ -202,6 +202,10 @@ function advanceHarvest(unit,dt){
   work.timer=0;
   work.carrying=true;
   work.state='Delivering 10 '+work.camp.resource.toLowerCase();
+  showLoad(unit,mining);
+  assignRoute(unit,route);
+}
+function showLoad(unit,mining){
   if(mining&&!unit.stoneLoad){
     unit.stoneLoad=new T.Group();
     for(let j=0;j<3;j++){
@@ -223,5 +227,4 @@ function advanceHarvest(unit,dt){
   }
   unit.cargo=mining?unit.stoneLoad:unit.logs;
   unit.cargo.visible=true;
-  assignRoute(unit,route);
 }

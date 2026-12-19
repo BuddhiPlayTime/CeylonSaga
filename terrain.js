@@ -151,7 +151,16 @@ function createTerrain(scene){
   grass.receiveShadow=true;
   scene.add(grass);
 
-  return function paintFoundation({x,z,w,d}){
+  const original=pixels.slice();
+  return function paintFoundation(site){
+    if(!site){
+      pixels.set(original);
+      texture.needsUpdate=true;
+      for(const tuft of tufts)tuft.cleared=false;
+      geometry.setIndex(null);
+      return;
+    }
+    const {x,z,w,d}=site;
     // Convert the rotated footprint to texture coordinates, including a soft apron.
     const cx=size/2+x*scale,cy=size/2-z*scale;
     const rx=(w+2)*scale,ry=(d+2)*scale;

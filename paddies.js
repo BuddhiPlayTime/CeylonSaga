@@ -27,7 +27,7 @@ function beginPlanting(unit,job){
   job.planting=1;
   job.duration=1.6;
   job.elapsed=0;
-  routeTo(unit,site.fields[0]);
+  if(unit)routeTo(unit,site.fields[0]);
 }
 
 function plantPaddy(unit,job,dt){
@@ -102,6 +102,10 @@ function harvestRice(unit,dt){
   work.node=null;
   work.carrying=true;
   work.state='Delivering 10 food';
+  showRice(unit);
+  assignRoute(unit,route);
+}
+function showRice(unit){
   if(!unit.rice){
     unit.rice=new T.Group();
     for(let k=-2;k<=2;k++){
@@ -114,5 +118,4 @@ function harvestRice(unit,dt){
   }
   unit.cargo=unit.rice;
   unit.cargo.visible=true;
-  assignRoute(unit,route);
 }

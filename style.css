@@ -48,3 +48,5 @@ canvas.building { cursor:crosshair; }
 #crew small {display:block;color:#bce39d}
 #crew button {padding:7px 12px;font-size:14px}
 #crew button:disabled {opacity:.55;cursor:default}
+[data-kind] { touch-action:none; user-select:none; cursor:grab; }
+body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
