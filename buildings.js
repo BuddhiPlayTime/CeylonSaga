@@ -1,4 +1,39 @@
 let selectedBuilding=null,outline=null;
+const maxHealth=[500,700,1000,600,800];
+let buildingRenderer;
+function drawBuildingPortrait(site,retries=10){
+  if(selectedBuilding!==site)return;
+  const model=models[site.kind].clone();
+  model.visible=true;
+  model.position.set(0,0,0);
+  model.rotation.set(0,0,0);
+  const canvas=document.querySelector('#buildingPortrait');
+  buildingRenderer??=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+  const stage=new T.Scene();
+  const sun=new T.DirectionalLight(0xffe5bb,2.6);
+  sun.position.set(-4,7,5);
+  stage.add(model,sun,new T.HemisphereLight(0xfffaff,0xe5c697,1.65));
+  const center=new T.Box3().setFromObject(model).getCenter(new T.Vector3());
+  const view=new T.OrthographicCamera(-1,1,1,-1,.1,80);
+  view.position.copy(center).add(new T.Vector3(10,9,22));
+  view.lookAt(center);
+  view.updateMatrixWorld();
+  const bounds=new T.Box3();
+  let waiting=false;
+  model.traverse(m=>{
+    if(!m.isMesh)return;
+    if(m.material.map&&!m.material.map.image)waiting=true;
+    const matrix=new T.Matrix4().multiplyMatrices(view.matrixWorldInverse,m.matrixWorld);
+    const points=m.geometry.attributes.position,p=new T.Vector3();
+    for(let i=0;i<points.count;i++)bounds.expandByPoint(p.fromBufferAttribute(points,i).applyMatrix4(matrix));
+  });
+  const size=bounds.getSize(new T.Vector3()),mid=bounds.getCenter(new T.Vector3());
+  const ratio=canvas.width/canvas.height,h=Math.max(size.x/ratio,size.y)*.56;
+  Object.assign(view,{left:mid.x-h*ratio,right:mid.x+h*ratio,top:mid.y+h,bottom:mid.y-h});
+  view.updateProjectionMatrix();
+  buildingRenderer.render(stage,view);
+  if(waiting&&retries)setTimeout(()=>drawBuildingPortrait(site,retries-1),300);
+}
 const buildingPanel=document.querySelector('#buildingPanel');
 const crew=document.querySelector('#crew');
 document.querySelector('#closeBuilding').onclick=()=>selectBuilding(null);
@@ -18,6 +53,7 @@ function selectBuilding(site){
   dirty=true;
   if(outline)outline.visible=false;
   if(!site)return;
+  drawBuildingPortrait(site);
   if(!outline){
     outline=new T.Group();
     const gold=new T.MeshBasicMaterial({color:0xffdc72});
@@ -58,6 +94,10 @@ function updateBuildingPanel(){
   const site=selectedBuilding;
   const info=document.querySelector('#buildingInfo');
   const job=site.builder?.job;
+  const bar=document.querySelector('#buildingHealth');
+  bar.max=maxHealth[site.kind];
+  bar.value=site.health;
+  document.querySelector('#buildingHP').textContent=site.health+' / '+bar.max;
   crew.hidden=!!job;
   if(job){
     if(job.planting){

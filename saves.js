@@ -7,8 +7,8 @@ function snapshot(){
     version:1,resources:{...supplies},camera:[focus.x,focus.z,span],
     removed:trees.flatMap((tree,i)=>tree.cleared?[i]:[]),
     deposits:stones.map(s=>s.loads),
-    sites:placed.map(({kind,x,z,w,d,core,delivered,model,fields})=>({
-      kind,x,z,w,d,core,delivered,angle:model.rotation.y,height:model.scale.y,
+    sites:placed.map(({kind,x,z,w,d,core,delivered,model,fields,health})=>({
+      kind,x,z,w,d,core,delivered,health,angle:model.rotation.y,height:model.scale.y,
       fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible}))
     })),
     units:villagers.map(({position,rotation,route,built,job,work})=>({
@@ -55,6 +55,7 @@ function restoreGame(data){
     model.rotation.y=angle;
     model.scale.y=height;
     const site={...saved,name,resource,model};
+    site.health??=Math.max(1,Math.round(maxHealth[site.kind]*(height-.06)/.94));
     placed.push(site);
     scene.add(model);
     paintFoundation(site);

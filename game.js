@@ -364,7 +364,7 @@ function placeBuilding(){
   selected.unreachable=false;
   const {name,duration}=buildings[kind];
   selected.job={site,model,name,duration,elapsed:0};
-  Object.assign(site,{model,name,kind,resource:buildings[kind].resource,builder:selected,delivered:0});
+  Object.assign(site,{model,name,kind,resource:buildings[kind].resource,builder:selected,delivered:0,health:1});
   updateStock();
   renderer.shadowMap.needsUpdate=true;
   choose(null);

@@ -16,9 +16,14 @@
     </div>
     <section id="stock" aria-label="Gather resources"></section>
     <section id="buildingPanel" hidden aria-label="Selected building">
-      <button id="closeBuilding" aria-label="Deselect building">×</button>
-      <h2 id="buildingName"></h2>
-      <p id="buildingInfo"></p>
+      <canvas id="buildingPortrait" width="220" height="240" aria-label="Building portrait"></canvas>
+      <div class="buildingStats">
+        <button id="closeBuilding" aria-label="Deselect building">×</button>
+        <h2 id="buildingName"></h2>
+        <div class="healthLabel">Health <b id="buildingHP"></b></div>
+        <progress id="buildingHealth" aria-label="Building health"></progress>
+        <p id="buildingInfo"></p>
+      </div>
       <div id="crew"></div>
     </section>
     <section id="build" hidden aria-label="Selected villager">

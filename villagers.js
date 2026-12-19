@@ -244,6 +244,7 @@ function advanceBuild(unit,dt){
   unit.rotation.y=Math.atan2(job.site.x-unit.position.x,job.site.z-unit.position.z);
   unit.pose(.35*Math.sin(job.elapsed*9));
   job.model.scale.y=.06+.94*Math.min(1,job.elapsed/job.duration);
+  job.site.health=Math.max(1,Math.floor(maxHealth[job.site.kind]*Math.min(1,job.elapsed/job.duration)));
   if(job.elapsed<job.duration)return;
   if(job.site.resource==='Food'){
     beginPlanting(unit,job);

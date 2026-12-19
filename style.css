@@ -40,7 +40,19 @@ canvas.building { cursor:crosshair; }
   #stock .resource {min-width:0; flex:1; font-size:12px; padding:3px 0}
   .choices button {padding:7px; font-size:14px}
 }
-#buildingPanel {position:absolute;left:2%;bottom:16px;width:min(390px,96vw);padding:16px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
+#buildingPanel {position:absolute;left:2%;bottom:16px;max-width:96vw;padding:10px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
+#buildingPanel:not([hidden]) {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#buildingPortrait {width:110px;height:120px;cursor:default;border:1px solid #bc995d;border-radius:7px;background:radial-gradient(#888759,#263d32)}
+.buildingStats {width:256px;max-width:100%}
+.healthLabel {display:flex;justify-content:space-between;font:13px Arial;color:#dfedcf;clear:both}
+#buildingHealth {width:100%;height:12px;accent-color:#91ce60;margin:4px 0 7px}
+#crew:not(:empty):not([hidden]) {width:235px;border-left:1px solid #84795188;padding:0 10px 0 16px}
+@media(max-width:710px){
+  #buildingPanel {width:min(96vw,410px)}
+  #buildingPortrait {width:76px;height:84px}
+  .buildingStats {flex:1}
+  #crew:not(:empty):not([hidden]) {width:100%;border:0;padding:0}
+}
 #buildingName {margin:0 0 6px;font-size:21px;color:#ffe0a1}
 #closeBuilding {float:right;padding:3px 9px}
 #buildingInfo {line-height:1.6}
