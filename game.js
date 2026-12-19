@@ -1,6 +1,6 @@
 const T = THREE, canvas = document.querySelector('#game');
 const renderer = new T.WebGLRenderer({canvas, antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,.1,400);
@@ -504,3 +504,37 @@ function moveBuilding(site,target){
   selectBuilding(site);
   saveGame();
 }
+
+const graphicsPanel=document.querySelector('#graphicsPanel');
+const settingsButton=document.querySelector('#settingsButton');
+const quality=document.querySelector('#quality');
+function toggleSettings(open){
+  graphicsPanel.hidden=!open;
+  settingsButton.setAttribute('aria-expanded',String(open));
+}
+settingsButton.onclick=()=>toggleSettings(graphicsPanel.hidden);
+document.querySelector('#settingsDone').onclick=()=>toggleSettings(false);
+function applyQuality(value){
+  const level=['high','medium','low'].indexOf(value);
+  quality.value=value;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,[1.5,1,.7][level]));
+  const shadows=level!==2;
+  sun.castShadow=renderer.shadowMap.enabled=shadows;
+  if(sun.shadow.map){
+    sun.shadow.map.dispose();
+    sun.shadow.map=null;
+  }
+  const size=level===0?4096:1024;
+  sun.shadow.mapSize.set(size,size);
+  renderer.shadowMap.needsUpdate=true;
+  forest.setDetail(level);
+  scene.getObjectByName('Grass tufts').visible=level!==2;
+  resize();
+}
+quality.onchange=()=>{
+  applyQuality(quality.value);
+  try{localStorage.setItem('TalesOfLanka.graphics',quality.value)}catch{}
+};
+let preference;
+try{preference=localStorage.getItem('TalesOfLanka.graphics')}catch{}
+applyQuality(['low','medium'].includes(preference)?preference:'high');

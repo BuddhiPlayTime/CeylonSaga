@@ -59,6 +59,7 @@ function plantForest(scene,trees){
   const transform=new T.Object3D();
   const batches=[];
   const refreshers=[];
+  const detailChanges=[];
   dreamscapeTrees.forEach(({file,levels},variant)=>{
     const meshes=(lockTreesToLOD0?levels.slice(0,1):levels).map(decodeTree);
     const instances=trees.filter(t=>t.variant===variant);
@@ -86,6 +87,11 @@ function plantForest(scene,trees){
     });
     if(lockTreesToLOD0){
       const forest=batch(meshes[0]);
+      detailChanges.push(level=>{
+        const i=Math.min(level,levels.length-1);
+        forest.geometry=meshes[i]??=decodeTree(levels[i]);
+        forest.boundingSphere=null;
+      });
       function refresh(){
         forest.count=0;
         matrices.forEach((matrix,i)=>{
@@ -113,7 +119,7 @@ function plantForest(scene,trees){
     trees.forEach((tree,i)=>{tree.cleared=removed.has(i);tree.worker=null;});
     refreshers.forEach(refresh=>refresh());
   }
-  if(lockTreesToLOD0)return {update:()=>0,clear,fell,restore};
+  if(lockTreesToLOD0)return {update:()=>0,setDetail:level=>detailChanges.forEach(change=>change(level)),clear,fell,restore};
   let level=1;
   function update(span,focus,aspect){
     // Small dead bands prevent rapid switching near a zoom threshold.

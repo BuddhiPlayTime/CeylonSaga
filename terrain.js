@@ -149,6 +149,7 @@ function createTerrain(scene){
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   const grass=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
   grass.receiveShadow=true;
+  grass.name='Grass tufts';
   scene.add(grass);
 
   const original=pixels.slice();

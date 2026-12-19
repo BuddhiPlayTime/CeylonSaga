@@ -15,6 +15,17 @@
       <p>Select a villager to build</p>
     </div>
     <section id="stock" aria-label="Gather resources"></section>
+    <button id="settingsButton" aria-expanded="false" aria-controls="graphicsPanel">⚙ Settings</button>
+    <section id="graphicsPanel" hidden aria-label="Graphics settings">
+      <label for="quality">Graphics quality</label>
+      <select id="quality">
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <p>Low reduces resolution and tree detail, hides grass tufts and turns off shadows.</p>
+      <button id="settingsDone">Done</button>
+    </section>
     <section id="buildingPanel" hidden aria-label="Selected building">
       <canvas id="buildingPortrait" width="220" height="240" aria-label="Building portrait"></canvas>
       <div class="buildingStats">
