@@ -4,11 +4,12 @@ function sources(site){
 }
 function snapshot(){
   return {
+    trader:traderState(),
     version:1,resources:{...supplies},camera:[focus.x,focus.z,span],
     removed:trees.flatMap((tree,i)=>tree.cleared?[i]:[]),
     deposits:stones.map(s=>s.loads),
-    sites:placed.map(({kind,x,z,w,d,core,delivered,model,fields,health})=>({
-      kind,x,z,w,d,core,delivered,health,angle:model.rotation.y,height:model.scale.y,
+    sites:placed.map(({kind,x,z,w,d,core,delivered,model,fields,health,orders,visited})=>({
+      kind,x,z,w,d,core,delivered,health,orders,visited,angle:model.rotation.y,height:model.scale.y,
       fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible}))
     })),
     soldiers:soldiers.map(({position,rotation,route})=>({
@@ -111,6 +112,7 @@ function restoreGame(data){
     assignRoute(unit,saved.route.map(p=>({...p})));
     soldiers.push(unit);
   }
+  restoreTrader(data.trader);
   Object.assign(supplies,data.resources);
   [focus.x,focus.z,span]=data.camera;
   updateStock();

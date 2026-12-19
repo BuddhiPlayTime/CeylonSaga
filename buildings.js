@@ -1,5 +1,5 @@
 let selectedBuilding=null,outline=null;
-const maxHealth=[500,700,1000,600,800,2500,1200];
+const maxHealth=[500,700,1000,600,800,2500,1200,900];
 let buildingRenderer;
 function drawBuildingPortrait(site,retries=10){
   if(selectedBuilding!==site)return;
@@ -50,6 +50,7 @@ function pickBuilding(e){
 function selectBuilding(site){
   if(relocating)choose(null);
   selectedBuilding=site;
+  marketPanel.hidden=true;
   trainingMessage='';
   armyCommands.hidden=true;
   armyStatus.textContent='';
@@ -103,6 +104,7 @@ function updateBuildingPanel(){
     return;
   }
   if(!site.resource){
+    if(site.kind===marketKind){showMarket(site,info);return;}
     if(site.kind===barrackKind){
       armyCommands.hidden=false;
       info.textContent='Army · '+soldiers.length+' trained';

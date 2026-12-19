@@ -88,6 +88,10 @@
         <button id="trainSword"><span aria-hidden="true">⚔</span><span>Train Swordsman<small>25 Food · 10 Gold</small></span></button>
         <p id="armyStatus" role="status"></p>
       </section>
+      <section id="marketPanel" hidden aria-label="Market orders">
+        <h3>Market orders</h3>
+        <div id="orderList"></div>
+      </section>
       <div id="crew"></div>
     </section>
     <section id="build" hidden aria-label="Selected villager">
@@ -109,6 +113,7 @@
         <button data-kind="3">🪓 Lumber Camp</button>
         <button data-kind="4">⛏ Stone Quarry</button>
         <button data-kind="6">⚔ Barrack</button>
+        <button data-kind="7">🛒 Marketplace</button>
       </div>
       </div>
     </section>
@@ -137,7 +142,9 @@
   <script src="stonequarry.js"></script>
   <script src="build/royalpalace.js"></script>
   <script src="build/barrack.js"></script>
+  <script src="build/market.js"></script>
   <script src="game.js"></script>
+  <script src="market.js"></script>
   <script src="saves.js"></script>
   <script src="scout.js"></script>
   </template>

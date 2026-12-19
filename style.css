@@ -126,3 +126,11 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #scoutNotice:empty,main.scouting #stock,main.scouting .hud,main.scouting #findBase {display:none}
 #nextBase:disabled,#findBase:disabled {opacity:.65;cursor:wait}
 main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #findBase {bottom:auto;top:188px}
+
+#marketPanel {background:#0e211a;border:1px solid #847951;border-radius:9px;padding:12px;width:min(330px,88vw)}
+#marketPanel h3 {color:#ffe0a1;margin:0 0 6px;font-size:17px}
+#orderList {max-height:25vh;overflow:auto}
+#orderList div {display:flex;align-items:center;justify-content:space-between;border-top:1px solid #84795188;padding:7px 0;gap:10px;font:14px Arial;color:#fff1c5}
+#orderList small {display:block;color:#bbdb9e;margin-top:4px}
+#orderList button {font-size:14px;padding:7px 12px}
+#orderList button:disabled {opacity:.55;cursor:default}

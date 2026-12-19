@@ -11,6 +11,7 @@ function scoutNotice(message){
 }
 function setScoutMode(enabled){
   scouting=enabled;
+  cart.visible=!enabled;
   document.querySelector('main').classList.toggle('scouting',enabled);
   scoutBar.hidden=!enabled;
   edgePointer=null;

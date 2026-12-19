@@ -133,7 +133,7 @@ function frame(now){
     move(x*step,z*step);
   }
   const growing=!scouting&&growPaddies(dt);
-  if(!scouting)advanceVillagers(dt);
+  if(!scouting){advanceVillagers(dt);advanceTrader(dt);}
   for(const unit of allUnits())animateUnit(unit,dt);
   if(dirty||villagers.length||growing){
     if(selected)updatePanel();
@@ -220,8 +220,10 @@ const buildings=[
   {name:'Lumber Camp',size:[8,6],duration:6,cost:{Wood:25,Stone:5},resource:'Wood'},
   {name:'Stone Quarry',size:[8,7],duration:7,cost:{Wood:35,Gold:5},resource:'Stone'},
   {name:'Royal Palace',size:[14,10],startingOnly:true},
-  {name:'Barrack',size:[10,10],duration:8,cost:{Wood:60,Stone:35}}
+  {name:'Barrack',size:[10,10],duration:8,cost:{Wood:60,Stone:35}},
+  {name:'Marketplace',size:[10,10],duration:7,cost:{Wood:50,Stone:25}}
 ];
+const marketKind=7;
 const barrackKind=6;
 const palaceKind=buildings.findIndex(b=>b.startingOnly);
 const models=buildings.map(()=>new T.Group());
@@ -234,6 +236,7 @@ models[2].add(createWatchtower());
 models[3].add(createLumberCamp());
 
 models[4].add(createStoneQuarry());
+models[marketKind].add(texturedBuilding(marketAsset,'Marketplace'));
 models[barrackKind].add(texturedBuilding(barrackAsset,'Barrack'));
 models[palaceKind].add(texturedBuilding(royalPalaceAsset,'RoyalPalace'));
 
@@ -333,6 +336,7 @@ relocateButton.onclick=()=>{
   crew.hidden=true;
   palaceCommands.hidden=true;
   armyCommands.hidden=true;
+  marketPanel.hidden=true;
   buildingInfo.textContent='Click clear ground · R rotates · Esc cancels';
 };
 function choose(next){

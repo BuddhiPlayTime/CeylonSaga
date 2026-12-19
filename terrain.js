@@ -57,6 +57,7 @@ function createRivers(scene){
 }
 
 // Bake the terrain once. The same path mask keeps grass off the roads.
+const tradeRoad=[[-51,-15],[-19,-6],[-4,4],[13,8],[56,34]];
 function createTerrain(scene){
   const size=2048, extent=208, scale=size/extent;
   let state=537;
@@ -91,7 +92,7 @@ function createTerrain(scene){
     }
   }
   trail([[-60,45],[-20,16],[-4,4],[6,-3],[13,-21],[20,-65]],2.1);
-  trail([[-51,-15],[-19,-6],[-4,4],[13,8],[56,34]],1.42);
+  trail(tradeRoad,1.42);
 
   const pixels=new Uint8ClampedArray(size*size*4);
   const shade=[77,97,42],sunlit=[128,144,60],soil=[174,133,55],sand=[195,151,75];
