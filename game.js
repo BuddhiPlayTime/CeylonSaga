@@ -122,6 +122,12 @@ function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);
   previous=now;
   const x=keys.has('KeyD')-keys.has('KeyA'),z=keys.has('KeyS')-keys.has('KeyW');
+  if(edgePointer&&!drag&&!placement&&graphicsPanel.hidden){
+    const {clientX:px,clientY:py}=edgePointer;
+    const edge=(p,size)=>Math.max(0,1-(size-p)/22)-Math.max(0,1-p/22);
+    const dx=edge(px,innerWidth),dz=edge(py,innerHeight);
+    if(dx||dz)move(dx*dt*span*.52,dz*dt*span*.52);
+  }
   if(x||z){
     const step=dt*span*.52/Math.hypot(x,z);
     move(x*step,z*step);
@@ -149,15 +155,32 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-addEventListener('keydown',e=>keys.add(e.code));
+const selectionBox=document.querySelector('#selectionBox');
+let edgePointer=null;
+addEventListener('pointermove',e=>{edgePointer=e.pointerType==='mouse'&&e.target===canvas?e:null;});
+addEventListener('pointerout',e=>{if(!e.relatedTarget)edgePointer=null;});
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){
+    if(e.target?.tagName==='SELECT')return;
+    e.preventDefault();
+    canvas.classList.add('pan');
+  }
+  keys.add(e.code);
+});
+addEventListener('keyup',e=>{
+  if(e.code==='Space'){
+    canvas.classList.remove('pan');
+    if(drag?.pan)release();
+  }
+});
 addEventListener('keyup',e=>keys.delete(e.code));
-function release(){drag=null;canvas.classList.remove('dragging');}
-addEventListener('blur',()=>{keys.clear();release();});
+function release(){selectionBox.hidden=true;drag=null;canvas.classList.remove('dragging');}
+addEventListener('blur',()=>{keys.clear();edgePointer=null;canvas.classList.remove('pan');release();});
 canvas.onpointerdown=e=>{
   if(e.button!==0||!e.isPrimary)return;
-  drag={start:e,last:e,moved:false};
+  drag={start:e,last:e,moved:false,pan:keys.has('Space')};
   canvas.setPointerCapture(e.pointerId);
-  canvas.classList.add('dragging');
+  if(drag.pan)canvas.classList.add('dragging');
 };
 canvas.onpointermove=e=>{
   pointer=e;
@@ -165,6 +188,15 @@ canvas.onpointermove=e=>{
   if(drag?.last.pointerId!==e.pointerId)return;
   if(!drag.moved && Math.hypot(e.clientX-drag.start.clientX,e.clientY-drag.start.clientY)<5)return;
   drag.moved=true;
+  if(!drag.pan){
+    if(kind!==null)return;
+    selectionBox.hidden=false;
+    Object.assign(selectionBox.style,{
+      left:Math.min(e.clientX,drag.start.clientX)+'px',top:Math.min(e.clientY,drag.start.clientY)+'px',
+      width:Math.abs(e.clientX-drag.start.clientX)+'px',height:Math.abs(e.clientY-drag.start.clientY)+'px'
+    });
+    return;
+  }
   const scale=span/innerHeight;
   move((drag.last.clientX-e.clientX)*scale,(drag.last.clientY-e.clientY)*scale/.8);
   drag.last=e;
@@ -177,7 +209,7 @@ canvas.onwheel=e=>{
 };
 addEventListener('resize',resize);
 resize();
-requestAnimationFrame(frame);
+
 
 // Building models share geometry and materials between placements.
 const buildings=[
@@ -398,14 +430,28 @@ canvas.onpointerleave=()=>{pointer=null;dirty=true;};
 canvas.oncontextmenu=e=>{
   e.preventDefault();
   if(kind!==null)choose(null);
-  else if(selected&&!selected.job&&!selected.work)orderMove(selected,e);
+  else if(selection.length)orderGroup(e);
 };
 addEventListener('keydown',e=>{
   if(e.code==='Escape'){if(kind===null)selectVillager(null);choose(null);}
   if(e.code==='KeyR'&&!e.repeat){turn=(turn+1)%4;dirty=true;}
 });
 canvas.onpointerup=e=>{
-  if(e.button!==0||drag?.last.pointerId!==e.pointerId||drag.moved)return;
+  if(e.button!==0||drag?.last.pointerId!==e.pointerId||drag.pan)return;
+  if(drag.moved){
+    if(kind===null){
+      const start=drag.start;
+      selectGroup(allUnits().filter(unit=>{
+        const p=unit.position.clone();
+        p.y=1;
+        p.project(camera);
+        const x=(1+p.x)*innerWidth/2,z=(1-p.y)*innerHeight/2;
+        return (x-start.clientX)*(x-e.clientX)<=0&&(z-start.clientY)*(z-e.clientY)<=0;
+      }));
+    }
+    release();
+    return;
+  }
   if(placement)return;
   if(relocating){
     pointer=e;

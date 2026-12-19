@@ -7,15 +7,42 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
+  <div id="loginGate">
+    <section id="loginCard">
+      <div class="emblem" aria-hidden="true">♛</div>
+      <h1>TalesOfLanka</h1>
+      <p id="loginStatus" role="status">Checking your session…</p>
+      <form id="accountForm" hidden>
+        <label>Email<input id="accountEmail" type="email" autocomplete="email" required></label>
+        <label>Password<input id="accountPassword" type="password" autocomplete="current-password" required minlength="6"></label>
+        <button type="submit">Sign in</button>
+        <button id="signUpButton" type="button">Create account</button>
+        <button id="resendEmail" type="button" hidden>Resend confirmation email</button>
+      </form>
+      <button id="retryLogin" hidden>Retry</button>
+      <button id="switchUser" hidden>Sign out</button>
+    </section>
+  </div>
+  <main hidden>
     <canvas id="game" aria-label="TalesOfLanka game map"></canvas>
+    <div id="selectionBox" hidden></div>
+    <section id="groupPanel" hidden aria-live="polite"></section>
     <div class="hud">
       <h1>TalesOfLanka</h1>
-      <p>WASD move · Drag to pan · Scroll to zoom</p>
-      <p>Select a villager to build</p>
+      <p>WASD or edges to move · Scroll to zoom</p>
+      <p>Drag to select · Space + drag to pan</p>
     </div>
     <section id="stock" aria-label="Gather resources"></section>
     <button id="settingsButton" aria-expanded="false" aria-controls="graphicsPanel">⚙ Settings</button>
+    <button id="accountButton" aria-controls="accountPanel" aria-expanded="false">☁ Cloud save</button>
+    <section id="accountPanel" hidden>
+      <h2>Cloud save</h2>
+      <p id="cloudStatus" role="status"></p>
+      <div id="accountActions">
+        <button id="importLocalSave" hidden>Import previous browser village</button>
+        <button id="signOutButton">Sign out</button>
+      </div>
+    </section>
     <section id="graphicsPanel" hidden aria-label="Graphics settings">
       <label for="quality">Graphics quality</label>
       <select id="quality">
@@ -79,6 +106,7 @@
       </div>
     </section>
   </main>
+  <template id="gameScripts">
   <script src="build/three.min.js"></script>
   <script src="terrain.js"></script>
   <script src="build/trees.js"></script>
@@ -104,5 +132,9 @@
   <script src="build/barrack.js"></script>
   <script src="game.js"></script>
   <script src="saves.js"></script>
+  </template>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="cloud-config.js"></script>
+  <script src="cloud-save.js"></script>
 </body>
 </html>

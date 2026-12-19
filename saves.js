@@ -121,23 +121,14 @@ function restoreGame(data){
 
 let savesReady=false;
 function saveGame(){
-  if(!savesReady)return;
-  try{
-    const data=snapshot();
-    data.time=new Date().toLocaleString();
-    localStorage.setItem(saveKey,JSON.stringify(data));
-  }catch(error){
-    console.error(error);
-  }
+  if(savesReady)queueCloudSave(snapshot());
 }
-try{
-  const saved=localStorage.getItem(saveKey);
-  if(saved)restoreGame(JSON.parse(saved));
+function startVillage(data){
+  if(data)restoreGame(data);
   const added=ensurePalace();
   savesReady=true;
-  if(added)saveGame();
+  if(!data||added)saveGame();
   setInterval(saveGame,5000);
-}catch(error){
-  console.error('Saved game could not be loaded',error);
-  if(!placed.length)ensurePalace();
+  previous=performance.now();
+  requestAnimationFrame(frame);
 }

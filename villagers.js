@@ -32,7 +32,22 @@ function spawnVillager(x,z,soldier=false){
   return unit;
 }
 
+let selection=[];
+function selectGroup(units){
+  if(units.length<2)return selectVillager(units[0]||null);
+  selectVillager(null);
+  selection=units;
+  for(const unit of units){
+    unit.ring.visible=true;
+    unit.marker.visible=!!unit.route.length;
+  }
+  const panel=document.querySelector('#groupPanel');
+  panel.hidden=false;
+  panel.innerHTML=units.length+' units selected<p>Right-click to move available units</p>';
+}
 function selectVillager(unit){
+  selection=unit?[unit]:[];
+  document.querySelector('#groupPanel').hidden=true;
   selectBuilding(null);
   selected=unit;
   document.querySelector('#practice').hidden=!unit?.soldier;
@@ -62,6 +77,30 @@ function pickVillager(e){
   return best;
 }
 
+function orderGroup(e){
+  const units=selection.filter(u=>!u.job&&!u.work);
+  if(units.length===1)return orderMove(units[0],e);
+  const x=Math.round(focus.x+(e.clientX-innerWidth/2)*span/innerHeight);
+  const z=Math.round(focus.z+(e.clientY-innerHeight/2)*span/innerHeight/.8);
+  const taken=new Set();
+  const slots=[];
+  const radius=Math.ceil(Math.sqrt(units.length))+2;
+  for(let a=-radius;a<=radius;a++)for(let b=-radius;b<=radius;b++)
+    slots.push({x:x+a,z:z+b,d:a*a+b*b});
+  slots.sort((a,b)=>a.d-b.d);
+  for(const unit of units){
+    let path;
+    for(const goal of slots){
+      if(taken.has(goal.x+','+goal.z))continue;
+      path=findRoute(unit,goal);
+      if(path)break;
+    }
+    if(!path)continue;
+    taken.add(path[0].x+','+path[0].z);
+    assignRoute(unit,path);
+    unit.unreachable=false;
+  }
+}
 function orderMove(unit,e){
   const x=Math.round(focus.x+(e.clientX-innerWidth/2)*span/innerHeight);
   const z=Math.round(focus.z+(e.clientY-innerHeight/2)*span/innerHeight/.8);
@@ -76,7 +115,7 @@ function routeTo(unit,goal){
 }
 function assignRoute(unit,route){
   unit.route=route;
-  unit.marker.visible=unit===selected&&route.length>0;
+  unit.marker.visible=selection.includes(unit)&&route.length>0;
   if(route.length)unit.marker.position.set(route[0].x,.07,route[0].z);
   dirty=true;
 }
