@@ -11,6 +11,9 @@ function snapshot(){
       kind,x,z,w,d,core,delivered,health,angle:model.rotation.y,height:model.scale.y,
       fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible}))
     })),
+    soldiers:soldiers.map(({position,rotation,route})=>({
+      x:position.x,z:position.z,angle:rotation.y,route:route.map(({x,z})=>({x,z}))
+    })),
     units:villagers.map(({position,rotation,route,built,job,work})=>({
       x:position.x,z:position.z,angle:rotation.y,built,route:route.map(({x,z})=>({x,z})),
       job:job&&{site:placed.indexOf(job.site),elapsed:job.elapsed,duration:job.duration,planting:job.planting},
@@ -21,7 +24,7 @@ function snapshot(){
 }
 
 function restoreGame(data){
-  if(data.version!==1||data.units.length!==villagers.length||data.deposits.length!==stones.length||
+  if(data.version!==1||!Array.isArray(data.units)||data.units.length<3||data.deposits.length!==stones.length||
     data.sites.some(s=>!buildings[s.kind])||Object.keys(supplies).some(k=>!Number.isFinite(data.resources[k])))
     throw Error('Incompatible save');
   choose(null);
@@ -69,14 +72,18 @@ function restoreGame(data){
       });
     }
   }
+  while(villagers.length>data.units.length){
+    const unit=villagers.pop();
+    scene.remove(unit,unit.marker);
+  }
   data.units.forEach((saved,i)=>{
+    if(!villagers[i])villagers.push(spawnVillager(saved.x,saved.z));
     const unit=villagers[i];
     unit.position.set(saved.x,0,saved.z);
     unit.rotation.y=saved.angle;
     unit.built=saved.built;
     unit.job=unit.work=null;
     unit.unreachable=false;
-    unit.pose(0);
     if(unit.axe)unit.axe.visible=false;
     if(unit.cargo)unit.cargo.visible=false;
     assignRoute(unit,saved.route.map(p=>({...p})));
@@ -96,6 +103,14 @@ function restoreGame(data){
       }
     }
   });
+  for(const unit of soldiers)scene.remove(unit,unit.marker);
+  soldiers.length=0;
+  for(const saved of data.soldiers||[]){
+    const unit=spawnSwordsman(saved.x,saved.z);
+    unit.rotation.y=saved.angle;
+    assignRoute(unit,saved.route.map(p=>({...p})));
+    soldiers.push(unit);
+  }
   Object.assign(supplies,data.resources);
   [focus.x,focus.z,span]=data.camera;
   updateStock();
@@ -118,10 +133,11 @@ function saveGame(){
 try{
   const saved=localStorage.getItem(saveKey);
   if(saved)restoreGame(JSON.parse(saved));
+  const added=ensurePalace();
   savesReady=true;
+  if(added)saveGame();
   setInterval(saveGame,5000);
 }catch(error){
   console.error('Saved game could not be loaded',error);
-  savesReady=true;
-  setInterval(saveGame,5000);
+  if(!placed.length)ensurePalace();
 }

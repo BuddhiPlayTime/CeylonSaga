@@ -127,8 +127,9 @@ function frame(now){
     move(x*step,z*step);
   }
   const growing=growPaddies(dt);
-  const walking=advanceVillagers(dt);
-  if(dirty||walking||growing){
+  advanceVillagers(dt);
+  for(const unit of allUnits())animateUnit(unit,dt);
+  if(dirty||villagers.length||growing){
     if(selected)updatePanel();
     if(selectedBuilding)updateBuildingPanel();
     if(dirty){
@@ -184,8 +185,12 @@ const buildings=[
   {name:'Granary',size:[14,14],resource:'Food',duration:6,cost:{Wood:40,Stone:15,Food:10}},
   {name:'Watchtower',size:[4.6,4.6],duration:8,cost:{Wood:35,Stone:25,Coal:5,Gold:10}},
   {name:'Lumber Camp',size:[8,6],duration:6,cost:{Wood:25,Stone:5},resource:'Wood'},
-  {name:'Stone Quarry',size:[8,7],duration:7,cost:{Wood:35,Gold:5},resource:'Stone'}
+  {name:'Stone Quarry',size:[8,7],duration:7,cost:{Wood:35,Gold:5},resource:'Stone'},
+  {name:'Royal Palace',size:[14,10],startingOnly:true},
+  {name:'Barrack',size:[10,10],duration:8,cost:{Wood:60,Stone:35}}
 ];
+const barrackKind=6;
+const palaceKind=buildings.findIndex(b=>b.startingOnly);
 const models=buildings.map(()=>new T.Group());
 models[0].add(createHouse());
 models[1].add(createGranary());
@@ -196,16 +201,55 @@ models[2].add(createWatchtower());
 models[3].add(createLumberCamp());
 
 models[4].add(createStoneQuarry());
+models[barrackKind].add(texturedBuilding(barrackAsset,'Barrack'));
+models[palaceKind].add(texturedBuilding(royalPalaceAsset,'RoyalPalace'));
+
+function ensurePalace(){
+  if(placed.some(site=>site.kind===palaceKind))return false;
+  const {name,size}=buildings[palaceKind];
+  const model=models[palaceKind].clone();
+  const site={kind:palaceKind,name,model,x:0,z:-5,w:size[0]/2,d:size[1]/2,
+    health:maxHealth[palaceKind],delivered:0};
+  // Search outward from the original starting point, preserving active orders.
+  let best=Infinity;
+  for(let z=-55;z<=55;z++)for(let x=-53;x<=53;x++){
+    const distance=x*x+(z+5)**2;
+    if(distance>=best||blocked(x,z,site.w,site.d))continue;
+    const inside=p=>Math.abs(p.x-x)<site.w+1&&Math.abs(p.z-z)<site.d+1;
+    if(allUnits().some(v=>v.route.some(inside)||
+      (v.work?.camp.resource==='Wood'&&v.work.node&&overlapsTree(v.work.node,{...site,x,z}))))continue;
+    best=distance;
+    site.x=x;
+    site.z=z;
+  }
+  if(!Number.isFinite(best))return false;
+  model.position.set(site.x,.08,site.z);
+  forest.clear(site);
+  paintFoundation(site);
+  placed.push(site);
+  scene.add(model);
+  renderer.shadowMap.needsUpdate=true;
+  dirty=true;
+  return true;
+}
 
 
 const placed=[];
+const villagerMaterial=loadVillagerTexture();
+const soldiers=[];
+const allUnits=()=>villagers.concat(soldiers);
+const population=()=>villagers.length+soldiers.length;
 const villagers=[spawnVillager(-3,2),spawnVillager(0,3),spawnVillager(3,2)];
-loadVillagerTexture();
 let selected=null;
 const buttons=[...document.querySelectorAll('[data-kind]')];
 const supplies={Wood:150,Stone:100,Food:80,Coal:40,Gold:30};
 const costs=buildings.map(b=>b.cost);
 const stock=document.querySelector('#stock');
+const populationDisplay=document.createElement('div');
+populationDisplay.className='resource';
+populationDisplay.innerHTML='Population<strong></strong>';
+stock.append(populationDisplay);
+function populationLimit(){return 5+5*placed.filter(site=>site.kind===0&&!site.builder).length;}
 const counters={};
 for(const name of Object.keys(supplies)){
   const item=document.createElement('div');
@@ -224,10 +268,11 @@ function affordable(i){
   return Object.entries(costs[i]).every(([name,amount])=>supplies[name]>=amount);
 }
 function updateStock(){
+  populationDisplay.querySelector('strong').textContent=population()+' / '+populationLimit();
   for(const name in supplies)counters[name].textContent=supplies[name];
   buttons.forEach((button,i)=>{
-    button.disabled=!selected||!!selected.job||!!selected.work||!affordable(i);
-    labels[i].innerHTML=Object.entries(costs[i]).map(([name,amount])=>{
+    button.disabled=!selected||!!selected.job||!!selected.work||selected.soldier||!affordable(Number(button.dataset.kind));
+    labels[i].innerHTML=Object.entries(costs[Number(button.dataset.kind)]).map(([name,amount])=>{
       const label=amount+' '+name;
       return supplies[name]<amount?'<span class="short">'+label+'</span>':label;
     }).join(' · ');
@@ -239,13 +284,38 @@ let placement=null;
 const pad=new T.Mesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:.66}));
 scene.add(pad);
 let kind=null,pointer=null,turn=0;
+let relocating=null;
+const relocateButton=document.querySelector('#relocate');
+const buildingInfo=document.querySelector('#buildingInfo');
+relocateButton.onclick=()=>{
+  if(relocating){choose(null);return;}
+  if(!selectedBuilding)return;
+  relocating=selectedBuilding;
+  pointer=null;
+  choose(relocating.kind);
+  turn=Math.round(relocating.model.rotation.y/(Math.PI/2));
+  relocateButton.setAttribute('aria-label','Cancel relocation');
+  relocateButton.title='Cancel relocation';
+  relocateButton.setAttribute('aria-pressed','true');
+  crew.hidden=true;
+  palaceCommands.hidden=true;
+  armyCommands.hidden=true;
+  buildingInfo.textContent='Click clear ground · R rotates · Esc cancels';
+};
 function choose(next){
-  if(next!==null&&(!selected||selected.job||selected.work))return;
+  if(next===null&&relocating){
+    relocating=null;
+    relocateButton.setAttribute('aria-label','Relocate building');
+    relocateButton.title='Relocate building';
+    relocateButton.setAttribute('aria-pressed','false');
+  }
+  if(!relocating&&next!==null&&buildings[next].startingOnly)return;
+  if(!relocating&&next!==null&&(!selected||selected.soldier||selected.job||selected.work))return;
   if(kind!==null)scene.remove(models[kind]);
   kind=next;
   turn=0;
   if(kind!==null)scene.add(models[kind]);
-  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===kind));
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',Number(b.dataset.kind)===kind));
   if(next===null&&placement){
     const {button,id}=placement;
     placement=null;
@@ -257,15 +327,16 @@ function choose(next){
 }
 function blocked(x,z,w,d){
   if(stones.some(s=>!s.cleared&&Math.abs(s.x-x)<w+2.2&&Math.abs(s.z-z)<d+2.2))return true;
-  if(villagers.some(({position:p})=>Math.abs(p.x-x)<w+.45&&Math.abs(p.z-z)<d+.45))return true;
+  if(allUnits().some(({position:p})=>Math.abs(p.x-x)<w+.45&&Math.abs(p.z-z)<d+.45))return true;
   if(Math.abs(x)+w>60||Math.abs(z)+d>60)return true;
   if(touchesRiver(x,z,w,d))return true;
-  return placed.some(b=>Math.abs(x-b.x)<w+b.w&&Math.abs(z-b.z)<d+b.d);
+  return placed.some(b=>b!==relocating&&Math.abs(x-b.x)<w+b.w&&Math.abs(z-b.z)<d+b.d);
 }
 function preview(){
   pad.visible=false;
   if(kind===null){
     hint.textContent=selected?.job?'Assigned to '+selected.job.name+' · Select another villager':'Right-click to move · Drag a building onto the map';
+    if(selected?.soldier)hint.textContent='Right-click to move';
     if(selected?.unreachable)hint.textContent='No clear route · Right-click open ground';
     if(selected?.work)hint.textContent='Assigned to '+selected.work.camp.name+' · Select the building to manage workers';
     return;
@@ -291,6 +362,9 @@ function preview(){
   const clearing=!invalid&&trees.some(tree=>overlapsTree(tree,site));
   hint.textContent=(invalid?'Blocked · Find clear ground':clearing?'Release to clear trees and build':'Release to build')+' · R rotates · Esc cancels';
   if(kind===1&&!invalid)hint.textContent='Granary + 4 rice paddies · Clears vegetation · R rotates · Esc cancels';
+  if(relocating){
+    buildingInfo.textContent=(invalid?'Blocked · Find clear ground':clearing?'Click to move and clear trees':'Click to move')+' · R rotates · Esc cancels';
+  }
   if(!invalid)return site;
 }
 buttons.forEach((button,i)=>{
@@ -300,7 +374,7 @@ buttons.forEach((button,i)=>{
     button.setPointerCapture(e.pointerId);
     placement={button,id:e.pointerId,x:e.clientX,y:e.clientY};
     pointer=null;
-    choose(i);
+    choose(Number(button.dataset.kind));
   };
   function track(e){
     if(placement?.id!==e.pointerId)return false;
@@ -333,17 +407,24 @@ addEventListener('keydown',e=>{
 canvas.onpointerup=e=>{
   if(e.button!==0||drag?.last.pointerId!==e.pointerId||drag.moved)return;
   if(placement)return;
+  if(relocating){
+    pointer=e;
+    const target=preview();
+    if(target)moveBuilding(relocating,target);
+    return;
+  }
   const unit=pickVillager(e);
   selectVillager(unit);
   if(!unit)selectBuilding(pickBuilding(e));
 };
 function placeBuilding(){
+  if(kind===null||buildings[kind].startingOnly)return;
   const site=preview();
   if(!selected||selected.job||selected.work||!site||!affordable(kind))return;
   // Reserve temporarily so paths account for the new footprint.
   placed.push(site);
   const routes=new Map();
-  for(const unit of villagers){
+  for(const unit of allUnits()){
     if(unit!==selected&&!unit.route.length)continue;
     const goal=unit===selected?null:unit.route[0];
     const route=findRoute(unit,goal,site);
@@ -373,3 +454,53 @@ function placeBuilding(){
 
 
 
+
+function moveBuilding(site,target){
+  const {x,z,w,d}=site;
+  const dx=target.x-x,dz=target.z-z;
+  const angle=turn*Math.PI/2;
+  const door={x:target.x+4*Math.round(Math.sin(angle)),z:target.z+4*Math.round(Math.cos(angle))};
+  const shifted=p=>({x:p.x+dx,z:p.z+dz});
+  // Test paths with the new footprint before changing the scene or worker state.
+  Object.assign(site,target);
+  const routes=new Map();
+  for(const unit of allUnits()){
+    const {job,work}=unit;
+    let goal=unit.route[0];
+    if(job?.site===site){
+      goal=job.planting?shifted(site.fields[job.planting-1]):null;
+    }else if(work?.camp===site&&site.fields){
+      goal=work.node?shifted(work.node):door;
+    }else if(work?.camp===site&&!work.node){
+      goal=null;
+    }else if(!goal)continue;
+    const route=findRoute(unit,goal,site);
+    if(!route){
+      Object.assign(site,{x,z,w,d});
+      buildingInfo.textContent='Move blocks a villager route · Try another spot';
+      return;
+    }
+    routes.set(unit,route);
+  }
+  site.model.position.set(site.x,.08,site.z);
+  site.model.rotation.y=angle;
+  if(site.fields){
+    site.door=door;
+    for(const field of site.fields){
+      Object.assign(field,shifted(field));
+      field.crop.parent.position.x+=dx;
+      field.crop.parent.position.z+=dz;
+    }
+  }
+  forest.clear(site);
+  paintFoundation(null);
+  for(const building of placed)paintFoundation(building);
+  for(const [unit,route] of routes){
+    assignRoute(unit,route);
+    if(unit.work?.camp===site&&unit.work.state==='Workplace unreachable')
+      unit.work.state='Going to '+site.name;
+  }
+  renderer.shadowMap.needsUpdate=true;
+  selectBuilding(site);
+  saveGame();
+}

@@ -1,18 +1,21 @@
 function createStoneQuarry(){
+  return texturedBuilding(stoneQuarryAsset,'StoneQuarry');
+}
+function texturedBuilding(asset,name){
   const geometry=new T.BufferGeometry();
-  for(const [name,data] of Object.entries(stoneQuarryAsset.attrs)){
+  for(const [name,data] of Object.entries(asset.attrs)){
     const raw=atob(data),bytes=new Uint8Array(raw.length);
     for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
     geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(bytes.buffer),name==='uv'?2:3));
   }
   const loader=new T.TextureLoader();
   const load=src=>loader.load(src,()=>{dirty=true;});
-  const map=load(stoneQuarryAsset.color);
+  const map=load(asset.color);
   map.colorSpace=T.SRGBColorSpace;
-  const rm=load(stoneQuarryAsset.rm);
-  const material=new T.MeshStandardMaterial({map,normalMap:load(stoneQuarryAsset.normal),roughnessMap:rm,metalnessMap:rm,metalness:1});
+  const rm=load(asset.rm);
+  const material=new T.MeshStandardMaterial({map,normalMap:load(asset.normal),roughnessMap:rm,metalnessMap:rm,metalness:1});
   const mesh=new T.Mesh(geometry,material);
-  mesh.name='StoneQuarry';
+  mesh.name=name;
 
   mesh.castShadow=mesh.receiveShadow=true;
   return mesh;

@@ -1,4 +1,4 @@
-function spawnVillager(x,z){
+function spawnVillager(x,z,soldier=false){
   const unit=new T.Group();
   unit.position.set(x,0,z);
   unit.route=[];
@@ -12,7 +12,8 @@ function spawnVillager(x,z){
     unit.add(mesh);
     return mesh;
   }
-  attachVillager(unit);
+  unit.soldier=soldier;
+  attachVillager(unit,soldier);
   const shadow=part(new T.CircleGeometry(.59,24),0x30311a,0,.015,0);
   shadow.rotation.x=-Math.PI/2;
   shadow.material.transparent=true;
@@ -34,13 +35,15 @@ function spawnVillager(x,z){
 function selectVillager(unit){
   selectBuilding(null);
   selected=unit;
+  document.querySelector('#practice').hidden=!unit?.soldier;
+  document.querySelector('#build').classList.toggle('military',!!unit?.soldier);
   document.querySelector('#build').hidden=!unit;
   if(unit){
     showPortrait();
     updatePanel();
   }
   updateStock();
-  for(const v of villagers){
+  for(const v of allUnits()){
     v.ring.visible=v===unit;
     v.marker.visible=v===unit&&v.route.length>0;
   }
@@ -49,7 +52,7 @@ function selectVillager(unit){
 
 function pickVillager(e){
   let best=null,limit=Math.max(13,.96*innerHeight/span);
-  for(const unit of villagers){
+  for(const unit of allUnits()){
     const p=unit.position.clone();
     p.y=1;
     p.project(camera);
@@ -128,30 +131,42 @@ function findRoute(unit,goal,site=null,accept=null){
 
 function advanceVillagers(dt){
   let moving=false;
-  for(const unit of villagers){
+  for(const unit of allUnits()){
+    unit.speed=0;
     if(!unit.route.length){
+      unit.travelSpeed=0;
       if(unit.job){advanceBuild(unit,dt);moving=true;}
       else if(unit.work){advanceHarvest(unit,dt);moving=true;}
       continue;
     }
     moving=true;
-    const target=unit.route.at(-1);
-    const dx=target.x-unit.position.x,dz=target.z-unit.position.z;
-    const distance=Math.hypot(dx,dz),step=Math.min(distance,dt*5);
-    if(distance){
-      unit.rotation.y=Math.atan2(dx,dz);
-      unit.position.x+=dx*step/distance;
-      unit.position.z+=dz*step/distance;
+    const startX=unit.position.x,startZ=unit.position.z;
+    // Accelerate out of a standstill and slow down near the destination.
+    const goal=unit.route[0];
+    const remaining=Math.hypot(goal.x-startX,goal.z-startZ);
+    unit.travelSpeed=unit.soldier
+      ?Math.min(5,(unit.travelSpeed||0)+14*dt,Math.max(1,Math.sqrt(24*remaining)))
+      :5;
+    let budget=dt*unit.travelSpeed;
+    while(budget>0&&unit.route.length){
+      const target=unit.route.at(-1);
+      const dx=target.x-unit.position.x,dz=target.z-unit.position.z;
+      const distance=Math.hypot(dx,dz),step=Math.min(distance,budget);
+      if(distance){
+        unit.rotation.y=Math.atan2(dx,dz);
+        unit.position.x+=dx*step/distance;
+        unit.position.z+=dz*step/distance;
+      }
+      budget-=step;
+      if(step===distance)unit.route.pop();
     }
-    if(step===distance)unit.route.pop();
+    unit.speed=dt?Math.hypot(unit.position.x-startX,unit.position.z-startZ)/dt:0;
     if(!unit.route.length)unit.marker.visible=false;
-    unit.phase+=step*3;
-    const stride=unit.route.length?Math.sin(unit.phase)*.43:0;
-    unit.pose(stride);
+
   }
   return moving;
 }
-for(const attr of Object.values(villagerAsset.geometries[0].data.attributes)){
+for(const rig of [villagerAsset,soldierRig])for(const attr of Object.values(rig.geometries[0].data.attributes)){
   const raw=atob(attr.array),bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   attr.array=new globalThis[attr.type](bytes.buffer);
@@ -168,37 +183,33 @@ function loadVillagerTexture(){
   const material=new T.MeshStandardMaterial({
     map,normalMap,roughnessMap:rm,metalnessMap:rm,roughness:1,metalness:1
   });
-  for(const unit of villagers){
-    const mesh=unit.getObjectByProperty('isSkinnedMesh',true);
-    mesh.material.dispose();
-    mesh.material=material;
-  }
+  return material;
 }
-function attachVillager(unit){
-  const model=new T.ObjectLoader().parse(villagerAsset);
+let knightMaterial,weapon;
+function attachVillager(unit,soldier=false){
+  const model=new T.ObjectLoader().parse(soldier?soldierRig:villagerAsset);
   model.updateMatrixWorld(true);
   const mesh=model.getObjectByProperty('isSkinnedMesh',true);
+  mesh.material.dispose();
+  mesh.material=soldier?(knightMaterial??=importedMesh(swordsmanAsset,true)):villagerMaterial;
   mesh.frustumCulled=false;
   const wrapper=new T.Group();
   wrapper.rotation.x=-Math.PI/2;
-  wrapper.scale.setScalar(.022);
+  wrapper.scale.setScalar(soldier?.0235:.022);
   wrapper.add(model);
   unit.add(wrapper);
-  const joints=[];
-  for(const side of ['l','r']){
-    for(const name of ['thigh','calf','upperarm']){
-      const bone=model.getObjectByName(name+'_'+side);
-      const axis=new T.Vector3(1,0,0).applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert());
-      joints.push({bone,axis,rest:bone.quaternion.clone(),name,sign:side==='l'?1:-1});
-    }
+  unit.hand=model.getObjectByName('hand_r');
+  if(soldier){
+    weapon??=importedMesh(swordAsset);
+    const blade=weapon.clone();
+    blade.scale.setScalar(1/.0235);
+    // The FBX tip is at Y=0. Center the grip between the curled fingers.
+    const axis=new T.Vector3(1,.12,.24).normalize();
+    blade.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),axis);
+    blade.position.set(-.85,4.6,1.8).addScaledVector(axis,.875/.0235);
+    unit.hand.add(blade);
   }
-  unit.pose=stride=>{
-    for(const {bone,axis,rest,name,sign} of joints){
-      const swing=sign*stride;
-      const angle=name==='calf'?Math.max(0,swing)*1.3:name==='upperarm'?-swing*.8:swing;
-      bone.quaternion.setFromAxisAngle(axis,angle).multiply(rest);
-    }
-  };
+  unit.mixer=new T.AnimationMixer(model);
 }
 
 let portraitView;
@@ -212,13 +223,18 @@ function showPortrait(){
     camera.lookAt(0,1.76,0);
     const bust=new T.Group();
     attachVillager(bust);
-    const mesh=bust.getObjectByProperty('isSkinnedMesh',true);
-    mesh.material.dispose();
-    mesh.material=selected.getObjectByProperty('isSkinnedMesh',true).material;
+    const soldierPortrait=new T.Group();
+    attachVillager(soldierPortrait,true);
+    bust.add(soldierPortrait);
     const light=new T.DirectionalLight(0xffe2bb,2.5);
     light.position.set(-2,3,4);
     stage.add(bust,light,new T.HemisphereLight(0xfffaff,0xe8d1b8,1.8));
-    portraitView=()=>view.render(stage,camera);
+    portraitView=()=>{
+      const military=!!selected?.soldier;
+      bust.children[0].visible=!military;
+      soldierPortrait.visible=military;
+      view.render(stage,camera);
+    };
   }
   portraitView();
 }
@@ -227,7 +243,7 @@ function updatePanel(){
   const {job,route,built}=selected;
   const percent=job?Math.floor(job.elapsed/job.duration*100):0;
   const status=job?.planting?'Planting paddy '+job.planting+'/4':job?(route.length?'Going to site':'Building '+job.name+' '+percent+'%'):route.length?'Moving':'Idle';
-  document.querySelector('#unitName').textContent='Villager '+(villagers.indexOf(selected)+1);
+  document.querySelector('#unitName').textContent=selected.soldier?'Swordsman '+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
   document.querySelector('#activity').textContent=selected.work?.state||status;
   document.querySelector('#built').textContent=built;
   const progress=document.querySelector('#progress');
@@ -242,7 +258,6 @@ function advanceBuild(unit,dt){
   }else{
   job.elapsed+=dt;
   unit.rotation.y=Math.atan2(job.site.x-unit.position.x,job.site.z-unit.position.z);
-  unit.pose(.35*Math.sin(job.elapsed*9));
   job.model.scale.y=.06+.94*Math.min(1,job.elapsed/job.duration);
   job.site.health=Math.max(1,Math.floor(maxHealth[job.site.kind]*Math.min(1,job.elapsed/job.duration)));
   if(job.elapsed<job.duration)return;
@@ -251,7 +266,6 @@ function advanceBuild(unit,dt){
     return;
   }
   }
-  unit.pose(0);
   unit.built++;
   job.site.builder=null;
   unit.job=null;
@@ -259,3 +273,70 @@ function advanceBuild(unit,dt){
   updateStock();
   dirty=true;
 }
+
+function importedMesh(asset,materialOnly=false){
+  const group=new T.Group();
+  const loader=new T.TextureLoader();
+  const map=loader.load(asset.color,()=>{dirty=true;});
+  map.colorSpace=T.SRGBColorSpace;
+  const normalMap=loader.load(asset.normal,()=>{dirty=true;});
+  const rm=loader.load(asset.rm,()=>{dirty=true;});
+  const material=new T.MeshStandardMaterial({map,normalMap,roughnessMap:rm,metalnessMap:rm,roughness:1,metalness:1,side:T.DoubleSide});
+  if(materialOnly)return material;
+  for(const attrs of asset.meshes){
+    const geometry=new T.BufferGeometry();
+    for(const [name,data] of Object.entries(attrs)){
+      const raw=atob(data),bytes=new Uint8Array(raw.length);
+      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+      geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(bytes.buffer),name==='uv'?2:3));
+    }
+    const mesh=new T.Mesh(geometry,material);
+    mesh.castShadow=true;
+    group.add(mesh);
+  }
+  return group;
+}
+function spawnSwordsman(x,z){return spawnVillager(x,z,true)}
+
+const motions=Object.fromEntries(Object.entries(motionData).map(([name,data])=>[name,THREE.AnimationClip.parse(data)]));
+document.querySelector('#practice').onclick=()=>{
+  if(selected?.soldier&&!selected.route.length&&!selected.attack){
+    selected.attack='attack1';
+  }
+};
+function animateUnit(unit,dt){
+  const work=unit.work;
+  let name=unit.soldier?'idle':null;
+  if(unit.route.length){
+    unit.attack=null;
+    const jog=unit.soldier?unit.speed>3:unit.route.length>5;
+    name=unit.soldier?(jog?'run':'march'):(jog?'jog':'walk');
+  }else if(unit.attack)name=unit.attack;
+  else if(unit.job)name=unit.job.planting?'harvest':'saw';
+  else if(work?.state==='Harvesting rice')name='harvest';
+  else if(work?.state==='Chopping'||work?.state==='Mining')name='chop';
+  if(unit.motion!==name){
+    if(!name){
+      unit.action?.fadeOut(.14);
+      unit.action=null;
+      unit.motion=null;
+      unit.mixer.update(dt);
+      return;
+    }
+    const next=unit.mixer.clipAction(motions[name]);
+    unit.action?.fadeOut(.14);
+    next.reset().fadeIn(.14).play();
+    if(unit.attack){
+      next.setLoop(T.LoopOnce,1);
+      next.clampWhenFinished=true;
+    }
+    unit.motion=name;
+    unit.action=next;
+  }
+  if(unit.soldier&&unit.route.length)
+    unit.action.timeScale=T.MathUtils.clamp(unit.speed/(name==='run'?5:2.5),.45,1.25);
+  unit.mixer.update(dt);
+  if(unit.attack&&unit.action.time>=motions[name].duration)
+    unit.attack=name==='attack1'?'attack2':null;
+}
+

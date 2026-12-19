@@ -34,11 +34,9 @@ function plantPaddy(unit,job,dt){
   const field=job.site.fields[job.planting-1];
   job.elapsed+=dt;
   unit.rotation.y=Math.atan2(field.crop.parent.position.x-field.x,field.crop.parent.position.z-field.z);
-  unit.pose(.52*Math.sin(job.elapsed*6));
   if(job.elapsed<job.duration)return false;
   field.crop.visible=true;
   updateCrop(field);
-  unit.pose(0);
   if(job.planting===4)return true;
   job.elapsed=0;
   job.planting++;
@@ -90,9 +88,7 @@ function harvestRice(unit,dt){
   work.state='Harvesting rice';
   unit.rotation.y=Math.atan2(field.crop.parent.position.x-field.x,field.crop.parent.position.z-field.z);
   work.timer+=dt;
-  unit.pose(.54*Math.sin(work.timer*7));
   if(work.timer<3)return;
-  unit.pose(0);
   // Return to the granary door, not the outer edge of the field.
   const route=findRoute(unit,work.camp.door);
   if(!route)return;
