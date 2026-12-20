@@ -26,19 +26,6 @@
     </section>
   </div>
   <main hidden>
-    <section id="story" hidden>
-      <canvas id="mist"></canvas>
-      <div class="mission"><small>PROLOGUE · THE ARRIVAL</small><br><span id="objective">Meet Chief Abhaya on the bridge</span></div>
-      <button id="waypoint" aria-label="Right-click to move selected units to Chief Abhaya"></button>
-      <p id="march">Left-click or drag to select · Right-click to move</p>
-      <div id="speech" hidden role="dialog" aria-labelledby="speaker" aria-describedby="line" aria-modal="true">
-        <img class="chapterFigure" alt="" draggable="false">
-        <img id="sumittaPortrait" class="chapterFigure" alt="" draggable="false" hidden>
-        <img id="tissaPortrait" class="chapterFigure" alt="" draggable="false" hidden>
-        <img id="princePortrait" class="chapterFigure" alt="" draggable="false" hidden>
-        <div><strong id="speaker"></strong><blockquote id="line" aria-live="polite"></blockquote><button></button></div>
-      </div>
-    </section>
     <canvas id="game" aria-label="TalesOfLanka game map"></canvas>
     <div id="selectionBox" hidden></div>
     <section id="groupPanel" hidden aria-live="polite"></section>
@@ -79,7 +66,6 @@
       <canvas id="buildingPortrait" width="220" height="240" aria-label="Building portrait"></canvas>
       <div class="buildingStats">
         <div class="buildingActions">
-          <button id="demolish" hidden aria-label="Demolish building" title="Demolish building"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
           <button id="relocate" aria-label="Relocate building" title="Relocate building" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3m-3 17-3-3m3 3 3-3M2 12l3-3m-3 3 3 3m17-3-3-3m3 3-3 3"/></svg></button>
           <button id="closeBuilding" aria-label="Deselect building" title="Deselect building">×</button>
         </div>
@@ -144,15 +130,6 @@
   <script src="build/swordsman.js"></script>
   <script src="build/sword.js"></script>
   <script src="build/motion.js"></script>
-  <script src="build/abhaya.js"></script>
-  <script src="build/abhaya-textures.js"></script>
-  <script src="build/story-motion.js"></script>
-  <script src="build/sumitta.js"></script>
-  <script src="build/tissa.js"></script>
-  <script src="abhaya.js"></script>
-  <script src="build/horse.js"></script>
-  <script src="build/mahanaga.js"></script>
-  <script src="mounted.js"></script>
   <script src="villagers.js"></script>
   <script src="paddies.js"></script>
   <script src="buildings.js"></script>
@@ -170,10 +147,6 @@
   <script src="build/market.js"></script>
   <script src="game.js"></script>
   <script src="market.js"></script>
-  <script src="council.js"></script>
-  <script src="dialogue.js"></script>
-  <script src="crossing.js"></script>
-  <script src="prologue.js"></script>
   <script src="saves.js"></script>
   <script src="scout.js"></script>
   </template>

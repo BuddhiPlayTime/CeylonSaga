@@ -54,7 +54,7 @@
     owner=user.id;
     form.hidden=true;
     form.reset();
-    status('Loading your villageâ€¦');
+    status('Loading your village…');
     try{
       const {data,error}=await table().select('save_data').eq('user_id',owner).maybeSingle();
       if(error)throw error;
@@ -70,10 +70,10 @@
       })));
       if(!owner)return;
       active=true;
-      notice(data?'Cloud village loaded.':'Creating your villageâ€¦');
-      startGame(data?.save_data);
+      notice(data?'Cloud village loaded.':'Creating your village…');
+      startVillage(data?.save_data);
       el('accountEmailDisplay').textContent=user.email;
-      el('accountButton').title='Account Â· '+user.email;
+      el('accountButton').title='Account · '+user.email;
       gate.hidden=true;
       main.hidden=false;
       resize();
@@ -119,7 +119,7 @@
     if(!form.reportValidity())return;
     const credentials={email:el('accountEmail').value.trim(),password:el('accountPassword').value};
     disableLogin(true);
-    status(create?'Creating accountâ€¦':'Signing inâ€¦');
+    status(create?'Creating account…':'Signing in…');
     try{
       const {data,error}=create?await client.auth.signUp({...credentials,options}):await client.auth.signInWithPassword(credentials);
       resend.hidden=!(error?.code==='email_not_confirmed'||(create&&!error&&!data.session));

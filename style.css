@@ -56,7 +56,6 @@ canvas.building { cursor:crosshair; }
 #buildingName {margin:0 0 6px;font-size:21px;color:#ffe0a1}
 .buildingActions {float:right;display:flex;gap:5px;margin:-5px 0 0 8px}
 .buildingActions button {display:grid;place-items:center;width:30px;height:30px;padding:0;line-height:1}
-#demolish[hidden] {display:none}
 #closeBuilding {font-size:22px}
 #buildingInfo {line-height:1.6}
 #crew div {display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid #84795188;margin-top:10px;padding-top:9px;font:14px/1.5 Arial,sans-serif}
@@ -139,69 +138,3 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #orderList small {display:block;color:#bbdb9e;margin-top:4px}
 #orderList button {font-size:14px;padding:7px 12px}
 #orderList button:disabled {opacity:.55;cursor:default}
-main.storyMode > :not(#game,#story){display:none!important}
-#story{position:absolute;inset:0;z-index:50;text-align:center;color:#fff2cd}
-#mist{cursor:default}
-#story .mission,#march{position:absolute;left:50%;transform:translateX(-50%);background:#12261ff2;border:1px solid #caa25f;border-radius:10px;box-shadow:0 8px 32px #0006;padding:12px 22px}
-#story .mission{top:12px;font-size:20px;pointer-events:none;width:max-content}
-#story small{color:#f6ca74;letter-spacing:2px;font:bold 12px Arial}
-#march{bottom:16px;pointer-events:none;width:max-content;max-width:95%}
-#waypoint{position:absolute;transform:translate(-50%,-50%);border:2px solid #ffe098;border-radius:50%;background:#342717;width:54px;height:54px;padding:0;color:#ffdf88;box-shadow:0 0 22px #ffc74a99;font:bold 13px Georgia}
-#speech {
-  position:absolute;
-  inset:0;
-  --figure:min(48.4vw,68.2vh);
-  background:linear-gradient(90deg,#232121 0%,#19161299 23%,transparent 64%),linear-gradient(transparent 50%,#060e0dd9);
-}
-
-#speech .chapterFigure {
-  position:absolute;
-  bottom:0;
-  left:0;
-  width:var(--figure);
-  height:auto;
-  pointer-events:none;
-  user-select:none;
-}
-#speech .chapterFigure[hidden]{display:none}
-#speech img {
-  filter:drop-shadow(0 8px 16px #0008);
-}
-
-#speech>div {
-  position:absolute;
-  bottom:3%;
-  left:calc(var(--figure)*.84);
-  width:min(900px,68vw);
-  padding:clamp(11px,1.3vw,19px) clamp(20px,2.2vw,34px);
-  text-align:left;
-  background:linear-gradient(100deg,#14271ff7,#0d1b18ed);
-  border:1px solid #bd985b;
-  box-shadow:0 10px 36px #0009,inset 0 0 0 4px #0c1716,inset 0 0 0 5px #b696584d;
-}
-
-#speech.prince {background:linear-gradient(270deg,#211c18bb,transparent 65%),linear-gradient(transparent 55%,#060e0d99)}
-#speech #princePortrait {left:auto;right:0;max-height:94vh;object-fit:contain;object-position:right bottom}
-@media(min-aspect-ratio:1/1){
-  #speech.prince>div {left:auto;right:calc(var(--figure)*.84);width:min(900px,96vw - var(--figure)*.84)}
-}
-#speech strong {font:small-caps bold clamp(19px,2vw,30px) Georgia;color:#ffd789;letter-spacing:.05em}
-#speech blockquote {font:clamp(17px,1.55vw,23px)/1.35 Georgia;margin:7px 0 10px;color:#fff6df}
-#speech button {display:block;margin-left:auto;padding:8px 20px;border-color:#bda06a}
-#speech button:hover {background:#46654e}
-@media(max-aspect-ratio:1/1){
-  #speech {--figure:min(83.6vw,49.5vh)}
-  #speech .chapterFigure {bottom:23%}
-  #speech>div {left:4%;right:auto;bottom:3%;width:92%}
-}
-#story.talking :is(.mission,#march,#waypoint){display:none}
-#story.talking{background:#0004}
-
-#speech.narration {background:linear-gradient(transparent 60%,#080704ba)}
-#speech.narration>div {left:50%;transform:translateX(-50%);width:min(850px,94vw)}
-#story.council {background:transparent}
-@media(max-height:520px){
-  #speech.narration>div {padding:10px 16px;bottom:1%}
-  #speech.narration button {float:right;padding:4px 12px}
-  #speech.narration blockquote {font-size:15px;margin:4px 0}
-}
