@@ -4,6 +4,7 @@ function sources(site){
 }
 function snapshot(){
   return {
+    renewal:structuredClone(renewal),
     trader:traderState(),
     version:1,resources:{...supplies},camera:[focus.x,focus.z,span],
     removed:trees.flatMap((tree,i)=>tree.cleared?[i]:[]),
@@ -28,6 +29,7 @@ function restoreGame(data){
   if(data.version!==1||!Array.isArray(data.units)||data.units.length<3||data.deposits.length!==stones.length||
     data.sites.some(s=>!buildings[s.kind])||Object.keys(supplies).some(k=>!Number.isFinite(data.resources[k])))
     throw Error('Incompatible save');
+  advanceDemolitionDust(Infinity);
   choose(null);
   selectVillager(null);
   keys.clear();
@@ -112,6 +114,11 @@ function restoreGame(data){
     assignRoute(unit,saved.route.map(p=>({...p})));
     soldiers.push(unit);
   }
+  // Older saves record depletion but have no harvest sequence.
+  renewal=data.renewal?structuredClone(data.renewal):{
+    tree:{queue:data.removed.filter(i=>trees[i]&&!placed.some(b=>trees[i].bounds.min.x<b.x+b.w&&trees[i].bounds.max.x>b.x-b.w&&trees[i].bounds.min.z<b.z+b.d&&trees[i].bounds.max.z>b.z-b.d)),elapsed:0},
+    stone:{queue:stones.flatMap((s,i)=>s.cleared?[i]:[]),elapsed:0}
+  };
   restoreTrader(data.trader);
   Object.assign(supplies,data.resources);
   [focus.x,focus.z,span]=data.camera;
@@ -123,13 +130,17 @@ function restoreGame(data){
 
 let savesReady=false;
 function saveGame(){
-  if(savesReady&&!scouting)queueCloudSave(snapshot());
+  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true});
+}
+function startGame(data){
+  if(data?.prologueCompleted===true)startVillage(data);
+  else startPrologue(()=>startVillage(data));
 }
 function startVillage(data){
   if(data)restoreGame(data);
   const added=ensurePalace();
   savesReady=true;
-  if(!data||added)saveGame();
+  if(!data?.prologueCompleted||added)saveGame();
   setInterval(saveGame,5000);
   previous=performance.now();
   requestAnimationFrame(frame);

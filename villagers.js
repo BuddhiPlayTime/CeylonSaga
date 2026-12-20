@@ -205,7 +205,7 @@ function advanceVillagers(dt){
   }
   return moving;
 }
-for(const rig of [villagerAsset,soldierRig])for(const attr of Object.values(rig.geometries[0].data.attributes)){
+for(const rig of [villagerAsset,soldierRig,abhayaAsset,horseAsset,mahanagaAsset,tissaAsset,sumittaAsset])for(const attr of Object.values(rig.geometries[0].data.attributes)){
   const raw=atob(attr.array),bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   attr.array=new globalThis[attr.type](bytes.buffer);
@@ -252,7 +252,7 @@ function attachVillager(unit,soldier=false){
 }
 
 let portraitView;
-function showPortrait(){
+function showPortrait(military=!!selected?.soldier){
   if(!portraitView){
     const canvas=document.querySelector('#portrait');
     const view=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
@@ -268,14 +268,13 @@ function showPortrait(){
     const light=new T.DirectionalLight(0xffe2bb,2.5);
     light.position.set(-2,3,4);
     stage.add(bust,light,new T.HemisphereLight(0xfffaff,0xe8d1b8,1.8));
-    portraitView=()=>{
-      const military=!!selected?.soldier;
+    portraitView=(military=!!selected?.soldier)=>{
       bust.children[0].visible=!military;
       soldierPortrait.visible=military;
       view.render(stage,camera);
     };
   }
-  portraitView();
+  portraitView(military);
 }
 
 function updatePanel(){

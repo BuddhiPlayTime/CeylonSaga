@@ -111,6 +111,10 @@ function plantForest(scene,trees){
     for(const tree of trees)if(overlapsTree(tree,site))tree.cleared=true;
     refreshers.forEach(refresh=>refresh());
   }
+  function regrow(tree){
+    tree.cleared=false;
+    refreshers.forEach(refresh=>refresh());
+  }
   function fell(tree){
     tree.cleared=true;
     refreshers.forEach(refresh=>refresh());
@@ -119,7 +123,7 @@ function plantForest(scene,trees){
     trees.forEach((tree,i)=>{tree.cleared=removed.has(i);tree.worker=null;});
     refreshers.forEach(refresh=>refresh());
   }
-  if(lockTreesToLOD0)return {update:()=>0,setDetail:level=>detailChanges.forEach(change=>change(level)),clear,fell,restore};
+  if(lockTreesToLOD0)return {update:()=>0,setDetail:level=>detailChanges.forEach(change=>change(level)),clear,fell,restore,regrow};
   let level=1;
   function update(span,focus,aspect){
     // Small dead bands prevent rapid switching near a zoom threshold.
@@ -144,7 +148,7 @@ function plantForest(scene,trees){
     }
     return level;
   };
-  return {update,clear,fell,restore};
+  return {update,clear,fell,restore,regrow};
 }
 
 function overlapsTree({bounds,cleared},{x,z,w,d}){

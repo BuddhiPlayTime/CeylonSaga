@@ -71,7 +71,7 @@
       if(!owner)return;
       active=true;
       notice(data?'Cloud village loaded.':'Creating your village…');
-      startVillage(data?.save_data);
+      startGame(data?.save_data);
       el('accountEmailDisplay').textContent=user.email;
       el('accountButton').title='Account · '+user.email;
       gate.hidden=true;

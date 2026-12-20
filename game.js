@@ -121,6 +121,7 @@ function move(dx,dz){
 function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);
   previous=now;
+  advanceDemolitionDust(dt);
   const x=keys.has('KeyD')-keys.has('KeyA'),z=keys.has('KeyS')-keys.has('KeyW');
   if(edgePointer&&!drag&&!placement&&graphicsPanel.hidden){
     const {clientX:px,clientY:py}=edgePointer;
@@ -133,7 +134,7 @@ function frame(now){
     move(x*step,z*step);
   }
   const growing=!scouting&&growPaddies(dt);
-  if(!scouting){advanceVillagers(dt);advanceTrader(dt);}
+  if(!scouting){advanceVillagers(dt);advanceTrader(dt);advanceRenewal(dt);}
   for(const unit of allUnits())animateUnit(unit,dt);
   if(dirty||villagers.length||growing){
     if(selected)updatePanel();
@@ -592,3 +593,46 @@ quality.onchange=()=>{
 let preference;
 try{preference=localStorage.getItem('TalesOfLanka.graphics')}catch{}
 applyQuality(['low','medium'].includes(preference)?preference:'high');
+
+let renewal={tree:{queue:[],elapsed:0},stone:{queue:[],elapsed:0}};
+function advanceRenewal(dt){
+  replenish(trees,renewal.tree,5,30,true);
+  replenish(stones,renewal.stone,2,60,false);
+
+  function replenish(nodes,state,threshold,delay,isTree){
+    if(!state.queue.length)return;
+    state.elapsed+=dt;
+    if(state.elapsed<1)return;
+    let remaining=0;
+    for(const node of nodes){
+      if(!node.cleared&&++remaining>threshold){state.elapsed=0;return;}
+    }
+    if(state.elapsed<delay)return;
+    state.elapsed=0;
+    const units=allUnits();
+    const index=state.queue.findIndex(id=>{
+      const node=nodes[id];
+      if(!node?.cleared)return false;
+      const overlaps=site=>isTree?
+        node.bounds.min.x<site.x+site.w&&node.bounds.max.x>site.x-site.w&&
+        node.bounds.min.z<site.z+site.d&&node.bounds.max.z>site.z-site.d:
+        Math.abs(node.x-site.x)<site.w+2.2&&Math.abs(node.z-site.z)<site.d+2.2;
+      const radius=isTree?1.5:3;
+      const near=p=>Math.hypot(node.x-p.x,node.z-p.z)<radius;
+      return !placed.some(overlaps)&&!near(cart.position)&&
+        !units.some(u=>near(u.position)||u.route.some(near));
+    });
+    if(index<0)return;
+    const node=nodes[state.queue.splice(index,1)[0]];
+    if(isTree)forest.regrow(node);
+    else{
+      node.loads=6;
+      node.cleared=false;
+      node.model.scale.setScalar(1);
+      scene.add(node.model);
+    }
+    renderer.shadowMap.needsUpdate=true;
+    dirty=true;
+    saveGame();
+  }
+}

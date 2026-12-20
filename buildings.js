@@ -50,6 +50,7 @@ function pickBuilding(e){
 function selectBuilding(site){
   if(relocating)choose(null);
   selectedBuilding=site;
+  document.querySelector('#demolish').hidden=!site||site.kind===palaceKind;
   marketPanel.hidden=true;
   trainingMessage='';
   armyCommands.hidden=true;
@@ -81,6 +82,77 @@ function selectBuilding(site){
   crew.replaceChildren();
   updateBuildingPanel();
 }
+
+const dustBursts=[];
+const dustGeometry=new THREE.IcosahedronGeometry(1,0);
+function demolitionDust(site){
+  const group=new T.Group();
+  group.position.set(site.x,0,site.z);
+  const material=new T.MeshLambertMaterial({color:0xd9b589,transparent:true,depthWrite:false,flatShading:true});
+  for(let i=0;i<18;i++){
+    const angle=(i+Math.random())*Math.PI/9;
+    const puff=new T.Mesh(dustGeometry,material);
+    puff.position.set(Math.cos(angle)*site.w*.7,.3,Math.sin(angle)*site.d*.7);
+    puff.userData.velocity=new T.Vector3(Math.cos(angle)*2,1+Math.random()*2,Math.sin(angle)*2);
+    puff.rotation.set(Math.random()*3,angle,0);
+    puff.scale.setScalar(.55+Math.random()*.55);
+    group.add(puff);
+  }
+  scene.add(group);
+  dustBursts.push({group,material,age:0});
+}
+function advanceDemolitionDust(dt){
+  for(let i=dustBursts.length-1;i>=0;i--){
+    const burst=dustBursts[i];
+    burst.age+=dt;
+    if(burst.age>=1.4){
+      scene.remove(burst.group);
+      burst.material.dispose();
+      dustBursts.splice(i,1);
+      continue;
+    }
+    burst.material.opacity=.85*(1-burst.age/1.4);
+    for(const puff of burst.group.children){
+      puff.position.addScaledVector(puff.userData.velocity,dt);
+      puff.scale.addScalar(dt*.8);
+    }
+  }
+}
+document.querySelector('#demolish').onclick=()=>{
+  const site=selectedBuilding;
+  if(scouting||!site||site.kind===palaceKind||!placed.includes(site))return;
+  const refund=Object.entries(buildings[site.kind].cost).map(([resource,cost])=>[resource,Math.floor(cost*.8)]);
+  const amounts=refund.map(([resource,n])=>n+' '+resource).join(', ');
+  if(!window.confirm('Demolish '+site.name+' and recover '+amounts+'?'))return;
+  selectBuilding(null);
+  for(const unit of villagers){
+    if(unit.work?.camp===site){
+      if(unit.work.carrying)supplies[site.resource]+=10;
+      unit.work.carrying=false;
+      unit.cargo.visible=false;
+      releaseWorker(unit);
+    }
+    if(unit.job?.site===site){
+      unit.job=null;
+      assignRoute(unit,[]);
+    }
+  }
+  scene.remove(site.model);
+  for(const field of site.fields||[]){
+    const bed=field.crop.parent;
+    scene.remove(bed);
+    bed.traverse(m=>{if(m.isInstancedMesh){m.dispose();m.material.dispose();}});
+  }
+  placed.splice(placed.indexOf(site),1);
+  paintFoundation(null);
+  for(const remaining of placed)paintFoundation(remaining);
+  for(const [resource,n] of refund)supplies[resource]+=n;
+  demolitionDust(site);
+  updateStock();
+  renderer.shadowMap.needsUpdate=true;
+  dirty=true;
+  saveGame();
+};
 
 function free(unit){
   return !unit.job&&!unit.work&&!unit.route.length;
@@ -259,8 +331,12 @@ function advanceHarvest(unit,dt){
     if(!node.loads){
       scene.remove(node.model);
       node.cleared=true;
+      renewal.stone.queue.push(stones.indexOf(node));
     }
-  }else forest.fell(node);
+  }else{
+    forest.fell(node);
+    renewal.tree.queue.push(trees.indexOf(node));
+  }
   renderer.shadowMap.needsUpdate=true;
   node.worker=null;
   work.node=null;
@@ -370,3 +446,4 @@ trainSword.onclick=()=>{
   }
   updateBuildingPanel();
 };
+

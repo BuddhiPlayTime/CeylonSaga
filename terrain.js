@@ -58,8 +58,12 @@ function createRivers(scene){
 
 // Bake the terrain once. The same path mask keeps grass off the roads.
 const tradeRoad=[[-51,-15],[-19,-6],[-4,4],[13,8],[56,34]];
-function createTerrain(scene){
-  const size=2048, extent=208, scale=size/extent;
+function createTerrain(scene,missionRoad=null){
+  const size=missionRoad ? 512 : 2048;
+  const extent=missionRoad ? 52 : 208;
+  const rows=missionRoad ? 4096 : size;
+  const centerZ=missionRoad ? 152 : 0;
+  const scale=size/extent;
   let state=537;
   function rand(){
     state=Math.imul(1664525,state)+1013904223|0;
@@ -77,11 +81,11 @@ function createTerrain(scene){
     return mix(mix(grid[k],grid[(k+1)&65535],u),
                mix(grid[(k+256)&65535],grid[(k+257)&65535],u),v);
   }
-  const roads=new Float32Array(size*size).fill(4);
+  const roads=new Float32Array(size*rows).fill(4);
   function trail(points,width){
     const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)));
     for(const p of curve.getSpacedPoints(1100)){
-      const cx=size/2+p.x*scale,cy=size/2-p.z*scale;
+      const cx=size/2+p.x*scale,cy=rows/2-(p.z-centerZ)*scale;
       const r=Math.ceil((width+1.6)*scale);
       for(let y=Math.floor(cy)-r;y<=cy+r;y++){
         for(let x=Math.floor(cx)-r;x<=cx+r;x++){
@@ -91,12 +95,16 @@ function createTerrain(scene){
       }
     }
   }
-  trail([[-60,45],[-20,16],[-4,4],[6,-3],[13,-21],[20,-65]],2.1);
-  trail(tradeRoad,1.42);
+  if(missionRoad){
+    trail(missionRoad,2.5);
+  }else{
+    trail([[-60,45],[-20,16],[-4,4],[6,-3],[13,-21],[20,-65]],2.1);
+    trail(tradeRoad,1.42);
+  }
 
-  const pixels=new Uint8ClampedArray(size*size*4);
+  const pixels=new Uint8ClampedArray(size*rows*4);
   const shade=[77,97,42],sunlit=[128,144,60],soil=[174,133,55],sand=[195,151,75];
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  for(let y=0;y<rows;y++)for(let x=0;x<size;x++){
     const i=y*size+x;
     const broad=noise(x/135,y/135),patch=noise(x/48,y/48),fine=noise(x/10,y/10);
     const green=smooth(.5*broad+.32*patch+.18*fine);
@@ -115,25 +123,28 @@ function createTerrain(scene){
     }
     pixels[4*i+3]=255;
   }
-  const texture=new T.DataTexture(new Uint8Array(pixels.buffer),size,size);
+  const texture=new T.DataTexture(new Uint8Array(pixels.buffer),size,rows);
   texture.colorSpace=T.SRGBColorSpace;
   texture.generateMipmaps=true;
   texture.minFilter=T.LinearMipmapLinearFilter;
   texture.magFilter=T.LinearFilter;
   texture.needsUpdate=true;
-  const ground=new T.Mesh(new T.PlaneGeometry(extent,extent),
+  const ground=new T.Mesh(new T.PlaneGeometry(extent,rows/scale),
     new T.MeshStandardMaterial({map:texture,roughness:1}));
   ground.rotation.x=-Math.PI/2;
-  ground.position.y=-.05;
+  ground.position.set(0,-.05,centerZ);
   ground.receiveShadow=true;
   scene.add(ground);
 
   // Small clusters of tapered blades with darker roots and lime tips.
   const vertices=[],colors=[],tufts=[];
-  for(let i=0;i<7400;i++){
-    const x=rand()*152-76,z=rand()*152-76;
+  const range=missionRoad ? 24 : 76;
+  const depth=missionRoad ? 200 : range;
+  const count=Math.round(7400*range*depth/(76*76));
+  for(let i=0;i<count;i++){
+    const x=rand()*2*range-range,z=centerZ+rand()*2*depth-depth;
     if(touchesRiver(x,z,.35,0))continue;
-    const index=Math.floor(size/2-z*scale)*size+Math.floor(size/2+x*scale);
+    const index=Math.floor(rows/2-(z-centerZ)*scale)*size+Math.floor(size/2+x*scale);
     if(roads[index]<.65||pixels[index*4]>pixels[index*4+1]+5||noise(x/4,z/4)<.38)continue;
     const h=.09+rand()*.18;
     tufts.push({x,z,start:vertices.length/3});
@@ -153,6 +164,7 @@ function createTerrain(scene){
   grass.name='Grass tufts';
   scene.add(grass);
 
+  if(missionRoad)return;
   const original=pixels.slice();
   return function paintFoundation(site){
     if(!site){
