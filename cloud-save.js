@@ -5,6 +5,8 @@
   const notice=message=>el('cloudStatus').textContent=message;
   const retry=el('retryLogin'),logout=el('switchUser');
   retry.onclick=()=>location.reload();
+  const authReturn=[location.hash.slice(1),location.search.slice(1)]
+    .map(value=>new URLSearchParams(value)).find(params=>params.has('error'));
   const client=globalThis.supabase?.createClient(cloudConfig.url,cloudConfig.publishableKey);
   if(!client){
     status('Could not connect to Supabase. Check your connection and retry.');
@@ -52,7 +54,7 @@
     owner=user.id;
     form.hidden=true;
     form.reset();
-    status('Loading your village…');
+    status('Loading your villageâ€¦');
     try{
       const {data,error}=await table().select('save_data').eq('user_id',owner).maybeSingle();
       if(error)throw error;
@@ -68,10 +70,10 @@
       })));
       if(!owner)return;
       active=true;
-      notice(data?'Cloud village loaded.':'Creating your village…');
-      startVillage(data?.save_data);
+      notice(data?'Cloud village loaded.':'Creating your villageâ€¦');
+      startGame(data?.save_data);
       el('accountEmailDisplay').textContent=user.email;
-      el('accountButton').title='Account · '+user.email;
+      el('accountButton').title='Account Â· '+user.email;
       gate.hidden=true;
       main.hidden=false;
       resize();
@@ -80,6 +82,29 @@
   const resend=el('resendEmail');
   const options=location.protocol.startsWith('http')?
     {emailRedirectTo:location.origin+location.pathname}:{};
+  const buttons=form.querySelectorAll('button');
+  const disableLogin=disabled=>buttons.forEach(button=>button.disabled=disabled);
+  el('googleLogin').onclick=async()=>{
+    if(!options.emailRedirectTo)return status('Open the game on a web server to use Google sign-in.');
+    disableLogin(true);
+    status('Connecting to Google…');
+    try{
+      const {error}=await client.auth.signInWithOAuth({
+        provider:'google',
+        options:{redirectTo:options.emailRedirectTo}
+      });
+      if(error)throw error;
+    }catch(error){
+      status(error.message||'Google sign-in failed. Please try again.');
+      disableLogin(false);
+    }
+  };
+  window.addEventListener('pageshow',event=>{
+    if(event.persisted&&!owner){
+      disableLogin(false);
+      status('Sign in to continue your village or create an account.');
+    }
+  });
   resend.onclick=async()=>{
     const email=el('accountEmail');
     if(!email.reportValidity())return;
@@ -93,9 +118,8 @@
   async function login(create){
     if(!form.reportValidity())return;
     const credentials={email:el('accountEmail').value.trim(),password:el('accountPassword').value};
-    const buttons=form.querySelectorAll('button');
-    buttons.forEach(b=>b.disabled=true);
-    status(create?'Creating account…':'Signing in…');
+    disableLogin(true);
+    status(create?'Creating accountâ€¦':'Signing inâ€¦');
     try{
       const {data,error}=create?await client.auth.signUp({...credentials,options}):await client.auth.signInWithPassword(credentials);
       resend.hidden=!(error?.code==='email_not_confirmed'||(create&&!error&&!data.session));
@@ -103,7 +127,7 @@
       if(data.session)await openVillage(data.session.user);
       else status('Check your email to confirm your account, then sign in.');
     }catch(error){status(error.message)}
-    finally{buttons.forEach(b=>b.disabled=false)}
+    finally{disableLogin(false)}
   }
   form.onsubmit=e=>{e.preventDefault();login(false)};
   el('signUpButton').onclick=()=>login(true);
@@ -132,7 +156,10 @@
   client.auth.getSession().then(({data,error})=>{
     if(error)throw error;
     if(data.session)return openVillage(data.session.user);
-    status('Sign in to continue your village or create an account.');
+    if(authReturn){
+      status(authReturn.get('error_description')||'Sign-in was cancelled or failed. Please try again.');
+      history.replaceState(history.state,'',location.pathname);
+    }else status('Sign in to continue your village or create an account.');
     form.hidden=false;
   }).catch(fail);
 })();
