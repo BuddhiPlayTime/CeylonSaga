@@ -171,16 +171,23 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
   if(e.code==='Space'){
     canvas.classList.remove('pan');
-    if(drag?.pan)release();
+    if(drag?.pan&&drag.start.button===0)release();
   }
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 function release(){selectionBox.hidden=true;drag=null;canvas.classList.remove('dragging');}
 addEventListener('blur',()=>{keys.clear();edgePointer=null;canvas.classList.remove('pan');release();});
+// Allow extra cursor travel during rapid move orders. Once panning starts it stays latched.
+function isRightDrag(start,event){
+  const threshold=event.timeStamp-start.timeStamp<180?24:8;
+  return Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>=threshold;
+}
 canvas.onpointerdown=e=>{
-  if(scouting&&!keys.has('Space'))return;
-  if(e.button!==0||!e.isPrimary)return;
-  drag={start:e,last:e,moved:false,pan:keys.has('Space')};
+  const right=e.button===2;
+  if(!e.isPrimary||(!right&&e.button!==0))return;
+  const pan=right||keys.has('Space');
+  if(scouting&&!pan)return;
+  drag={start:e,last:e,moved:false,pan,right};
   canvas.setPointerCapture(e.pointerId);
   if(drag.pan)canvas.classList.add('dragging');
 };
@@ -188,7 +195,9 @@ canvas.onpointermove=e=>{
   pointer=e;
   dirty=kind!==null||dirty;
   if(drag?.last.pointerId!==e.pointerId)return;
-  if(!drag.moved && Math.hypot(e.clientX-drag.start.clientX,e.clientY-drag.start.clientY)<5)return;
+  if(!drag.moved){
+    if(drag.right?!isRightDrag(drag.start,e):Math.hypot(e.clientX-drag.start.clientX,e.clientY-drag.start.clientY)<5)return;
+  }
   drag.moved=true;
   if(!drag.pan){
     if(kind!==null)return;
@@ -433,18 +442,22 @@ buttons.forEach((button,i)=>{
 });
 addEventListener('blur',()=>{if(placement)choose(null);});
 canvas.onpointerleave=()=>{pointer=null;dirty=true;};
-canvas.oncontextmenu=e=>{
-  if(scouting)return e.preventDefault();
-  e.preventDefault();
-  if(kind!==null)choose(null);
-  else if(selection.length)orderGroup(e);
-};
+canvas.oncontextmenu=e=>e.preventDefault();
 addEventListener('keydown',e=>{
   if(scouting){if(e.code==='Escape')returnHome();return;}
   if(e.code==='Escape'){if(kind===null)selectVillager(null);choose(null);}
   if(e.code==='KeyR'&&!e.repeat){turn=(turn+1)%4;dirty=true;}
 });
 canvas.onpointerup=e=>{
+  if(drag?.right&&drag.start.pointerId===e.pointerId){
+    const click=e.button===2&&!drag.moved&&!isRightDrag(drag.start,e);
+    release();
+    if(click&&!scouting){
+      if(kind!==null)choose(null);
+      else if(selection.length)orderGroup(e);
+    }
+    return;
+  }
   if(scouting)return;
   if(e.button!==0||drag?.last.pointerId!==e.pointerId||drag.pan)return;
   if(drag.moved){

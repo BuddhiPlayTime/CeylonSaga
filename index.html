@@ -3,14 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TalesOfLanka</title>
-  <link rel="stylesheet" href="style.css?v=arrival1">
+  <title>Tales Of Lanka</title>
+  <link rel="stylesheet" href="style.css?v=arrival2">
 </head>
 <body>
   <div id="loginGate">
-    <section id="loginCard">
-      <div class="emblem" aria-hidden="true">♛</div>
-      <h1>TalesOfLanka</h1>
+    <header class="lankaTitle">
+      <h1>Tales <span>Of</span> Lanka</h1>
+      <div aria-hidden="true">◆</div>
+    </header>
+    <section id="loginCard" aria-labelledby="entryTitle">
+      <svg class="lotus" aria-hidden="true" viewBox="0 0 100 44" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M50 39Q28 24 50 2Q72 24 50 39ZM50 39Q24 39 20 12Q44 16 50 39Q56 16 80 12Q76 39 50 39ZM50 39Q20 46 4 24L24 26M50 39Q80 46 96 24L76 26"/>
+      </svg>
+      <h2 id="entryTitle">Enter the realm</h2>
       <p id="loginStatus" role="status">Checking your session…</p>
       <form id="accountForm" hidden>
         <button id="googleLogin" type="button">Continue with Google</button>
@@ -21,6 +27,10 @@
         <button id="signUpButton" type="button">Create account</button>
         <button id="resendEmail" type="button" hidden>Resend confirmation email</button>
       </form>
+      <form id="nameForm" hidden>
+        <label>In-game name<input id="playerName" autocomplete="nickname" maxlength="32" required dir="auto" aria-describedby="loginStatus"></label>
+        <button type="submit">Save and continue</button>
+      </form>
       <button id="retryLogin" hidden>Retry</button>
       <button id="switchUser" hidden>Sign out</button>
     </section>
@@ -28,9 +38,13 @@
   <main hidden>
     <section id="story" hidden>
       <canvas id="mist"></canvas>
-      <div class="mission"><small>PROLOGUE · THE ARRIVAL</small><br><span id="objective">Meet Chief Abhaya on the bridge</span></div>
+      <section class="mission" aria-labelledby="missionTitle">
+        <div class="chapterLabel">Prologue <span>•</span> <span id="missionPart">Part I</span></div>
+        <h2 id="missionTitle">The Arrival</h2>
+        <div class="missionGoal"><span id="objective">Meet Chief Abhaya on the bridge</span></div>
+      </section>
       <button id="waypoint" aria-label="Right-click to move selected units to Chief Abhaya"></button>
-      <p id="march">Left-click or drag to select · Right-click to move</p>
+      <p id="march">Left-click or drag to select · Right-click to move · Right-drag to pan</p>
       <div id="speech" hidden role="dialog" aria-labelledby="speaker" aria-describedby="line" aria-modal="true">
         <img class="chapterFigure" alt="" draggable="false">
         <img id="sumittaPortrait" class="chapterFigure" alt="" draggable="false" hidden>
@@ -44,12 +58,12 @@
     <section id="groupPanel" hidden aria-live="polite"></section>
     <div class="hud">
       <h1>TalesOfLanka</h1>
-      <p>WASD or edges to move · Scroll to zoom</p>
+      <p>Right-drag to pan · Scroll to zoom</p>
       <p>Drag to select · Space + drag to pan</p>
     </div>
     <button id="findBase">⚑ Find Base</button>
     <section id="scoutBar" hidden aria-label="Scouting">
-      <strong>Scouting · Read only</strong>
+      <strong>Scouting · <bdi id="scoutOwner"></bdi> · Read only</strong>
       <button id="nextBase">Next Base</button>
       <button id="returnHome">Return Home</button>
     </section>
@@ -59,9 +73,11 @@
     <button id="accountButton" aria-label="Account" title="Account" aria-controls="accountPanel" aria-expanded="false">👤</button>
     <section id="accountPanel" hidden>
       <h2>Account</h2>
+      <bdi id="accountName"></bdi>
       <p id="accountEmailDisplay"></p>
       <p id="cloudStatus" role="status" aria-live="polite"></p>
       <div id="accountActions">
+        <button id="replayArrival">Replay The Arrival</button>
         <button id="signOutButton">Sign out</button>
       </div>
     </section>
@@ -122,7 +138,7 @@
       <div class="orders">
       <div id="hint" role="status">Choose a building to place</div>
       <button id="practice" hidden>Practice attack</button>
-      <div class="choices">
+      <div class="choices" tabindex="0" role="region" aria-label="Buildings. Scroll down for more options.">
         <button data-kind="0">🏠 House</button>
         <button data-kind="1">🌾 Granary</button>
         <button data-kind="2">🗼 Watchtower</button>
@@ -135,50 +151,66 @@
     </section>
   </main>
   <template id="gameScripts">
-  <script src="build/three.min.js?v=arrival1"></script>
-  <script src="terrain.js?v=arrival1"></script>
-  <script src="build/trees.js?v=arrival1"></script>
-  <script src="forest.js?v=arrival1"></script>
-  <script src="build/villager.js?v=arrival1"></script>
-  <script src="build/villager-textures.js?v=arrival1"></script>
-  <script src="build/swordsman.js?v=arrival1"></script>
-  <script src="build/sword.js?v=arrival1"></script>
-  <script src="build/motion.js?v=arrival1"></script>
-  <script src="build/abhaya.js?v=arrival1"></script>
-  <script src="build/abhaya-textures.js?v=arrival1"></script>
-  <script src="build/story-motion.js?v=arrival1"></script>
-  <script src="build/sumitta.js?v=arrival1"></script>
-  <script src="build/tissa.js?v=arrival1"></script>
-  <script src="abhaya.js?v=arrival1"></script>
-  <script src="build/horse.js?v=arrival1"></script>
-  <script src="build/mahanaga.js?v=arrival1"></script>
-  <script src="mounted.js?v=arrival1"></script>
-  <script src="villagers.js?v=arrival1"></script>
-  <script src="paddies.js?v=arrival1"></script>
-  <script src="buildings.js?v=arrival1"></script>
-  <script src="build/granary.js?v=arrival1"></script>
-  <script src="granary.js?v=arrival1"></script>
-  <script src="build/house.js?v=arrival1"></script>
-  <script src="build/lumbercamp.js?v=arrival1"></script>
-  <script src="lumbercamp.js?v=arrival1"></script>
-  <script src="build/watchtower.js?v=arrival1"></script>
-  <script src="watchtower.js?v=arrival1"></script>
-  <script src="build/stonequarry.js?v=arrival1"></script>
-  <script src="stonequarry.js?v=arrival1"></script>
-  <script src="build/royalpalace.js?v=arrival1"></script>
-  <script src="build/barrack.js?v=arrival1"></script>
-  <script src="build/market.js?v=arrival1"></script>
-  <script src="game.js?v=arrival1"></script>
-  <script src="market.js?v=arrival1"></script>
-  <script src="council.js?v=arrival1"></script>
-  <script src="dialogue.js?v=arrival1"></script>
-  <script src="crossing.js?v=arrival1"></script>
-  <script src="prologue.js?v=arrival1"></script>
-  <script src="saves.js?v=arrival1"></script>
-  <script src="scout.js?v=arrival1"></script>
+  <script src="build/three.min.js?v=arrival2"></script>
+  <script src="terrain.js?v=arrival2"></script>
+  <script src="build/trees.js?v=arrival2"></script>
+  <script src="forest.js?v=arrival2"></script>
+  <script src="build/villager.js?v=arrival2"></script>
+  <script src="build/villager-textures.js?v=arrival2"></script>
+  <script src="build/swordsman.js?v=arrival2"></script>
+  <script src="build/sword.js?v=arrival2"></script>
+  <script src="build/motion.js?v=arrival2"></script>
+  <script src="build/abhaya.js?v=arrival2"></script>
+  <script src="build/abhaya-textures.js?v=arrival2"></script>
+  <script src="build/story-motion.js?v=arrival2"></script>
+  <script src="build/sumitta.js?v=arrival2"></script>
+  <script src="build/tissa.js?v=arrival2"></script>
+  <script src="abhaya.js?v=arrival2"></script>
+  <script src="build/horse.js?v=arrival2"></script>
+  <script src="build/mahanaga.js?v=arrival2"></script>
+  <script src="mounted.js?v=arrival2"></script>
+  <script src="villagers.js?v=arrival2"></script>
+  <script src="paddies.js?v=arrival2"></script>
+  <script src="buildings.js?v=arrival2"></script>
+  <script src="build/granary.js?v=arrival2"></script>
+  <script src="granary.js?v=arrival2"></script>
+  <script src="build/house.js?v=arrival2"></script>
+  <script src="build/lumbercamp.js?v=arrival2"></script>
+  <script src="lumbercamp.js?v=arrival2"></script>
+  <script src="build/watchtower.js?v=arrival2"></script>
+  <script src="watchtower.js?v=arrival2"></script>
+  <script src="build/stonequarry.js?v=arrival2"></script>
+  <script src="stonequarry.js?v=arrival2"></script>
+  <script src="build/royalpalace.js?v=arrival2"></script>
+  <script src="build/barrack.js?v=arrival2"></script>
+  <script src="build/market.js?v=arrival2"></script>
+  <script src="game.js?v=arrival2"></script>
+  <script src="market.js?v=arrival2"></script>
+  <script src="council.js?v=arrival2"></script>
+  <script src="dialogue.js?v=arrival2"></script>
+  <script src="crossing.js?v=arrival2"></script>
+  <script src="prologue.js?v=arrival2"></script>
+  <script src="saves.js?v=arrival2"></script>
+  <script src="scout.js?v=arrival2"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="cloud-config.js?v=arrival1"></script>
-  <script src="cloud-save.js?v=arrival1"></script>
+  <script src="cloud-config.js?v=arrival2"></script>
+  <script>
+    (()=>{
+      const gate=document.getElementById('loginGate');
+      const center=()=>{
+        gate.style.removeProperty('--look-x');
+        gate.style.removeProperty('--look-y');
+      };
+      gate.addEventListener('pointermove',event=>{
+        if(event.pointerType!=='mouse')return;
+        gate.style.setProperty('--look-x',2*event.clientX/innerWidth-1);
+        gate.style.setProperty('--look-y',2*event.clientY/innerHeight-1);
+      });
+      gate.addEventListener('pointerleave',center);
+      window.addEventListener('blur',center);
+    })();
+  </script>
+  <script src="cloud-save.js?v=arrival2"></script>
 </body>
 </html>

@@ -133,7 +133,13 @@ function saveGame(){
   if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true});
 }
 function startGame(data){
-  if(data?.prologueCompleted===true)startVillage(data);
+  const url=new URL(location.href);
+  const replay=url.searchParams.get('replay')==='arrival';
+  if(replay){
+    url.searchParams.delete('replay');
+    history.replaceState(history.state,'',url);
+  }
+  if(data?.prologueCompleted===true&&!replay)startVillage(data);
   else startPrologue(()=>startVillage(data));
 }
 function startVillage(data){

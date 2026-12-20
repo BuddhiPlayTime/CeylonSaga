@@ -14,7 +14,7 @@ p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
 .stats b {float:right;color:#fff6dc}
 #activity {color:#bce39d}
 #progress {width:100%;height:8px;accent-color:#efc26b}
-.orders {border-left:1px solid #847951;padding:6px 0 6px 14px;text-align:center}
+.orders {min-width:0;border-left:1px solid #847951;padding:6px 0 6px 14px;text-align:center}
 @media(max-width:960px){
   #build:not([hidden]) {flex-wrap:wrap;gap:6px;max-width:min(96%,580px)}
   #portrait {width:76px;height:84px}
@@ -22,7 +22,38 @@ p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
   .orders {border:0;padding:0;width:100%}
 }
 #hint { font:14px/1.5 Arial,sans-serif; margin-bottom:9px; }
-.choices { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+#build:not(.military) {width:96%}
+#build:not(.military) .orders {flex:1 1 auto}
+#build .choices {
+  --row:68px;
+  display:flex;
+  flex-wrap:wrap;
+  align-content:flex-start;
+  justify-content:center;
+  gap:8px;
+  height:var(--row);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scroll-snap-type:y mandatory;
+  scrollbar-gutter:stable both-edges;
+  scrollbar-color:#d5b36c #0b1913;
+}
+#build .choices button {
+  flex:none;
+  max-width:100%;
+  height:var(--row);
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+  overflow-wrap:anywhere;
+}
+#build .choices button:focus-visible {outline-offset:-4px}
+@media(max-width:960px){
+  #build:not(.military) .orders {flex-basis:100%}
+}
+@media(max-width:420px){
+  #build .choices {--row:76px}
+}
 button { background:#304939; color:#fff2cf; border:1px solid #847951; border-radius:6px; padding:10px 14px; font:bold 16px Georgia,serif; cursor:pointer; }
 button:hover { border-color:#ffe098; }
 button[aria-pressed=true] { background:#edcb81; color:#233228; }
@@ -107,25 +138,84 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #accountPanel input {display:block;width:100%;margin-top:5px;background:#e9e6d9;color:#17261d;border:1px solid #847951;border-radius:5px;padding:8px;font-size:15px}
 #accountForm button,#accountActions button {margin:4px 5px 0 0;font-size:14px;padding:7px 10px}
 
-#loginGate {position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:20px;background:radial-gradient(ellipse at 50% 20%,#456044,#172e24 55%,#091912)}
+#loginGate {
+  position:fixed;inset:0;overflow:auto;display:flex;align-items:center;
+  justify-content:space-between;padding:32px 6vw;isolation:isolate;
+  background:#081b18;
+}
+#loginGate::before {
+  content:"";position:fixed;inset:0;z-index:-1;
+  background:linear-gradient(0deg,#031411ef,transparent 38%),
+    linear-gradient(90deg,transparent 50%,#03151099),
+    url("lanka-dawn.png") left 13% / cover no-repeat;
+}
+@media (min-width:881px) and (aspect-ratio > 6/5) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  #loginGate::before {
+    inset:-8px -12px;
+    transform:translate3d(calc(-10px * var(--look-x,0)),calc(-6px * var(--look-y,0)),0);
+    transition:transform .6s ease-out;
+  }
+  .lankaTitle {
+    transform:perspective(950px) translate3d(calc(15px * var(--look-x,0)),calc(9px * var(--look-y,0)),0)
+      rotateY(calc(2deg * var(--look-x,0))) rotateX(calc(-1.5deg * var(--look-y,0)));
+    transition:transform .32s ease-out;
+  }
+}
 #loginGate[hidden],main[hidden]{display:none}
-#loginCard {width:min(390px,100%);padding:32px;border:1px solid #b49860;border-radius:16px;background:#11271ff5;box-shadow:0 20px 60px #0006;text-align:center}
-.emblem {color:#edcb81;font-size:44px}
-#loginCard h1 {font-size:32px;color:#ffe5ab;margin:4px 0 14px}
-#loginStatus {line-height:1.5;font-size:15px}
-#loginCard label {display:block;text-align:left;margin:18px 0 8px;font:14px Arial}
-#loginCard input {display:block;width:100%;margin-top:6px;padding:12px;background:#faf4de;color:#17261d;border:1px solid #baa16a;border-radius:6px;font-size:16px}
-#loginCard button {width:100%;margin:10px 0 0;padding:12px;font-size:16px}
-#loginCard button[type=submit] {background:#edcb81;color:#17261d}
-#loginCard #googleLogin {background:white;color:#202124;border:1px solid #dadce0;font:600 15px Arial,sans-serif}
-#loginCard #googleLogin:hover {background:#edf3ff}
-.loginDivider {display:flex;align-items:center;gap:12px;margin-top:18px;color:#dfd4b9;font:14px Arial,sans-serif}
-.loginDivider::before,.loginDivider::after {content:"";height:1px;flex:1;background:#b4986066}
+.lankaTitle {align-self:flex-end;text-align:center;margin-bottom:3vh;color:#ffd78b}
+.lankaTitle h1 {
+  font: bold clamp(36px,5.65vw,115px)/1.1 Georgia,serif;
+  text-transform:uppercase;letter-spacing:.025em;white-space:nowrap;
+  color:#ffdf96;background:linear-gradient(#fff9dc 15%,#ffd980 55%,#ce872f 90%);
+  background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 3px 1px #311708) drop-shadow(0 2px 12px #000);
+}
+.lankaTitle span {font-size:.55em;vertical-align:middle}
+.lankaTitle div,.loginDivider {display:flex;align-items:center;justify-content:center;gap:13px}
+.lankaTitle div {margin:12px 9% 0;font-size:13px}
+.lankaTitle div::before,.lankaTitle div::after,.loginDivider::before,.loginDivider::after {
+  content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,currentColor);
+}
+.lankaTitle div::after,.loginDivider::after {transform:rotate(180deg)}
+#loginCard {
+  width:min(390px,38vw);margin-block:auto;padding:30px 34px 24px;text-align:center;
+  background:linear-gradient(155deg,#173631f7,#061b19fa 70%);border:1px solid #ceab68;
+  outline:1px solid #cbab644d;outline-offset:-7px;border-radius:9px;
+  box-shadow:0 16px 55px #0009,inset 0 0 35px #0004;
+}
+.lotus {color:#efc475;width:68px}
+#entryTitle {font:normal 31px Georgia;color:#ffdf9f;margin:6px 0 9px}
+#loginStatus {font:14px/1.45 Arial;color:#e1dcc8;overflow-wrap:anywhere}
+#loginCard label {display:block;text-align:left;margin:14px 0;font:14px Arial;color:#ebdfc1}
+#loginCard input {display:block;width:100%;margin-top:6px;padding:12px;background:#061814;color:#fff6dc;border:1px solid #8e805e;border-radius:5px;font-size:16px}
+#loginCard button {width:100%;margin:6px 0 0;padding:12px;font-size:16px;border-radius:5px}
+#loginCard button[type=submit] {background:linear-gradient(#ffe3a1,#d9a353);color:#241805;font-weight:bold;border:1px solid #ffd98a}
+#loginCard #googleLogin {margin:20px 0 16px;background:#fff;color:#202124;border:1px solid #dadce0;font:600 15px Arial,sans-serif}
+#loginCard #signUpButton,#loginCard #resendEmail {color:#f3cf8d;background:transparent;border:none;padding:10px}
+#loginCard button:hover {filter:brightness(1.1);text-decoration:underline}
+#loginCard :focus-visible {outline:2px solid #ffd67d;outline-offset:2px}
+.loginDivider {color:#b5ad93;font:13px Arial}
 #loginCard button:disabled {opacity:.6}
+@media(max-width:880px),(max-aspect-ratio:6/5){
+  #loginGate {display:block;padding:clamp(170px,40vw,360px) 15px 24px;
+    background:linear-gradient(transparent 12vw,#081b18 min(60vw,500px)),url("lanka-dawn.png") top left / 110% auto no-repeat,#081b18}
+  #loginGate::before {display:none}
+  .lankaTitle {margin:0 auto 15px}
+  .lankaTitle h1 {font-size:8vw}
+  #loginCard {width:min(100%,400px);margin:auto;padding:22px 25px}
+}
+@media(min-width:881px) and (max-height:650px){
+  #loginGate {padding-block:12px}
+  #loginCard {padding-block:16px}
+  .lotus {width:46px}
+  #loginCard label {margin:9px 0}
+}
 
 #findBase,#scoutBar,#scoutNotice {position:absolute;bottom:18px;right:2%;background:#14281ff5;color:#ffe1a0;border:1px solid #cfaf70;border-radius:10px;box-shadow:0 4px 16px #0005}
 #scoutBar:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px;padding:12px;max-width:96vw}
-#scoutBar strong {padding:0 8px}
+#scoutBar strong {padding:0 8px;overflow-wrap:anywhere}
+#accountName {display:block;font-size:18px;color:#fff0cc;overflow-wrap:anywhere;margin-bottom:4px}
+#nameForm[hidden] {display:none}
 #returnHome,#findBase {background:#edcb81;color:#17261d}
 #scoutNotice {bottom:104px;max-width:96vw;padding:10px;pointer-events:none}
 #scoutNotice:empty,main.scouting #stock,main.scouting .hud,main.scouting #findBase {display:none}
@@ -139,12 +229,33 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #orderList small {display:block;color:#bbdb9e;margin-top:4px}
 #orderList button {font-size:14px;padding:7px 12px}
 #orderList button:disabled {opacity:.55;cursor:default}
-main.storyMode > :not(#game,#story){display:none!important}
+main.storyMode > :not(#game,#story,#settingsButton,#graphicsPanel){display:none!important}
+main.storyMode #settingsButton {top:12px;z-index:52}
+main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);overflow:auto}
+#mist.panning {cursor:grabbing}
+
 #story{position:absolute;inset:0;z-index:50;text-align:center;color:#fff2cd}
 #mist{cursor:default}
-#story .mission,#march{position:absolute;left:50%;transform:translateX(-50%);background:#12261ff2;border:1px solid #caa25f;border-radius:10px;box-shadow:0 8px 32px #0006;padding:12px 22px}
-#story .mission{top:12px;font-size:20px;pointer-events:none;width:max-content}
-#story small{color:#f6ca74;letter-spacing:2px;font:bold 12px Arial}
+#march{position:absolute;left:50%;transform:translateX(-50%);background:#12261ff2;border:1px solid #caa25f;border-radius:10px;box-shadow:0 8px 32px #0006;padding:12px 22px}
+#story .mission {
+  position:absolute;top:13px;left:16px;width:min(318px,calc(100% - 32px));
+  padding:13px 16px 12px;text-align:left;pointer-events:none;
+  background:#12261ff2;
+  border:1px solid #caa25f;border-left:3px solid #ffce68;
+  box-shadow:0 5px 14px #0007,inset 0 0 0 1px #0c1914;
+}
+.chapterLabel {color:#ffcb65;font:bold 11px/14px Georgia,serif;text-transform:uppercase;letter-spacing:1.8px}
+.chapterLabel span:first-child {margin:0 7px}
+#missionTitle {margin:3px 0 6px;color:#fff0cb;font:bold 26px/30px Georgia,serif;letter-spacing:-.6px}
+.missionGoal {display:flex;align-items:baseline;gap:11px;color:#ffe8b4;font:bold 15px/19px Georgia,serif}
+.missionGoal::before {content:"";flex:none;width:7px;height:7px;background:#ffc454;transform:translate(2px,-1px) rotate(45deg)}
+@media(max-width:540px){
+  #story .mission {left:8px;top:8px;width:calc(100% - 119px);padding:9px 10px}
+  #missionTitle {font-size:22px;line-height:25px}
+  .missionGoal {font-size:13px;line-height:16px}
+  main.storyMode #settingsButton {top:8px}
+  main.storyMode #graphicsPanel {top:50px}
+}
 #march{bottom:16px;pointer-events:none;width:max-content;max-width:95%}
 #waypoint{position:absolute;transform:translate(-50%,-50%);border:2px solid #ffe098;border-radius:50%;background:#342717;width:54px;height:54px;padding:0;color:#ffdf88;box-shadow:0 0 22px #ffc74a99;font:bold 13px Georgia}
 #speech {

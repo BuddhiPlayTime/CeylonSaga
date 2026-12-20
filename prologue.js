@@ -15,7 +15,7 @@ function startPrologue(complete){
   const backlight=new T.DirectionalLight(0x96dafa,.93);
   backlight.position.set(12,8,-24);
   world.add(daylight,daylight.target,backlight,new T.HemisphereLight(0xbadfff,0xad7960,1.32));
-  const shadowSize=quality.value==='high'?2048:1024;
+  let shadowSize=quality.value==='high'?2048:1024;
   daylight.shadow.mapSize.set(shadowSize,shadowSize);
   Object.assign(daylight.shadow.camera,{left:-33,right:33,top:33,bottom:-33,near:1,far:135});
   daylight.shadow.camera.updateProjectionMatrix();
@@ -60,7 +60,6 @@ function startPrologue(complete){
     });
   }
   const missionForest=plantForest(foliage,missionTrees);
-  missionForest.setDetail?.(Math.max(0,['high','medium','low'].indexOf(quality.value)));
   const groves=[foliage];
   for(let i=1;i<4;i++){
     const grove=foliage.clone();
@@ -69,6 +68,23 @@ function startPrologue(complete){
     groves.push(grove);
   }
   world.add(...groves);
+  function updateMissionQuality(){
+    const level=['high','medium','low'].indexOf(quality.value);
+    missionForest.setDetail?.(level);
+    for(const grove of groves.slice(1)){
+      grove.children.forEach((mesh,i)=>{
+        mesh.geometry=foliage.children[i].geometry;
+        mesh.boundingSphere=null;
+      });
+    }
+    terrain.getObjectByName('Grass tufts').visible=level!==2;
+    shadowSize=level===0?2048:1024;
+    daylight.shadow.map?.dispose();
+    daylight.shadow.map=null;
+    daylight.shadow.mapSize.set(shadowSize,shadowSize);
+  }
+  updateMissionQuality();
+  quality.addEventListener('change',updateMissionQuality);
 
   const objective=document.querySelector('#objective');
   const followRange=7;
@@ -162,6 +178,11 @@ function startPrologue(complete){
   function disengage(actor){
     actor.opponent=null;
     actor.attack=null;
+    if(actor===horse&&actor.windingUp){
+      actor.windingUp=false;
+      actor.cooldown=0;
+      actor.cancelSwing();
+    }
     actor.holding=false;
     actor.rotation.x=0;
   }
@@ -212,7 +233,10 @@ function startPrologue(complete){
   }
   function fight(actor,enemy,dt){
     const beast=wolves.includes(actor);
-    if(actor.opponent!==enemy)reservePosition(actor,enemy);
+    if(actor.opponent!==enemy){
+      if(actor===horse&&actor.windingUp)disengage(actor);
+      reservePosition(actor,enemy);
+    }
     const delta=enemy.position.clone().sub(actor.position);
     const range=delta.length();
     const approach=delta.clone().add(actor.slot);
@@ -224,11 +248,21 @@ function startPrologue(complete){
     actor.rotation.y=Math.atan2(facing.x,facing.z);
     actor.cooldown=Math.max(0,actor.cooldown-dt);
     if(moving){
+      if(actor===horse&&actor.windingUp){
+        actor.windingUp=false;
+        actor.cooldown=0;
+        actor.cancelSwing();
+      }
       const stride=Math.min(approach.length(),dt*(beast?4:5));
       actor.position.addScaledVector(approach.normalize(),stride);
       if(actor===horse)travel+=stride;
+    }else if(actor===horse&&!actor.cooldown&&!actor.windingUp){
+      actor.swing();
+      actor.windingUp=true;
+      actor.cooldown=.32;
     }else if(!actor.cooldown){
-      actor.cooldown=beast?1.2:.95;
+      if(actor===horse)actor.windingUp=false;
+      actor.cooldown=beast ? 1.2 : actor===horse ? .63 : .95;
       enemy.hp=Math.max(0,enemy.hp-(beast?9:19));
       if(!enemy.hp)enemy.visible=false;
     }
@@ -237,9 +271,7 @@ function startPrologue(complete){
       actor.rotation.x=-Math.max(0,actor.cooldown-1)*.75;
     }else{
       reveal(actor.position);
-      if(actor===horse){
-        actor.rotation.x=-Math.max(0,actor.cooldown-.7)*.8;
-      }else{
+      if(actor!==horse){
         actor.route.length=moving?1:0;
         if(!moving&&!actor.attack)actor.attack='attack1';
         animateUnit(actor,dt);
@@ -251,7 +283,7 @@ function startPrologue(complete){
     if(!fighting){
       if(!units.some(unit=>unit.position.z<=ambushZ+8))return;
       fighting=true;
-      objective.textContent='Defeat the wolf pack';
+
     }
     for(const wolf of wolves){
       if(!wolf.hp)continue;
@@ -267,7 +299,8 @@ function startPrologue(complete){
       targets.clear();
       follow=null;
       fighting=false;
-      center=ambushZ+17;
+      aimX=centerX=0;
+      aimZ=center=ambushZ+17;
       units.forEach((unit,i)=>unit.position.set((i%2-.5)*2.5,0,center+Math.floor(i/2)*3));
       placePack();
       for(const actor of fighters){
@@ -281,7 +314,10 @@ function startPrologue(complete){
       objective.textContent='Regroup and defeat the wolves';
       return;
     }
-    if(wolves.every(wolf=>!wolf.hp)){
+    const defeated=wolves.filter(wolf=>!wolf.hp).length;
+    const goal='Defeat the wolf pack · '+defeated+' / '+wolves.length;
+    if(objective.textContent!==goal)objective.textContent=goal;
+    if(defeated===wolves.length){
       fighting=false;
       packDefeated=true;
       objective.textContent=bridgeObjective;
@@ -318,7 +354,7 @@ function startPrologue(complete){
   fog.height=(south+48)*10;
   const mask=fog.getContext('2d');
   const screen=mist.getContext('2d');
-  let scale,center=spawnZ-3,step=-1,last=performance.now(),travel=0;
+  let scale,centerX=0,center=spawnZ-3,step=-1,last=performance.now(),travel=0;
   function reveal(point,radius=115){
     const x=240+point.x*10,y=480+point.z*10;
     const gradient=mask.createRadialGradient(x,y,radius*.65,x,y,radius);
@@ -328,6 +364,7 @@ function startPrologue(complete){
     mask.fillRect(x-radius,y-radius,2*radius,2*radius);
   }
   for(const unit of units)reveal(unit.position);
+  let aimX=centerX,aimZ=center,viewSpan=zoom;
   function command(x,z){
     if(step>=0||!chosen.length)return;
     chosen.forEach((unit,i)=>{
@@ -341,33 +378,50 @@ function startPrologue(complete){
       const limit=bridgeLimit(endZ);
       targets.set(unit,new T.Vector3(T.MathUtils.clamp(x+dx,-limit,limit),0,endZ));
     });
+    dragged=false;
     follow=chosen[0];
   }
   mist.oncontextmenu=waypoint.oncontextmenu=e=>e.preventDefault();
-  waypoint.onpointerdown=e=>{
-    if(e.button===2)command(guide.position.x,guide.position.z);
-  };
-  mist.onpointerdown=e=>{
-    if(step>=0)return;
-    if(e.button===2){
-      command((e.clientX-innerWidth/2)/scale,center+(e.clientY-innerHeight/2)/(scale*.8));
-    }else if(e.button===0){
-      mist.setPointerCapture(e.pointerId);
-      panning=space;
-      start=cursor=e;
-    }
+  let dragged=false;
+  waypoint.onpointerdown=mist.onpointerdown=e=>{
+    if(step>=0||!e.isPrimary||!(e.button===2||(e.button===0&&e.target===mist)))return;
+    mist.setPointerCapture(e.pointerId);
+    panning=e.button===2||space;
+    dragged=false;
+    start=cursor=e;
   };
   mist.onpointermove=e=>{
-    if(!start||step>=0)return;
+    if(start?.pointerId!==e.pointerId||step>=0)return;
     if(panning){
-      follow=null;
-      center=T.MathUtils.clamp(center+(cursor.clientY-e.clientY)/(scale*.8),-39,spawnZ+6);
+      if(!dragged){
+        if(start.button===2&&!isRightDrag(start,e)){
+          cursor=e;
+          return;
+        }
+        // Take control at the visible camera position, ignoring the click tolerance.
+        aimX=centerX;
+        aimZ=center;
+        follow=null;
+        dragged=true;
+        mist.classList.add('panning');
+      }
+      aimX=T.MathUtils.clamp(aimX+(cursor.clientX-e.clientX)/scale,-18,18);
+      aimZ=T.MathUtils.clamp(aimZ+(cursor.clientY-e.clientY)/(scale*.8),-39,spawnZ+6);
     }
     cursor=e;
   };
-  mist.onlostpointercapture=()=>{start=null;};
+  mist.onlostpointercapture=()=>{start=null;mist.classList.remove('panning');};
   mist.onpointerup=e=>{
-    if(!start||panning||e.button!==0||step>=0)return;
+    if(start?.pointerId!==e.pointerId||step>=0)return;
+    if(start.button===2){
+      if(e.button===2&&!dragged&&!isRightDrag(start,e)){
+        if(start.target===waypoint)command(guide.position.x,guide.position.z);
+        else command(centerX+(e.clientX-innerWidth/2)/scale,center+(e.clientY-innerHeight/2)/(scale*.8));
+      }
+      start=null;
+      return;
+    }
+    if(panning||e.button!==0)return;
     const x=start.clientX,y=start.clientY;
     if(Math.hypot(x-e.clientX,y-e.clientY)<5){
       const ray=new T.Raycaster();
@@ -393,6 +447,16 @@ function startPrologue(complete){
     }
   };
   function blockKeys(e){
+    if(e.key==='Escape'&&!graphicsPanel.hidden){
+      toggleSettings(false);
+      settingsButton.focus();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if(graphicsPanel.contains(e.target)||e.target===settingsButton){
+      e.stopImmediatePropagation();
+      return;
+    }
     if(e.code==='Space')space=e.type==='keydown';
     if(e.key!=='Tab'&&e.key!=='Enter'&&e.key!==' ')e.preventDefault();
     e.stopImmediatePropagation();
@@ -417,6 +481,7 @@ function startPrologue(complete){
     const lines=council ? council.lines : welcome;
     if(step===lines.length&&!council){
       escorting=true;
+      document.querySelector('#missionPart').textContent='Part II';
       step=-1;
       speech.hidden=true;
       story.classList.remove('talking');
@@ -431,6 +496,8 @@ function startPrologue(complete){
       next.disabled=true;
       const fade=story.animate([{backgroundColor:'#0004'},{backgroundColor:'#101e19'}],350,{fill:'forwards'});
       fade.onfinish=()=>{
+        quality.removeEventListener('change',updateMissionQuality);
+        toggleSettings(false);
         story.hidden=true;
         main.classList.remove('storyMode');
         window.removeEventListener('keydown',blockKeys,true);
@@ -544,20 +611,29 @@ function startPrologue(complete){
     const guideDistance=Math.hypot(guide.position.x-guideX,guide.position.z-guideZ);
     guide.animate(dt,dt>0?guideDistance/dt:0);
     if(fighting&&follow&&!follow.hp)follow=units.find(unit=>unit.hp);
-    if(follow&&!start){
+    if(follow&&(!start||(start.button===2&&!dragged))){
       const approach=escorting?T.MathUtils.clamp((entranceZ+11-follow.position.z)/11,0,1):0;
-      center=follow.position.z-3-approach*4;
+      aimX=follow.position.x;
+      aimZ=follow.position.z-3-approach*4;
       if(!targets.has(follow))follow=null;
     }
-    const viewSpan=palaceRevealed&&center<entranceZ+8?Math.max(zoom,25):zoom;
+    // Ease both axes together and limit the speed of distant recentering.
+    const dx=aimX-centerX,dz=aimZ-center;
+    const manual=panning&&dragged;
+    const blend=1-Math.exp(-(manual?30:6)*dt);
+    const fraction=manual?blend:Math.min(blend,viewSpan*1.4*dt/Math.max(.001,Math.hypot(dx,dz)));
+    centerX+=dx*fraction;
+    center+=dz*fraction;
+    const desiredSpan=palaceRevealed&&center<entranceZ+8?Math.max(zoom,25):zoom;
+    viewSpan=T.MathUtils.damp(viewSpan,desiredSpan,10,dt);
     scale=Math.min(innerHeight/viewSpan,innerWidth/18);
     const halfX=innerWidth/(2*scale),halfY=innerHeight/(2*scale);
     Object.assign(view,{left:-halfX,right:halfX,top:halfY,bottom:-halfY});
-    view.position.set(0,80,center+60);
-    view.lookAt(0,0,center);
+    view.position.set(centerX,80,center+60);
+    view.lookAt(centerX,0,center);
     view.updateProjectionMatrix();
     for(const grove of groves)grove.visible=Math.abs(grove.position.z-center)<60+halfY/.8;
-    missionForest.update(innerHeight/scale,{x:0,z:center},innerWidth/innerHeight);
+    missionForest.update(innerHeight/scale,{x:centerX,z:center},innerWidth/innerHeight);
     crossing.update(now*.001,center,halfY/.8);
     daylight.castShadow=renderer.shadowMap.enabled;
     const focus=Math.round(center*shadowSize/66)*66/shadowSize;
@@ -574,7 +650,7 @@ function startPrologue(complete){
     screen.fillRect(0,0,innerWidth,innerHeight);
     // Cut only explored areas out of the full-screen black layer.
     screen.globalCompositeOperation='destination-out';
-    screen.drawImage(fog,innerWidth/2-24*scale,innerHeight/2-(48+center)*scale*.8,48*scale,(south+48)*scale*.8);
+    screen.drawImage(fog,innerWidth/2-(24+centerX)*scale,innerHeight/2-(48+center)*scale*.8,48*scale,(south+48)*scale*.8);
     screen.globalCompositeOperation='source-over';
     // Project the base movement ring above fog without revealing the destination.
     const marker=escort[0].marker;
@@ -600,8 +676,8 @@ function startPrologue(complete){
     drawHealth();
     const markerY=innerHeight/2+(guide.position.z-center)*scale*.8;
     waypoint.hidden=fighting&&units.some(unit=>unit.hp&&Math.abs(unit.position.z-ambushZ)<17);
-    waypoint.style.left=(innerWidth/2+guide.position.x*scale)+'px';
-    waypoint.style.top=T.MathUtils.clamp(markerY-3.6*scale,116,innerHeight-90)+'px';
+    waypoint.style.left=T.MathUtils.clamp(innerWidth/2+(guide.position.x-centerX)*scale,30,innerWidth-30)+'px';
+    waypoint.style.top=T.MathUtils.clamp(markerY-3.6*scale,157,innerHeight-90)+'px';
     waypoint.textContent=(markerY>innerHeight?'↓ ':'↑ ')+Math.ceil(gap)+'m';
     if((!escorting||arrived)&&gap<=3){
       targets.clear();

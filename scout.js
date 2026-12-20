@@ -73,6 +73,8 @@ async function findBase(){
       setScoutMode(true);
     }
     try{restoreGame(view)}catch(error){returnHome();scoutNotice('Could not display that village.');return}
+    const name=typeof data.ownerName==='string'?data.ownerName.trim().slice(0,32):'';
+    document.querySelector('#scoutOwner').textContent=name||'Unnamed village';
     scoutToken=data.token;
     scoutNotice('');
   }catch(error){

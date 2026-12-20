@@ -30,6 +30,63 @@ function createMountedKing(){
   }
   const mount=rig(horseAsset,horseTextures,.032,['horseIdle','horseWalk','horseRun']);
   const rider=rig(mahanagaAsset,mahanagaTextures,.023,['rideIdle','gallop']);
+  rider.animate(0,0);
+  group.updateMatrixWorld(true);
+  const bone=name=>rider.model.getObjectByName(name);
+  const arm=bone('upperarm_r'),forearm=bone('lowerarm_r'),hand=bone('hand_r');
+  const point=b=>b.getWorldPosition(new T.Vector3());
+  const palm=name=>hand.worldToLocal(point(bone(name)));
+  // Fit the hilt to this rig's knuckles, from little finger toward index.
+  const axis=palm('index_01_r').sub(palm('pinky_01_r')).normalize();
+  const grip=palm('middle_02_r').lerp(palm('middle_01_r'),.35);
+  grip.lerp(palm('thumb_02_r'),.3);
+  weapon??=importedMesh(swordAsset);
+  const blade=weapon.clone();
+  const scale=1/rider.pivot.scale.x;
+  blade.scale.setScalar(scale);
+  blade.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),axis);
+  blade.position.copy(grip).addScaledVector(axis,.875*scale);
+  hand.add(blade);
+
+  // Build local joint keyframes once in the rider's forward-facing space.
+  const joints=[arm,forearm,hand];
+  const base=joints.map(b=>b.quaternion.clone());
+  function pose(upper,lower,tip){
+    joints.forEach((b,i)=>{
+      b.quaternion.copy(base[i]);
+      b.updateWorldMatrix(true,false);
+      const from=i===2?axis.clone().transformDirection(b.matrixWorld):
+        point(joints[i+1]).sub(point(b)).normalize();
+      const direction=new T.Vector3(...[upper,lower,tip][i]).normalize();
+      const parent=b.parent.getWorldQuaternion(new T.Quaternion());
+      const turn=new T.Quaternion().setFromUnitVectors(from,direction);
+      b.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+    });
+    return joints.map(b=>b.quaternion.clone());
+  }
+  const guard=pose([-.48,-1,.2],[-.1,.15,1],[-.35,.92,.35]);
+  const raised=pose([-.85,.48,-.22],[-.12,1,.62],[.1,.65,-.85]);
+  const strike=pose([-.45,-.32,1],[.15,-.55,1],[.38,-.72,1]);
+  const finish=pose([-.32,-.78,.7],[.22,-.95,.65],[.26,-1,.32]);
+  const frames=[[0,guard],[.2,raised],[.32,strike],[.43,finish],[.82,guard]];
+  let elapsed=.82;
+  const current=()=>joints.map(joint=>joint.quaternion.clone());
+  group.swing=()=>{
+    frames[0][1]=current();
+    frames[3][1]=finish;
+    elapsed=0;
+  };
+  group.cancelSwing=()=>{
+    frames[3][1]=current();
+    elapsed=.43;
+  };
+  function animateSword(dt){
+    elapsed=Math.min(.82,elapsed+dt);
+    const i=frames.findIndex(([time],index)=>index>0&&elapsed<=time);
+    const [a,start]=frames[i-1],[b,end]=frames[i];
+    const weight=T.MathUtils.smoothstep(elapsed,a,b);
+    joints.forEach((joint,k)=>joint.quaternion.slerpQuaternions(start[k],end[k],weight));
+  }
   const spine=mount.model.getObjectByName('spine_2');
   const pelvis=rider.model.getObjectByName('pelvis');
   const seat=new T.Vector3();
@@ -40,6 +97,7 @@ function createMountedKing(){
   group.animate=(dt,speed)=>{
     mount.animate(dt,speed);
     rider.animate(dt,speed);
+    animateSword(dt);
     seat.copy(saddle);
     spine.localToWorld(seat);
     pelvis.getWorldPosition(hips);

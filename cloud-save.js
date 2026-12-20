@@ -49,13 +49,55 @@
     pending=JSON.parse(raw);
     if(!writing)writing=flush().finally(()=>{writing=null});
   };
+  function chooseName(user){
+    const existing=user.user_metadata?.in_game_name;
+    if(typeof existing==='string'&&/[\p{L}\p{N}]/u.test(existing))return existing.trim();
+    const prompt=el('nameForm'),input=el('playerName'),button=prompt.querySelector('button');
+    el('entryTitle').textContent='Choose your name';
+    status('Players will see this name when they scout your village.');
+    prompt.hidden=false;
+    logout.hidden=false;
+    input.focus();
+    return new Promise(resolve=>{
+      prompt.onsubmit=async event=>{
+        event.preventDefault();
+        if(button.disabled||owner!==user.id)return;
+        const name=input.value.trim().replace(/\s+/g,' ');
+        if(!/[\p{L}\p{N}]/u.test(name)||name.length>32||/[\u202a-\u202e\u2066-\u2069]/u.test(name)){
+          status('Enter up to 32 characters, including a letter or number.');
+          input.focus();
+          return;
+        }
+        input.disabled=button.disabled=logout.disabled=true;
+        status('Saving your name…');
+        try{
+          const {data,error}=await client.auth.updateUser({data:{in_game_name:name}});
+          if(error)throw error;
+          if(data.user.id!==owner||data.user.user_metadata?.in_game_name!==name)
+            throw Error('Your name could not be saved. Please try again.');
+          prompt.hidden=logout.hidden=true;
+          prompt.onsubmit=null;
+          el('entryTitle').textContent='Enter the realm';
+          resolve(name);
+        }catch(error){
+          status(error.message||'Could not save your name. Please try again.');
+        }finally{
+          input.disabled=button.disabled=logout.disabled=false;
+          if(!prompt.hidden)input.focus();
+        }
+      };
+    });
+  }
   async function openVillage(user){
     if(owner)return;
     owner=user.id;
     form.hidden=true;
     form.reset();
-    status('Loading your village…');
     try{
+      const name=await chooseName(user);
+      if(owner!==user.id)return;
+      el('accountName').textContent=name;
+      status('Loading your village…');
       const {data,error}=await table().select('save_data').eq('user_id',owner).maybeSingle();
       if(error)throw error;
       if(data&&!data.save_data?.version)throw Error('The cloud save is invalid.');
@@ -73,7 +115,7 @@
       notice(data?'Cloud village loaded.':'Creating your village…');
       startGame(data?.save_data);
       el('accountEmailDisplay').textContent=user.email;
-      el('accountButton').title='Account · '+user.email;
+      el('accountButton').title='Account · '+name;
       gate.hidden=true;
       main.hidden=false;
       resize();
@@ -135,6 +177,13 @@
     const panel=el('accountPanel');
     panel.hidden=!panel.hidden;
     el('accountButton').setAttribute('aria-expanded',String(!panel.hidden));
+  };
+  el('replayArrival').onclick=async()=>{
+    if(!active||scouting)return notice('Return home before replaying the prologue.');
+    saveGame();
+    await writing;
+    if(pending)return notice('Waiting for your village to sync. Try again shortly.');
+    location.assign(location.pathname+'?replay=arrival');
   };
   logout.onclick=el('signOutButton').onclick=async()=>{
     if(active){
