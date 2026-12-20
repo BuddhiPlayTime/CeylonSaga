@@ -34,6 +34,10 @@ function spawnVillager(x,z,soldier=false){
 
 let selection=[];
 function selectGroup(units){
+  if(['market','tradeOrder','barrack','train','oneTrained','build','house','wood','woodAssign','stone','stoneAssign'].includes(granaryTutorial)&&units.length>1&&units.every(unit=>!unit.soldier)){
+    const builder=units.find(unit=>!unit.job&&!unit.work);
+    if(builder)return selectVillager(builder);
+  }
   if(units.length<2)return selectVillager(units[0]||null);
   selectVillager(null);
   selection=units;
@@ -54,6 +58,19 @@ function selectVillager(unit){
   document.querySelector('#build').classList.toggle('military',!!unit?.soldier);
   document.querySelector('#build').hidden=!unit;
   if(unit){
+    if(!unit.soldier&&document.querySelector('main.woodQuest,main.stoneQuest')){
+      const camp=document.querySelector('[data-kind="'+tutorialWorkplace()+'"]');
+      camp.parentElement.scrollTop=camp.offsetTop;
+    }
+    if(!unit.soldier&&document.querySelector('main.marketQuest')){
+      const button=document.querySelector('[data-kind="7"]');
+      button.parentElement.scrollTop=button.offsetTop;
+    }
+    if(!unit.soldier&&document.querySelector('main.barrackQuest')){
+      const button=document.querySelector('[data-kind="6"]');
+      button.parentElement.scrollTop=button.offsetTop;
+    }
+    if(!unit.soldier&&granaryTutorial==='house')document.querySelector('#build .choices').scrollTop=0;
     showPortrait();
     updatePanel();
   }
@@ -307,6 +324,16 @@ function advanceBuild(unit,dt){
   unit.built++;
   job.site.builder=null;
   unit.job=null;
+  if(job.site.kind===marketKind&&['market','tradeOrder'].includes(granaryTutorial)){
+    updateMarketQuest();
+    saveGame();
+  }
+  if(job.site.kind===0)updateHouseQuest();
+  if(job.site.kind===barrackKind&&['barrack','train','oneTrained'].includes(granaryTutorial)){
+    updateArmyQuest();
+    saveGame();
+  }
+  if(job.site.kind===tutorialWorkplace())finishGranaryTutorial();
   renderer.shadowMap.needsUpdate=true;
   updateStock();
   dirty=true;

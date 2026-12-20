@@ -130,7 +130,7 @@ function restoreGame(data){
 
 let savesReady=false;
 function saveGame(){
-  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true});
+  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,granaryTutorial,marketLessonDone,armyResume});
 }
 function startGame(data){
   const url=new URL(location.href);
@@ -143,10 +143,15 @@ function startGame(data){
   else startPrologue(()=>startVillage(data));
 }
 function startVillage(data){
+  // Earlier saves used "done" for the construction step alone.
+  const stage=data?.granaryTutorial==='done'?'staffIntro':data?.granaryTutorial;
+  granaryTutorial=['build','staffIntro','assign','staffed','wood','woodAssign','woodStaffed','stone','stoneAssign','stoneStaffed','hire','recruited','house','housed','market','tradeOrder','traded','barrack','train','oneTrained','armyReady'].includes(stage)?stage:'intro';
+  restoreMarketLesson(data);
   if(data)restoreGame(data);
   const added=ensurePalace();
   savesReady=true;
   if(!data?.prologueCompleted||added)saveGame();
+  startGranaryTutorial();
   setInterval(saveGame,5000);
   previous=performance.now();
   requestAnimationFrame(frame);

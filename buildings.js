@@ -148,6 +148,9 @@ document.querySelector('#demolish').onclick=()=>{
   for(const remaining of placed)paintFoundation(remaining);
   for(const [resource,n] of refund)supplies[resource]+=n;
   demolitionDust(site);
+  if(site.kind===marketKind)updateMarketQuest();
+  if(site.kind===barrackKind)updateArmyQuest();
+  if(site.kind===tutorialWorkplace())finishGranaryTutorial();
   updateStock();
   renderer.shadowMap.needsUpdate=true;
   dirty=true;
@@ -210,6 +213,7 @@ function updateBuildingPanel(){
   for(let i=0;i<2;i++){
     const row=crew.children[i],button=row.querySelector('button');
     const unit=assigned[i];
+    button.classList.toggle('tutorialAssign',site.kind===tutorialWorkplace()&&!unit);
     if(unit){
       row.querySelector('span').innerHTML='Villager '+(villagers.indexOf(unit)+1)+'<small></small>';
       row.querySelector('small').textContent=unit.work.state;
@@ -234,6 +238,7 @@ function assignWorker(unit,camp){
   const route=findRoute(unit,null,camp);
   if(route)assignRoute(unit,route);
   else unit.work.state='Workplace unreachable';
+  if(route&&camp.kind===tutorialWorkplace())finishGranaryTutorial();
   dirty=true;
 }
 function releaseWorker(unit){
@@ -409,6 +414,7 @@ hireButton.onclick=()=>{
   villagers.push(unit);
   supplies.Food-=hireCost.Food;
   supplies.Gold-=hireCost.Gold;
+  updateHireQuest();
   hireStatus.textContent='Villager '+villagers.length+' is ready';
   updateStock();
   updateBuildingPanel();
@@ -438,6 +444,7 @@ trainSword.onclick=()=>{
     soldiers.push(unit);
     supplies.Food-=25;
     supplies.Gold-=10;
+    updateArmyQuest();
     trainingMessage='Swordsman '+soldiers.length+' is ready';
     updateStock();
     renderer.shadowMap.needsUpdate=true;

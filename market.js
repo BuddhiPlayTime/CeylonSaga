@@ -125,6 +125,7 @@ function trade(site,order){
   supplies[order.resource]-=order.amount;
   supplies.Gold+=order.gold;
   site.orders.splice(site.orders.indexOf(order),1);
+  updateMarketQuest(true);
   updateStock();
   showMarket(site,document.querySelector('#buildingInfo'));
   saveGame();

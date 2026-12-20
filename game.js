@@ -121,6 +121,10 @@ function move(dx,dz){
 function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);
   previous=now;
+  if(document.querySelector('main').classList.contains('briefing')){
+    requestAnimationFrame(frame);
+    return;
+  }
   advanceDemolitionDust(dt);
   const x=keys.has('KeyD')-keys.has('KeyA'),z=keys.has('KeyS')-keys.has('KeyW');
   if(edgePointer&&!drag&&!placement&&graphicsPanel.hidden){

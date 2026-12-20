@@ -311,6 +311,22 @@ main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);
 #speech.narration {background:linear-gradient(transparent 60%,#080704ba)}
 #speech.narration>div {left:50%;transform:translateX(-50%);width:min(850px,94vw)}
 #story.council {background:transparent}
+#story.tutorial {pointer-events:none}
+#story.tutorial.talking {pointer-events:auto}
+#story.tutorial :is(#mist,#waypoint,#march),main.scouting #story.tutorial,
+main.granaryQuest .hud,main.briefing > :not(#game,#story){display:none!important}
+main.marketQuest #build [data-kind="7"]:enabled,
+main.orderQuest #orderList button:enabled,
+main.barrackQuest #build [data-kind="6"]:enabled,
+main.trainingQuest #trainSword:enabled,
+main.houseQuest #build [data-kind="0"]:enabled,
+main.hireQuest #hireVillager:enabled,
+main.stoneQuest #build [data-kind="4"]:enabled,
+main.woodQuest #build [data-kind="3"]:enabled,
+main.granaryQuest:not(.marketQuest):not(.orderQuest):not(.barrackQuest):not(.trainingQuest):not(.houseQuest):not(.hireQuest):not(.assignQuest):not(.woodQuest):not(.stoneQuest):has(#granaryTip) #build [data-kind="1"]:enabled,
+main.assignQuest #crew .tutorialAssign:enabled {border-color:#ffd475;box-shadow:inset 0 0 0 2px #ffc65699}
+#granaryTip {margin-top:7px;line-height:1.4;color:#ded8bc}
+@media(max-width:850px){#story.tutorial .mission{top:92px;width:min(300px,65vw)}}
 @media(max-height:520px){
   #speech.narration>div {padding:10px 16px;bottom:1%}
   #speech.narration button {float:right;padding:4px 12px}
