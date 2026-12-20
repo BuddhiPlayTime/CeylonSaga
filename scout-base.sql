@@ -5,7 +5,7 @@ returns jsonb language sql stable security definer set search_path = ''
 as $$
   with candidates as (
     select md5(s.user_id::text) as token, s.save_data as village,
-      left(btrim(u.raw_user_meta_data->>'in_game_name'),32) as owner_name
+      left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''), nullif(btrim(s.save_data->>'ownerName'),'')),32) as owner_name
     from public.player_saves s
     join auth.users u on u.id = s.user_id
     where auth.uid() is not null and s.user_id <> auth.uid()
@@ -33,7 +33,14 @@ as $$
     'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle'))
       from jsonb_array_elements(village->'soldiers') as army(u))
   ) from chosen;
-$$;
+$;
+-- Backfill public display names for existing village saves from trusted auth metadata.
+update public.player_saves as saves
+set save_data=jsonb_set(saves.save_data,'{ownerName}',to_jsonb(left(btrim(users.raw_user_meta_data->>'in_game_name'),32)),true)
+from auth.users as users
+where saves.user_id=users.id
+  and nullif(btrim(users.raw_user_meta_data->>'in_game_name'),'') is not null
+  and saves.save_data->>'ownerName' is distinct from left(btrim(users.raw_user_meta_data->>'in_game_name'),32);
 revoke all on function public.scout_base(text) from public, anon;
 grant execute on function public.scout_base(text) to authenticated;
 commit;
