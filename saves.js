@@ -135,10 +135,11 @@ function remainingExpeditionTime(road){
 }
 let savesReady=false;
 function saveGame(){
-  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,granaryTutorial,marketLessonDone,armyResume,raidState:raidSnapshot()});
+  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,campaignVersion:1,palaceRaidWon:granaryTutorial==='raidWon',granaryTutorial,marketLessonDone,armyResume,raidState:raidSnapshot()});
 }
 async function startGame(data){
 
+  if(data?.palaceRaidWon)data.granaryTutorial='raidWon';
   const url=new URL(location.href);
   const replay=url.searchParams.get('replay');
   if(replay){
@@ -172,14 +173,25 @@ function startVillage(data,replaying=false){
   mapMusic('village');
   // Earlier saves used "done" for the construction step alone.
   const stage=data?.granaryTutorial==='done'?'staffIntro':data?.granaryTutorial;
-  granaryTutorial=['build','staffIntro','assign','staffed','wood','woodAssign','woodStaffed','stone','stoneAssign','stoneStaffed','hire','recruited','house','housed','market','tradeOrder','traded','barrack','train','oneTrained','armyReady','watchtower','towerBuilt','raid','raidLost','raidWon'].includes(stage)?stage:'intro';
+  const known=stage==='raidWon'||campaignChapters.some(([,states])=>states.includes(stage));
+  if(stage!=null&&!known)throw Error('Unrecognized campaign checkpoint. Refresh the game to load the latest version.');
+  granaryTutorial=stage??'intro';
+  const legacy=data?.prologueCompleted&&!data.campaignVersion&&!replaying;
+  if(legacy&&campaignProgress(granaryTutorial)<=2){
+    const built=kind=>data.sites.some((site,i)=>site.kind===kind&&!data.units.some(u=>u.job?.site===i));
+    if(built(2)&&built(barrackKind)&&!data.raidState&&
+       confirm('Your village has a watchtower and barrack, but your campaign is at the granary. Did you already win the Royal Palace raid? Select OK to restore Chapter 1 completion or Cancel to continue the tutorial.')){
+      granaryTutorial='raidWon';
+      data={...data,marketLessonDone:true};
+    }
+  }
   restoreMarketLesson(data);
   savedRaid=data?.raidState;
   if(data)restoreGame(data);
   const added=ensurePalace();
   savesReady=!replaying;
   if(replaying)placed.find(b=>b.kind===palaceKind).health=maxHealth[palaceKind];
-  if(!data?.prologueCompleted||added)saveGame();
+  if(!data?.prologueCompleted||added||legacy)saveGame();
   startGranaryTutorial();
   setInterval(saveGame,5000);
   previous=performance.now();
