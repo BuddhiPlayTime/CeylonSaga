@@ -19,7 +19,6 @@
     if(error)throw error;
     return data;
   };
-  const victoryKey=()=> 'TalesOfLanka.raidWon.v1.'+owner;
   const table=()=>client.from('player_saves');
   function fail(error){
     status(error.message||'Could not load your village.');
@@ -44,7 +43,6 @@
   }
   window.queueCloudSave=data=>{
     if(!active)return;
-    if(data.palaceRaidWon)try{localStorage.setItem(victoryKey(),'1')}catch{}
     const raw=JSON.stringify(data);
     try{localStorage.setItem('TalesOfLanka.save.v1.'+owner,raw)}catch{}
     if(!writing&&!pending&&lastSave===raw)return;
@@ -115,19 +113,7 @@
       if(!owner)return;
       active=true;
       notice(data?'Cloud village loaded.':'Creating your village…');
-      const village=data?.save_data;
-      if(village?.prologueCompleted){
-        let won=village.palaceRaidWon===true||village.granaryTutorial==='raidWon';
-        try{
-          const cached=JSON.parse(localStorage.getItem('TalesOfLanka.save.v1.'+owner)||'null');
-          won ||= localStorage.getItem(victoryKey())==='1'||cached?.palaceRaidWon===true||cached?.granaryTutorial==='raidWon';
-        }catch{}
-        if(won){
-          village.palaceRaidWon=true;
-          try{localStorage.setItem(victoryKey(),'1')}catch{}
-        }
-      }
-      await startGame(village);
+      await startGame(data?.save_data);
       el('accountEmailDisplay').textContent=user.email;
       el('accountButton').title='Account · '+name;
       gate.hidden=true;

@@ -1,20 +1,4 @@
 let granaryTutorial='intro';
-let marketLessonDone=false,armyResume=null;
-
-function restoreMarketLesson(data){
-  const armyStages=['barrack','train','oneTrained','armyReady'];
-  marketLessonDone=data?.marketLessonDone===true||granaryTutorial==='traded';
-  armyResume=null;
-  if(marketLessonDone)return;
-  // Older saves could reach the army chapter before trade was introduced.
-  if(armyStages.includes(granaryTutorial)){
-    armyResume=granaryTutorial;
-    granaryTutorial='housed';
-  }else if(armyStages.includes(data?.armyResume)){
-    armyResume=data.armyResume;
-  }
-}
-
 function tutorialWorkplace(){
   if(['stone','stoneAssign'].includes(granaryTutorial))return 4;
   if(['wood','woodAssign'].includes(granaryTutorial))return 3;
@@ -24,9 +8,13 @@ function tutorialWorkplace(){
 let tutorialTimer;
 function startGranaryTutorial(){
   clearTimeout(tutorialTimer);
-  if(chapterOneComplete())return;
+  if(!missionActive(granaryTutorial)){
+    document.querySelector('#story').hidden=true;
+    document.querySelector('main').classList.remove('granaryQuest','briefing');
+    return;
+  }
   const checkpoint=granaryTutorial;
-  const stale=()=>chapterOneComplete()||granaryTutorial!==checkpoint;
+  const stale=()=>!missionActive(granaryTutorial)||granaryTutorial!==checkpoint;
   if(['towerBuilt','raid','raidLost'].includes(granaryTutorial))return scheduleRaid();
   const tower=['armyReady','watchtower'].includes(granaryTutorial);
   const commerce=['housed','market','tradeOrder'].includes(granaryTutorial);
@@ -188,7 +176,7 @@ function updateHireQuest(){
   const count=Math.min(2,Math.max(0,villagers.length-3));
   story.querySelector('#objective').textContent='Hire two villagers · '+count+' / 2';
   if(count<2)return;
-  granaryTutorial='recruited';
+  completeMission();
   story.querySelector('#granaryTip')?.remove();
   story.parentElement.classList.remove('hireQuest');
   startGranaryTutorial();
@@ -196,7 +184,7 @@ function updateHireQuest(){
 
 function updateHouseQuest(){
   if(scouting||granaryTutorial!=='house'||!placed.some(site=>site.kind===0&&!site.builder))return false;
-  granaryTutorial='housed';
+  completeMission();
   const story=document.querySelector('#story');
   story.querySelector('#granaryTip')?.remove();
   story.querySelector('#objective').textContent='House complete · 1 / 1';
@@ -217,9 +205,7 @@ function updateMarketQuest(paid=false){
   main.classList.toggle('marketQuest',!built);
   main.classList.toggle('orderQuest',built&&!paid);
   if(paid){
-    marketLessonDone=true;
-    granaryTutorial=armyResume||'traded';
-    armyResume=null;
+    completeMission();
     objective.textContent='Trade complete · '+supplies.Gold+' Gold in treasury';
     tip?.remove();
     startGranaryTutorial();
@@ -255,7 +241,7 @@ function updateArmyQuest(){
     tip.textContent=built?'Select the barrack and click Train Swordsman. Each costs 25 Food and 10 Gold. Trade at the Marketplace for more gold.':'Build a replacement barrack to continue training.';
     return;
   }
-  granaryTutorial='armyReady';
+  completeMission();
   main.classList.remove('trainingQuest','barrackQuest');
   tip.remove();
   startGranaryTutorial();
@@ -264,13 +250,13 @@ function updateArmyQuest(){
 
 function finishTowerQuest(){
   if(scouting||granaryTutorial!=='watchtower'||!placed.some(site=>site.kind===2&&!site.builder))return false;
-  granaryTutorial='towerBuilt';
+  completeMission();
   const story=document.querySelector('#story');
   story.querySelector('#objective').textContent='Watchtower complete · 1 / 1';
   story.querySelector('#granaryTip')?.remove();
   story.parentElement.classList.remove('towerQuest');
   saveGame();
-  scheduleRaid();
+  startGranaryTutorial();
   return true;
 }
 
@@ -279,7 +265,7 @@ function finishGranaryTutorial(){
   const story=document.querySelector('#story');
   const objective=story.querySelector('#objective');
   if(granaryTutorial==='build'&&placed.some(site=>site.kind===1&&!site.builder)){
-    granaryTutorial='staffIntro';
+    completeMission();
     story.querySelector('#granaryTip')?.remove();
     objective.textContent='Granary complete · 1 / 1';
     saveGame();
@@ -319,7 +305,7 @@ function finishGranaryTutorial(){
       if(advanced)saveGame();
       return advanced;
     }
-    granaryTutorial=resource+'Staffed';
+    completeMission();
     tip?.remove();
     objective.textContent=label+' staffed · 2 / 2';
     main.classList.remove('assignQuest');
@@ -328,7 +314,7 @@ function finishGranaryTutorial(){
     return true;
   }
   if(granaryTutorial!=='assign'||!hasWorker(1))return false;
-  granaryTutorial='staffed';
+  completeMission();
   story.querySelector('#granaryTip')?.remove();
   objective.textContent='Granary worker assigned · 1 / 1';
   story.parentElement.classList.remove('assignQuest');
@@ -355,7 +341,7 @@ function raidApproach(start,palace){
 }
 function scheduleRaid(){
   setTimeout(function begin(){
-    if(raid||chapterOneComplete()||!['towerBuilt','raid','raidLost'].includes(granaryTutorial))return;
+    if(raid||!missionActive(granaryTutorial)||!['towerBuilt','raid','raidLost'].includes(granaryTutorial))return;
     if(document.querySelector('#journey').open||scouting||drag||placement||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden)
       return setTimeout(begin,500);
     const story=document.querySelector('#story'),main=story.parentElement;
@@ -646,7 +632,7 @@ function advanceRaid(dt){
     return raidBriefing(true);
   }
   clearTimeout(tutorialTimer);
-  granaryTutorial='raidWon';
+  completeMission();
   story.classList.add('victorious');
   main.classList.remove('raiding');
   raid=savedRaid=null;

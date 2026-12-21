@@ -133,23 +133,54 @@ let expeditionReadyAt={};
 function remainingExpeditionTime(road){
   return Math.max(0,Math.ceil(((expeditionReadyAt[road]||0)-performance.now())/1000));
 }
-function chapterOneComplete(){
-  return campaignProgress(granaryTutorial)===campaignChapters.length;
+let savesReady=false,raidReplayActive=false;
+const completedMissions=new Set();
+function loadCampaign(data){
+  completedMissions.clear();
+  if(Array.isArray(data?.completedMissions)){
+    for(const id of data.completedMissions)completedMissions.add(id);
+    return;
+  }
+  // Recreate exactly the checks the previous book displayed, once.
+  if(!data?.prologueCompleted)return;
+  const stage=data.granaryTutorial==='done'?'staffIntro':data.granaryTutorial;
+  const index=campaignChapters.findIndex(({steps})=>steps.includes(stage));
+  if(stage!=null&&stage!=='raidWon'&&index<0)throw Error('Unrecognized campaign checkpoint.');
+  const count=stage==='raidWon'||data.palaceRaidWon?campaignChapters.length:Math.max(1,index);
+  for(const mission of campaignChapters.slice(0,count))completedMissions.add(mission.id);
 }
-let savesReady=false;
+function nextMission(){
+  return campaignChapters.find(m=>!completedMissions.has(m.id));
+}
+function resumeMission(stage){
+  const mission=nextMission();
+  return mission?(mission.steps.includes(stage)?stage:mission.steps[0]):'raidWon';
+}
+function missionActive(stage){
+  if(raidReplayActive)return campaignChapters.find(m=>m.id==='raid').steps.includes(stage);
+  return nextMission()?.steps.includes(stage)===true;
+}
+function completeMission(){
+  if(raidReplayActive){granaryTutorial='raidWon';return;}
+  const mission=nextMission();
+  if(!mission?.steps.includes(granaryTutorial))return;
+  completedMissions.add(mission.id);
+  granaryTutorial=resumeMission();
+}
 function saveGame(){
-  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,campaignVersion:1,palaceRaidWon:chapterOneComplete(),granaryTutorial,marketLessonDone,armyResume,raidState:raidSnapshot()});
+  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,campaignVersion:2,completedMissions:[...completedMissions],granaryTutorial,raidState:raidSnapshot()});
 }
 async function startGame(data){
 
-  if(data?.palaceRaidWon)data.granaryTutorial='raidWon';
+  loadCampaign(data);
+  const arrived=completedMissions.has('arrival');
   const url=new URL(location.href);
   const replay=url.searchParams.get('replay');
   if(replay){
     url.searchParams.delete('replay');
     history.replaceState(history.state,'',url);
   }
-  if(data?.prologueCompleted&&data.soldiers?.length&&['forest','pass'].includes(replay)&&!remainingExpeditionTime(replay)){
+  if(arrived&&data.soldiers?.length&&['forest','pass'].includes(replay)&&!remainingExpeditionTime(replay)){
     try{
       const status=await expeditionStatus();
       if(!status[replay])return beginExpedition(data,replay);
@@ -158,7 +189,7 @@ async function startGame(data){
     document.querySelector('#expeditions').click();
     return;
   }
-  if(data?.prologueCompleted&&(replay==='arrival'||(replay==='raid'&&data.granaryTutorial==='raidWon'))){
+  if(arrived&&(replay==='arrival'||(replay==='raid'&&completedMissions.has('raid')))){
     const exit=document.querySelector('#exitReplay');
     exit.hidden=false;
     exit.onclick=()=>location.reload();
@@ -169,33 +200,23 @@ async function startGame(data){
     document.querySelector('main').classList.add('raidReplay');
     return startVillage({...data,granaryTutorial:'towerBuilt',raidState:null},true);
   }
-  if(data?.prologueCompleted)startVillage(data);
-  else startPrologue(()=>startVillage(data));
+  if(arrived)startVillage(data);
+  else startPrologue(()=>{
+    completedMissions.add('arrival');
+    startVillage(data);
+  });
 }
 function startVillage(data,replaying=false){
   mapMusic('village');
-  // Earlier saves used "done" for the construction step alone.
-  const stage=data?.granaryTutorial==='done'?'staffIntro':data?.granaryTutorial;
-  const known=stage==='raidWon'||campaignChapters.some(([,states])=>states.includes(stage));
-  if(stage!=null&&!known)throw Error('Unrecognized campaign checkpoint. Refresh the game to load the latest version.');
-  granaryTutorial=stage??'intro';
-  const legacy=data?.prologueCompleted&&!data.campaignVersion&&!replaying;
-  if(legacy&&campaignProgress(granaryTutorial)<=2){
-    const built=kind=>data.sites.some((site,i)=>site.kind===kind&&!data.units.some(u=>u.job?.site===i));
-    if(built(2)&&built(barrackKind)&&!data.raidState&&
-       confirm('Your village has a watchtower and barrack, but your campaign is at the granary. Did you already win the Royal Palace raid? Select OK to restore Chapter 1 completion or Cancel to continue the tutorial.')){
-      granaryTutorial='raidWon';
-      data={...data,marketLessonDone:true};
-    }
-  }
-  restoreMarketLesson(data);
+  raidReplayActive=replaying;
+  granaryTutorial=replaying?'towerBuilt':resumeMission(data?.granaryTutorial);
   savedRaid=data?.raidState;
   if(data)restoreGame(data);
-  const added=ensurePalace();
+  ensurePalace();
   savesReady=!replaying;
   if(replaying)placed.find(b=>b.kind===palaceKind).health=maxHealth[palaceKind];
-  if(!data?.prologueCompleted||added||legacy)saveGame();
-  if(chapterOneComplete()){
+  if(!replaying)saveGame();
+  if(!missionActive(granaryTutorial)){
     clearTimeout(tutorialTimer);
     document.querySelector('#story').hidden=true;
     chapterSpeech.hidden=true;
@@ -207,34 +228,31 @@ function startVillage(data,replaying=false){
 
 // Checkpoints are the first saved states of each tutorial mission.
 const campaignChapters=[
-  ['The Arrival',[],'arrival'],
-  ['Food for Magama',['intro','build']],
-  ['Staff the Granary',['staffIntro','assign']],
-  ['Timber for Magama',['staffed','wood','woodAssign']],
-  ['Stone for Magama',['woodStaffed','stone','stoneAssign']],
-  ['Growing Magama',['stoneStaffed','hire']],
-  ['Homes for Magama',['recruited','house']],
-  ['Trade in Magama',['housed','market','tradeOrder']],
-  ['Defending Magama',['traded','barrack','train','oneTrained']],
-  ['Guard the Royal Palace',['armyReady','watchtower']],
-  ['Defend the Royal Palace',['towerBuilt','raid','raidLost'],'raid']
-];
-function campaignProgress(stage){
-  if(stage==='raidWon')return campaignChapters.length;
-  return Math.max(1,campaignChapters.findIndex(([,states])=>states.includes(stage)));
-}
+  ['arrival','The Arrival',[],'arrival'],
+  ['food','Food for Magama',['intro','build']],
+  ['staffGranary','Staff the Granary',['staffIntro','assign']],
+  ['timber','Timber for Magama',['staffed','wood','woodAssign']],
+  ['stone','Stone for Magama',['woodStaffed','stone','stoneAssign']],
+  ['growth','Growing Magama',['stoneStaffed','hire']],
+  ['homes','Homes for Magama',['recruited','house']],
+  ['trade','Trade in Magama',['housed','market','tradeOrder']],
+  ['defense','Defending Magama',['traded','barrack','train','oneTrained']],
+  ['watchtower','Guard the Royal Palace',['armyReady','watchtower']],
+  ['raid','Defend the Royal Palace',['towerBuilt','raid','raidLost'],'raid']
+].map(([id,title,steps,replay])=>({id,title,steps,replay}));
 const campaignBook=document.querySelector('#campaignBook');
 document.querySelector('#campaignButton').onclick=()=>{
   if(!savesReady||scouting||raid||placement||drag)return;
   keys.clear();
   edgePointer=null;
-  const current=campaignProgress(granaryTutorial);
+  const current=nextMission();
+  const count=campaignChapters.filter(m=>completedMissions.has(m.id)).length;
   const list=campaignBook.querySelector('ol');
   const note=campaignBook.querySelector('#bookNote');
   note.textContent='Only marked missions can be replayed. Replay changes are discarded.';
-  campaignBook.querySelector('#bookProgress').textContent=current+' of '+campaignChapters.length+' missions completed';
+  campaignBook.querySelector('#bookProgress').textContent=count+' of '+campaignChapters.length+' missions completed';
   list.replaceChildren();
-  campaignChapters.forEach(([title,states,replay],i)=>{
+  campaignChapters.forEach(({title,replay},i)=>{
     if(i===0){
       const chapter=document.createElement('li');
       chapter.className='bookChapter';
@@ -253,10 +271,11 @@ document.querySelector('#campaignButton').onclick=()=>{
     const name=document.createElement('strong');
     name.textContent=title;
     const status=document.createElement('span');
-    row.className=i<current?'complete':i===current?'current':'locked';
-    status.textContent=i<current?'✓ Completed':i===current?'In progress':'Locked';
+    const mission=campaignChapters[i],done=completedMissions.has(mission.id);
+    row.className=done?'complete':mission===current?'current':'locked';
+    status.textContent=done?'✓ Completed':mission===current?'In progress':'Locked';
     row.append(number,name,status);
-    if(replay&&i<current){
+    if(replay&&done){
       const button=document.createElement('button');
       button.textContent='↻ Replay';
       button.setAttribute('aria-label','Replay '+title);
