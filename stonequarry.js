@@ -1,5 +1,6 @@
 function createStoneQuarry(level=1){
   const model=level===2?texturedBuilding(stoneQuarry2Asset,'StoneQuarry_Lvl2'):texturedBuilding(stoneQuarryAsset,'StoneQuarry');
+  if(level===2)model.rotation.y+=Math.PI/36;
   model.scale.multiplyScalar(1.44);
   return model;
 }
