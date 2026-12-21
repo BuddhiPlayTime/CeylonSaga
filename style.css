@@ -223,7 +223,7 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #accountName {display:block;font-size:18px;color:#fff0cc;overflow-wrap:anywhere;margin-bottom:4px}
 #nameForm[hidden] {display:none}
 #returnHome,#findBase {background:#edcb81;color:#17261d}
-#scoutNotice {bottom:104px;max-width:96vw;padding:10px;pointer-events:none}
+#scoutNotice {bottom:138px;max-width:96vw;padding:10px;pointer-events:none}
 #scoutNotice:empty,main.scouting #stock,main.scouting #findBase {display:none}
 #nextBase:disabled,#findBase:disabled {opacity:.65;cursor:wait}
 main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #findBase {bottom:auto;top:204px}
@@ -486,10 +486,10 @@ main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:
 main:not(.scouting) #scoutProfile {display:none}
 @media(max-width:610px){
   #scoutProfile {transform:scale(.85);transform-origin:right bottom}
-  #scoutNotice:not(:empty) {bottom:170px}
+  #scoutNotice:not(:empty) {bottom:138px}
 }
 
-main.scouting #scoutNotice:not(:empty) {bottom:174px}
+main.scouting #scoutNotice:not(:empty) {bottom:138px}
 #game.attackCursor:not(.pan):not(.dragging),#mist.attackCursor:not(.panning) {
   cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg stroke='%2321110b' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath fill='%23e63d25' d='M17 21l5-5 9 12-3 3z'/%3E%3Cpath fill='%23fff6d7' d='M1 1l9 3 14 14-6 6L4 10z'/%3E%3Cpath stroke='%238092a8' d='M5 5l15 15'/%3E%3Cpath fill='%23ffc747' d='M13 24l11-11 3 3-11 11z'/%3E%3C/g%3E%3C/svg%3E") 1 1,crosshair;
 }
