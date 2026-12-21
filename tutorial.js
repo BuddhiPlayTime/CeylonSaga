@@ -21,8 +21,12 @@ function tutorialWorkplace(){
   return 1;
 }
 
+let tutorialTimer;
 function startGranaryTutorial(){
-  if(granaryTutorial==='raidWon')return;
+  clearTimeout(tutorialTimer);
+  if(chapterOneComplete())return;
+  const checkpoint=granaryTutorial;
+  const stale=()=>chapterOneComplete()||granaryTutorial!==checkpoint;
   if(['towerBuilt','raid','raidLost'].includes(granaryTutorial))return scheduleRaid();
   const tower=['armyReady','watchtower'].includes(granaryTutorial);
   const commerce=['housed','market','tradeOrder'].includes(granaryTutorial);
@@ -41,6 +45,7 @@ function startGranaryTutorial(){
   const granaryButton=document.querySelector('[data-kind="1"]');
 
   function showQuest(){
+    if(stale())return;
     // Only advance dialogue stages. Resuming a saved quest keeps its checkpoint.
     if(granaryTutorial==='intro')granaryTutorial='build';
     else if(granaryTutorial==='staffIntro')granaryTutorial='assign';
@@ -112,8 +117,9 @@ function startGranaryTutorial(){
   }
 
   function begin(){
+    if(stale())return;
     if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||scouting||placement||drag||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden){
-      setTimeout(begin,500);
+      tutorialTimer=setTimeout(begin,500);
       return;
     }
     // Release the prologue's final fade before reusing the chapter overlay.
@@ -166,12 +172,13 @@ function startGranaryTutorial(){
       next.focus();
     }
     next.onclick=()=>{
+      if(stale())return;
       if(++line<lines.length)speak();
       else showQuest();
     };
     speak();
   }
-  setTimeout(begin,granaryTutorial==='intro'?5000:['staffIntro','staffed','woodStaffed','stoneStaffed','recruited','housed','traded','armyReady'].includes(granaryTutorial)?1500:0);
+  tutorialTimer=setTimeout(begin,granaryTutorial==='intro'?5000:['staffIntro','staffed','woodStaffed','stoneStaffed','recruited','housed','traded','armyReady'].includes(granaryTutorial)?1500:0);
 }
 
 function updateHireQuest(){
@@ -348,7 +355,7 @@ function raidApproach(start,palace){
 }
 function scheduleRaid(){
   setTimeout(function begin(){
-    if(raid)return;
+    if(raid||chapterOneComplete()||!['towerBuilt','raid','raidLost'].includes(granaryTutorial))return;
     if(document.querySelector('#journey').open||scouting||drag||placement||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden)
       return setTimeout(begin,500);
     const story=document.querySelector('#story'),main=story.parentElement;
@@ -638,6 +645,7 @@ function advanceRaid(dt){
     saveGame();
     return raidBriefing(true);
   }
+  clearTimeout(tutorialTimer);
   granaryTutorial='raidWon';
   story.classList.add('victorious');
   main.classList.remove('raiding');

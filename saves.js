@@ -133,9 +133,12 @@ let expeditionReadyAt={};
 function remainingExpeditionTime(road){
   return Math.max(0,Math.ceil(((expeditionReadyAt[road]||0)-performance.now())/1000));
 }
+function chapterOneComplete(){
+  return campaignProgress(granaryTutorial)===campaignChapters.length;
+}
 let savesReady=false;
 function saveGame(){
-  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,campaignVersion:1,palaceRaidWon:granaryTutorial==='raidWon',granaryTutorial,marketLessonDone,armyResume,raidState:raidSnapshot()});
+  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,campaignVersion:1,palaceRaidWon:chapterOneComplete(),granaryTutorial,marketLessonDone,armyResume,raidState:raidSnapshot()});
 }
 async function startGame(data){
 
@@ -192,7 +195,11 @@ function startVillage(data,replaying=false){
   savesReady=!replaying;
   if(replaying)placed.find(b=>b.kind===palaceKind).health=maxHealth[palaceKind];
   if(!data?.prologueCompleted||added||legacy)saveGame();
-  startGranaryTutorial();
+  if(chapterOneComplete()){
+    clearTimeout(tutorialTimer);
+    document.querySelector('#story').hidden=true;
+    chapterSpeech.hidden=true;
+  }else startGranaryTutorial();
   setInterval(saveGame,5000);
   previous=performance.now();
   requestAnimationFrame(frame);
