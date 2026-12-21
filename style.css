@@ -3,7 +3,7 @@ html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 body { background: #17261d; color: #f5eed7; font-family: Georgia, serif; }
 canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 canvas.dragging { cursor: grabbing; }
-.hud { position: absolute; top: 18px; left: 20px; padding: 12px 17px; border: 1px solid #d7c08b88; border-radius: 8px; background: #17241edb; box-shadow: 0 4px 18px #0005; pointer-events: none; }
+
 h1 { margin: 0 0 5px; font-size: 24px; letter-spacing: .05em; }
 p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
 #build { position:absolute; bottom:16px; left:2%; max-width:96%; padding:10px; background:#14281ffa; border:1px solid #cfaf70; border-radius:12px; box-shadow:0 5px 20px #0006; }
@@ -25,7 +25,7 @@ p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
 #build:not(.military) {width:96%}
 #build:not(.military) .orders {flex:1 1 auto}
 #build .choices {
-  --row:68px;
+  --row:112px;
   display:flex;
   flex-wrap:wrap;
   align-content:flex-start;
@@ -41,6 +41,11 @@ p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
 }
 #build .choices button {
   flex:none;
+  position:relative;
+  width:148px;
+  padding:3px 4px;
+  font-size:14px;
+  vertical-align:top;
   max-width:100%;
   height:var(--row);
   scroll-snap-align:start;
@@ -51,9 +56,8 @@ p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
 @media(max-width:960px){
   #build:not(.military) .orders {flex-basis:100%}
 }
-@media(max-width:420px){
-  #build .choices {--row:76px}
-}
+#build .choices canvas {display:block;width:88px;height:56px;margin:0 auto;pointer-events:none}
+#build .choices .cost {margin-top:3px;min-height:26px;font:11px/13px Arial,sans-serif}
 button { background:#304939; color:#fff2cf; border:1px solid #847951; border-radius:6px; padding:10px 14px; font:bold 16px Georgia,serif; cursor:pointer; }
 button:hover { border-color:#ffe098; }
 button[aria-pressed=true] { background:#edcb81; color:#233228; }
@@ -66,23 +70,21 @@ canvas.building { cursor:crosshair; }
 .short { color:#ffad94; font-weight:bold; }
 .choices button:disabled { background:#252f29; cursor:not-allowed; color:#c2bcab; }
 @media(max-width:850px){
-  .hud {display:none}
+
   #stock {top:8px; right:2%; width:96%}
   #stock .resource {min-width:0; flex:1; font-size:12px; padding:3px 0}
   .choices button {padding:7px; font-size:14px}
 }
 #buildingPanel {position:absolute;left:2%;bottom:16px;max-width:96vw;padding:10px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
-#buildingPanel:not([hidden]) {display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+#buildingPanel:not([hidden]) {display:flex;align-items:center;gap:18px;flex-wrap:nowrap;overflow-x:auto;width:max-content;scrollbar-color:#ba995a #102019}
+#buildingPanel > * {flex:none}
 #buildingPortrait {width:110px;height:120px;cursor:default;border:1px solid #bc995d;border-radius:7px;background:radial-gradient(#888759,#263d32)}
 .buildingStats {width:256px;max-width:100%}
 .healthLabel {display:flex;justify-content:space-between;font:13px Arial;color:#dfedcf;clear:both}
 #buildingHealth {width:100%;height:12px;accent-color:#91ce60;margin:4px 0 7px}
 #crew:not(:empty):not([hidden]) {width:310px;border-left:1px solid #84795188;padding:0 10px 0 18px}
 @media(max-width:710px){
-  #buildingPanel {width:min(96vw,410px)}
   #buildingPortrait {width:76px;height:84px}
-  .buildingStats {flex:1}
-  #crew:not(:empty):not([hidden]) {width:100%;border:0;padding:0}
 }
 #buildingName {margin:0 0 6px;font-size:21px;color:#ffe0a1}
 .buildingActions {float:right;display:flex;gap:5px;margin:-5px 0 0 8px}
@@ -99,18 +101,12 @@ canvas.building { cursor:crosshair; }
 [data-kind] { touch-action:none; user-select:none; cursor:grab; }
 body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 
-:is(#palaceCommands,#armyCommands) {padding:12px;width:224px;background:#0d1e18;border:1px solid #847951;border-radius:9px}
-:is(#palaceCommands,#armyCommands) h3 {margin:0 0 9px;color:#edcb81;font: bold 12px Arial,sans-serif;text-transform:uppercase;letter-spacing:.12em}
-:is(#hireVillager,#trainSword) {display:flex;align-items:center;justify-content:center;gap:12px;width:100%;text-align:left;background:linear-gradient(#416348,#284332)}
-:is(#hireVillager,#trainSword) svg {color:#f7d58d}
-#hireCost, #trainSword small {display:block;margin-top:5px;font:13px Arial,sans-serif;color:#ffe3aa}
+:is(#buildingUpgrades,#palaceCommands,#armyCommands) {padding:12px;width:224px;background:#0d1e18;border:1px solid #847951;border-radius:9px}
+:is(#buildingUpgrades,#palaceCommands,#armyCommands) h3 {margin:0 0 9px;color:#edcb81;font: bold 12px Arial,sans-serif;text-transform:uppercase;letter-spacing:.12em}
 :is(#hireVillager,#trainSword):disabled {opacity:.58;cursor:default}
 :is(#hireStatus,#armyStatus):not(:empty) {margin-top:8px;color:#ffd297}
 #crew {max-height:42vh;overflow-y:auto}
-@media(max-width:710px){:is(#palaceCommands,#armyCommands) {width:100%}}
 
-#trainSword span:first-child {font-size:26px;color:#edcb81}
-#trainSword {padding:10px 5px;gap:7px}
 #build.military .choices,#build.military #builtRow {display:none}
 
 #settingsButton,#graphicsPanel {position:absolute;right:2%;z-index:4;background:#14281ff5;border:1px solid #cfaf70;box-shadow:0 4px 16px #0005}
@@ -213,14 +209,14 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 
 #findBase,#scoutBar,#scoutNotice {position:absolute;bottom:18px;right:2%;background:#14281ff5;color:#ffe1a0;border:1px solid #cfaf70;border-radius:10px;box-shadow:0 4px 16px #0005}
 #scoutBar:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px;padding:12px;max-width:96vw}
-#scoutBar strong {padding:0 8px;overflow-wrap:anywhere}
+
 #accountName {display:block;font-size:18px;color:#fff0cc;overflow-wrap:anywhere;margin-bottom:4px}
 #nameForm[hidden] {display:none}
 #returnHome,#findBase {background:#edcb81;color:#17261d}
 #scoutNotice {bottom:104px;max-width:96vw;padding:10px;pointer-events:none}
-#scoutNotice:empty,main.scouting #stock,main.scouting .hud,main.scouting #findBase {display:none}
+#scoutNotice:empty,main.scouting #stock,main.scouting #findBase {display:none}
 #nextBase:disabled,#findBase:disabled {opacity:.65;cursor:wait}
-main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #findBase {bottom:auto;top:188px}
+main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #findBase {bottom:auto;top:204px}
 
 #marketPanel {background:#0e211a;border:1px solid #847951;border-radius:9px;padding:12px;width:min(330px,88vw)}
 #marketPanel h3 {color:#ffe0a1;margin:0 0 6px;font-size:17px}
@@ -229,7 +225,7 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #orderList small {display:block;color:#bbdb9e;margin-top:4px}
 #orderList button {font-size:14px;padding:7px 12px}
 #orderList button:disabled {opacity:.55;cursor:default}
-main.storyMode > :not(#game,#story,#settingsButton,#graphicsPanel){display:none!important}
+main.storyMode > :not(#game,#story,#settingsButton,#graphicsPanel,#journey[open]){display:none!important}
 main.storyMode #settingsButton {top:12px;z-index:52}
 main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);overflow:auto}
 #mist.panning {cursor:grabbing}
@@ -314,7 +310,8 @@ main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);
 #story.tutorial {pointer-events:none}
 #story.tutorial.talking {pointer-events:auto}
 #story.tutorial :is(#mist,#waypoint,#march),main.scouting #story.tutorial,
-main.granaryQuest .hud,main.briefing > :not(#game,#story){display:none!important}
+main.briefing > :not(#game,#story){display:none!important}
+main.towerQuest #build [data-kind="2"]:enabled,
 main.marketQuest #build [data-kind="7"]:enabled,
 main.orderQuest #orderList button:enabled,
 main.barrackQuest #build [data-kind="6"]:enabled,
@@ -323,7 +320,7 @@ main.houseQuest #build [data-kind="0"]:enabled,
 main.hireQuest #hireVillager:enabled,
 main.stoneQuest #build [data-kind="4"]:enabled,
 main.woodQuest #build [data-kind="3"]:enabled,
-main.granaryQuest:not(.marketQuest):not(.orderQuest):not(.barrackQuest):not(.trainingQuest):not(.houseQuest):not(.hireQuest):not(.assignQuest):not(.woodQuest):not(.stoneQuest):has(#granaryTip) #build [data-kind="1"]:enabled,
+main.granaryQuest:not(.towerQuest):not(.marketQuest):not(.orderQuest):not(.barrackQuest):not(.trainingQuest):not(.houseQuest):not(.hireQuest):not(.assignQuest):not(.woodQuest):not(.stoneQuest):has(#granaryTip) #build [data-kind="1"]:enabled,
 main.assignQuest #crew .tutorialAssign:enabled {border-color:#ffd475;box-shadow:inset 0 0 0 2px #ffc65699}
 #granaryTip {margin-top:7px;line-height:1.4;color:#ded8bc}
 @media(max-width:850px){#story.tutorial .mission{top:92px;width:min(300px,65vw)}}
@@ -332,3 +329,226 @@ main.assignQuest #crew .tutorialAssign:enabled {border-color:#ffd475;box-shadow:
   #speech.narration button {float:right;padding:4px 12px}
   #speech.narration blockquote {font-size:15px;margin:4px 0}
 }
+
+main.raiding #findBase,main.raiding #relocate,main.raidWarning > :not(#game,#story){display:none!important}
+main.raidWarning #story.tutorial{pointer-events:auto}
+.raidBubble,.raidHealth{position:absolute;transform:translate(-50%,-100%);pointer-events:none}
+.raidBubble{background:#142d22;color:#fff1cc;border:1px solid #edbf65;border-radius:12px;padding:10px 16px;font:bold 18px Georgia,serif;white-space:nowrap;box-shadow:0 4px 14px #0008}
+.raidBubble:after{content:"";position:absolute;top:100%;left:50%;margin-left:-8px;border:8px solid transparent;border-top-color:#edbf65}
+.raidHealth{width:42px;height:7px;accent-color:#e83929}
+.raidDirection{position:absolute;transform:translate(-50%,-50%);background:#491d16ef;color:#ffe3b3;border:1px solid #ed9568;border-radius:8px;padding:6px 10px;font:bold 14px Georgia,serif;white-space:nowrap;pointer-events:none}
+
+/* Palace defense completion */
+.raidVictory, #story.victorious .mission {display:none}
+#story.victorious .raidVictory {
+  position:absolute;inset:clamp(18px,6vh,68px) 0 auto;margin:auto;
+  width:min(640px,96vw);display:grid;justify-items:center;
+  color:#ffd37a;pointer-events:none;isolation:isolate;
+  font-family:Georgia,serif;text-shadow:0 2px 6px #000;
+  animation:raidReveal 4s ease-out both;
+}
+.raidVictory::before {
+  content:"";position:absolute;inset:20% 0 0;z-index:-1;
+  background:radial-gradient(ellipse at top,#345538,#12261ffa 50%,#081d18ec);
+  border-block:1px solid #edbf65;
+  mask-image:linear-gradient(90deg,transparent,#000 24% 76%,transparent);
+  animation:raidUnfold .6s ease-out both;
+}
+.raidVictory svg {
+  width:clamp(66px,11vh,96px);filter:drop-shadow(0 0 9px #ffbf4455);
+}
+.raidVictory strong {
+  display:flex;align-items:center;gap:.45em;text-transform:uppercase;
+  font:normal clamp(27px,6vw,52px)/1.1 Georgia,serif;color:#fff0cb;
+  letter-spacing:.18em;margin-top:.06em;
+}
+.raidVictory strong::before,.raidVictory strong::after {
+  content:"";width:min(13vw,106px);height:2px;
+  background:linear-gradient(90deg,transparent,#ffd370);
+}
+.raidVictory strong::after {transform:scaleX(-1)}
+.raidVictory span {
+  font-size:clamp(14px,2vw,19px);letter-spacing:.06em;margin:6px 0 19px;
+}
+@keyframes raidReveal {
+  0% {opacity:0;transform:translateY(-16px) scale(.95)}
+  13%,85% {opacity:1;transform:none}
+  100% {opacity:0;transform:translateY(-8px)}
+}
+@keyframes raidUnfold {from{transform:scaleX(.12)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){
+  #story.victorious .raidVictory,.raidVictory::before {animation:none}
+}
+
+#campaignButton,#exitReplay {
+  position:absolute;right:calc(2% + 45px);top:140px;height:36px;
+  background:#14281ff5;color:#ffe1a0;border-color:#cfaf70;
+  box-shadow:0 4px 16px #0005;font-size:14px;padding:6px 10px;z-index:5;
+}
+#campaignButton svg {vertical-align:middle;margin-right:4px}
+#campaignButton:hover,#exitReplay:hover {background:#354e39}
+main:is(.scouting,.raiding,.raidReplay) #campaignButton,
+main.raidReplay :is(#accountButton,#findBase) {display:none}
+main:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {
+  display:block!important;top:12px;right:calc(2% + 115px);z-index:60;
+}
+main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:140px;right:2%}
+#campaignBook {
+  width:min(590px,94vw);max-height:90dvh;padding:22px 24px;
+  background:radial-gradient(ellipse at top,#294838,#10241d 67%);
+  color:#fff0cd;border:1px solid #d2ab64;border-radius:12px;
+  box-shadow:inset 0 0 0 5px #0a191480,0 18px 70px #0009;text-align:center;
+}
+#campaignBook[open] {display:flex;flex-direction:column}
+#campaignBook::backdrop {background:#06120ec2;backdrop-filter:blur(3px)}
+#campaignBook form {position:absolute;top:14px;right:14px}
+#campaignBook button {padding:5px 10px;font-size:14px}
+#campaignBook form button {font-size:19px;line-height:20px}
+#bookTitle {font-size:clamp(22px,5vw,32px);margin:5px 0}
+#bookProgress {color:#edc77b;font-size:14px}
+#bookMissions {
+  list-style:none;margin:16px 0;padding:0;overflow:auto;text-align:left;
+  border-block:1px solid #bf9b5e;scrollbar-color:#bc9a5e #12261f;
+}
+#bookMissions li {
+  display:grid;grid-template-columns:30px 1fr 100px 90px;align-items:center;
+  gap:6px;min-height:43px;padding:6px;border-bottom:1px solid #b89c6338;
+}
+#bookMissions small {color:#edc77b;text-align:center}
+#bookMissions span {font:13px Arial,sans-serif}
+#bookMissions .complete span {color:#b7df96}
+#bookMissions .current {background:#eeb34519;color:#ffd37a}
+#bookMissions .locked {opacity:.6}
+#bookMissions button {background:#edcb81;color:#17261d}
+#bookMissions button:hover {background:#ffe4a6}
+@media(max-width:560px){
+  #campaignBook {padding:18px 10px}
+  #bookMissions li {grid-template-columns:24px 1fr auto;gap:3px;font-size:14px}
+  #bookMissions span {grid-column:2}
+  #bookMissions button {grid-column:3;grid-row:1/3}
+}
+
+#bookMissions .bookChapter,#bookMissions .bookSection{display:block;border-bottom:0}#bookMissions .bookChapter{padding:15px 9px 8px;color:#ffd37a;font:bold 15px Georgia,serif;letter-spacing:.09em}#bookMissions .bookSection{margin:9px 0 3px;padding:8px 10px;background:#d2ab641c;border-left:2px solid #d2ab64;color:#fff0cd;font:bold 17px Georgia,serif}
+
+/* Village player crest */
+#accountButton,#scoutProfile {
+  left:18px;right:auto;top:16px;width:auto;height:60px;min-width:194px;
+  display:flex;align-items:center;padding:0 18px 0 80px;text-align:left;
+  border-radius:32px 9px 9px 32px;background:linear-gradient(110deg,#33513b,#10251ef7);
+  box-shadow:inset 0 0 0 3px #0e2019,0 5px 15px #0006;
+}
+.royalPortrait {
+  position:absolute;left:-2px;width:72px;height:72px;overflow:hidden;border-radius:50%;
+  padding:4px;background:linear-gradient(145deg,#fff2b3,#a36b29 50%,#ffdc81 80%,#865521);
+  box-shadow:0 0 0 2px #402c16,0 4px 10px #0008;
+}
+.royalPortrait img {
+  width:100%;height:100%;object-fit:cover;object-position:center top;
+  border-radius:50%;border:2px solid #382713;background:radial-gradient(#b98a41,#263d32);
+}
+#accountButton:hover .royalPortrait {box-shadow:0 0 12px #ffca65}
+.playerDetails {display:grid;gap:4px;color:#fff1cc;font:bold 18px Georgia,serif}
+.playerDetails bdi {max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.playerDetails small {color:#f4c66d;font:bold 12px Georgia,serif;letter-spacing:1px;text-transform:uppercase}
+#accountPanel {top:92px;left:2%;right:auto;z-index:55}
+#story.tutorial .mission {top:96px}
+#settingsButton,#campaignButton {
+  top:96px;width:39px;height:37px;padding:0;color:#ffe1a0;font-size:23px;
+}
+#campaignButton {right:calc(2% + 47px)}
+#campaignButton svg {margin:0;vertical-align:middle}
+:is(#settingsButton,#campaignButton):is(:hover,:focus-visible)::after {
+  content:attr(aria-label);position:absolute;right:0;top:calc(100% + 6px);
+  padding:6px 10px;background:#10251e;border:1px solid #cfaf70;border-radius:5px;
+  font:bold 14px Georgia,serif;pointer-events:none;box-shadow:0 3px 8px #0006;
+}
+@media(max-width:850px){
+  #accountButton {top:88px;left:12px;transform:scale(.82);transform-origin:left top}
+  #accountPanel {top:148px}
+  #story.tutorial .mission {top:150px}
+  .playerDetails bdi {max-width:min(155px,38vw)}
+}
+
+#scoutProfile {
+  position:absolute;top:auto;left:auto;right:0;bottom:calc(100% + 14px);z-index:5;pointer-events:none;
+  border:1px solid #cfaf70;
+}
+main:not(.scouting) #scoutProfile {display:none}
+@media(max-width:610px){
+  #scoutProfile {transform:scale(.85);transform-origin:right bottom}
+  #scoutNotice:not(:empty) {bottom:170px}
+}
+
+main.scouting #scoutNotice:not(:empty) {bottom:174px}
+#game.attackCursor:not(.pan):not(.dragging),#mist.attackCursor:not(.panning) {
+  cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg stroke='%2321110b' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath fill='%23e63d25' d='M17 21l5-5 9 12-3 3z'/%3E%3Cpath fill='%23fff6d7' d='M1 1l9 3 14 14-6 6L4 10z'/%3E%3Cpath stroke='%238092a8' d='M5 5l15 15'/%3E%3Cpath fill='%23ffc747' d='M13 24l11-11 3 3-11 11z'/%3E%3C/g%3E%3C/svg%3E") 1 1,crosshair;
+}
+
+:is(#findBase,#expeditions) {
+  position:absolute;right:2%;z-index:3;width:48px;height:48px;padding:5px;display:grid;place-items:center;
+  color:#ffe1a0;background:#14281ff5;border:1px solid #cfaf70;
+  border-radius:50%;box-shadow:0 4px 16px #0005;line-height:1;
+}
+:is(#findBase,#expeditions) svg {width:36px;height:36px;display:block;filter:drop-shadow(0 1px 1px #0006)}
+:is(#findBase,#expeditions):hover {background:#304939;border-color:#ffe098}
+:is(#findBase,#expeditions)::after {
+  content:attr(aria-label);z-index:1;position:absolute;right:0;bottom:calc(100% + 9px);
+  padding:6px 10px;background:#10251e;border:1px solid #cfaf70;
+  border-radius:5px;font:bold 14px Georgia,serif;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity .15s;
+}
+:is(#findBase,#expeditions):hover::after,:is(#findBase,#expeditions):focus-visible::after {opacity:1}
+
+#musicVolume {display:block;width:100%;accent-color:#edcb81;margin:10px 0}
+.muteMusic {display:block;margin-bottom:14px;cursor:pointer}
+#musicMute {accent-color:#edcb81}
+#graphicsPanel {max-height:calc(100dvh - 145px);overflow:auto}
+#expeditions {bottom:76px}
+#findBase:is(:hover,:focus-visible) {z-index:4}
+main:is(.scouting,.raiding,.raidReplay) #expeditions {display:none}
+main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #expeditions {top:146px;bottom:auto}
+#journey {width:min(440px,94vw);background:linear-gradient(#244535,#10231c);color:#fff0cb;border:1px solid #d2ab64;border-radius:12px;padding:26px;text-align:center;box-shadow:0 14px 60px #0009}
+#journey::backdrop {background:#071912aa}
+#journey h2 {margin:8px 0 14px;font-size:28px}
+#journey p {line-height:1.6;margin-bottom:15px;font-size:15px}
+#routes button {display:block;width:100%;margin:10px 0;color:#ffdb91}
+#journey button:disabled {opacity:.55}
+#leaveJourney {margin-top:10px}
+
+#build .buildCount {position:absolute;right:4px;top:4px;padding:2px 4px;border-radius:4px;background:#102219e6;font:bold 12px Georgia,serif;color:#ffe099}
+#build [data-kind]:disabled {cursor:default}
+
+#upgradePalace:not([hidden]) {display:flex;align-items:center;gap:10px;width:100%;margin-top:6px;text-align:left;padding:9px;background:linear-gradient(#57482b,#372f20);border-color:#c59b54}
+#upgradePalace span:first-child {font-size:26px;color:#f8d78a}
+#upgradeCost {display:block;margin-top:4px;font:12px/1.4 Arial,sans-serif;color:#ffe3aa}
+#upgradePalace:disabled {opacity:.62;cursor:default}
+#palaceMax {margin-top:8px;color:#f0ce87;text-align:center}
+
+#buildingUpgrades {width:258px}
+#buildingUpgrades:not(:has(button:not([hidden]))) {display:none}
+#buildingUpgrades button {margin:0;min-height:68px;line-height:1.35}
+
+#palaceCommands[hidden],#upgradeSite[hidden],#trainArcher[hidden]{display:none}
+#upgradeSite{margin-top:6px;background:#4b4026;color:#ffe2a0;font-size:14px;white-space:pre-line;width:100%;padding:7px}
+#upgradeSite:disabled,#trainArcher:disabled{opacity:.65;cursor:default}
+
+
+#armyCommands:not([hidden]) {display:grid;width:max-content;grid-template-rows:auto auto auto;grid-auto-flow:column;column-gap:10px}
+#armyCommands h3,#armyStatus {grid-column:1/-1}
+#armyCommands h3 {grid-row:1}
+#armyStatus {grid-row:3}
+#armyCommands button {grid-row:2}
+#armyCommands:not([hidden]) {grid-template-columns:248px}
+#armyCommands:has(#trainArcher:not([hidden])) {grid-template-columns:repeat(2,248px)}
+#palaceCommands {width:198px}
+:is(#armyCommands,#palaceCommands) button:not([hidden]) {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;width:148px;height:112px;margin:0 auto;padding:4px;text-align:center;
+  font:bold 14px Georgia,serif;background:linear-gradient(#416348,#284332);
+}
+.trainingPortrait {width:55px;height:60px;border:1px solid #b89559;border-radius:6px;background:radial-gradient(#888759,#263d32);pointer-events:none}
+#armyCommands button:not([hidden]) {
+  flex-direction:row;justify-content:flex-start;width:100%;gap:12px;padding:7px;text-align:left;
+}
+#armyCommands .trainingPortrait {flex:none;width:88px;height:96px}
+:is(#armyCommands,#palaceCommands) button small {display:block;margin-top:3px;font:12px Arial,sans-serif;color:#ffe3aa}

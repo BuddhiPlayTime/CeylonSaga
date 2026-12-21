@@ -1,5 +1,7 @@
 function createStoneQuarry(){
-  return texturedBuilding(stoneQuarryAsset,'StoneQuarry');
+  const model=texturedBuilding(stoneQuarryAsset,'StoneQuarry');
+  model.scale.multiplyScalar(1.44);
+  return model;
 }
 function texturedBuilding(asset,name){
   const geometry=new T.BufferGeometry();

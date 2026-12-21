@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tales Of Lanka</title>
-  <link rel="stylesheet" href="style.css?v=tutorial1">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="loginGate">
@@ -43,6 +43,20 @@
         <h2 id="missionTitle">The Arrival</h2>
         <div class="missionGoal"><span id="objective">Meet Chief Abhaya on the bridge</span></div>
       </section>
+      <div class="raidVictory" role="status" aria-atomic="true">
+        <svg viewBox="0 0 100 80" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="50" cy="40" r="34" fill="#10291f"/>
+            <circle cx="50" cy="40" r="30" stroke-opacity=".55"/>
+            <path d="M50 0l4 6-4 6-4-6zM50 68l4 6-4 6-4-6zM10 40l6-4 6 4-6 4zM78 40l6-4 6 4-6 4z" fill="currentColor"/>
+            <path d="M50 60Q31 59 24 39Q40 41 50 60Q60 41 76 39Q69 59 50 60Z" fill="#b87828"/>
+            <path d="M50 58Q33 50 33 29Q47 36 50 58Q53 36 67 29Q67 50 50 58Z" fill="#e6a841"/>
+            <path d="M50 56Q36 38 50 19Q64 38 50 56Z" fill="#ffe399"/>
+          </g>
+        </svg>
+        <strong>Victory</strong>
+        <span>Royal Palace defended</span>
+      </div>
       <button id="waypoint" aria-label="Right-click to move selected units to Chief Abhaya"></button>
       <p id="march">Left-click or drag to select · Right-click to move · Right-drag to pan</p>
       <div id="speech" hidden role="dialog" aria-labelledby="speaker" aria-describedby="line" aria-modal="true">
@@ -56,21 +70,73 @@
     <canvas id="game" aria-label="TalesOfLanka game map"></canvas>
     <div id="selectionBox" hidden></div>
     <section id="groupPanel" hidden aria-live="polite"></section>
-    <div class="hud">
-      <h1>TalesOfLanka</h1>
-      <p>Right-drag to pan · Scroll to zoom</p>
-      <p>Drag to select · Space + drag to pan</p>
-    </div>
-    <button id="findBase">⚑ Find Base</button>
+    <button id="expeditions" aria-label="Expeditions">
+      <svg viewBox="0 0 40 40" aria-hidden="true" stroke-linejoin="round">
+        <circle cx="20" cy="20" r="16" fill="url(#scoutSea)" stroke="url(#scoutGold)" stroke-width="2"/>
+        <path d="M20 5v4m0 22v4M5 20h4m22 0h4" stroke="#ffe6ab" stroke-width="2"/>
+        <path d="M11 11l12 6 6 12-12-6Z" fill="#a7d5b2" stroke="#173828"/>
+        <path d="M31 9l-6 16-16 6 6-16Z" fill="#e4a741" stroke="#112d22" stroke-width="1.5"/>
+        <path d="M31 9L20 20l-5-5ZM9 31l11-11 5 5Z" fill="#fff1bb"/>
+        <circle cx="20" cy="20" r="3" fill="#17483a" stroke="#ffdc81" stroke-width="1.5"/>
+      </svg>
+    </button>
+    <dialog id="journey">
+      <div class="chapterLabel">Beyond Magama</div>
+      <h2>Expeditions</h2>
+      <p id="journeyInfo"></p>
+      <div id="routes">
+        <button data-road="forest">Forest Trail · 350 m · 2 bosses</button>
+        <button data-road="pass">Serpent Pass · 500 m · Outpost &amp; 2 bosses</button>
+      </div>
+      <button id="leaveJourney">Cancel</button>
+    </dialog>
+    <button id="findBase" aria-label="Scout someone's village">
+      <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <defs>
+          <radialGradient id="scoutSea" cx=".3" cy=".24" r=".8">
+            <stop stop-color="#429a86"/><stop offset="1" stop-color="#123f3a"/>
+          </radialGradient>
+          <linearGradient id="scoutGold" x2="0" y2="1">
+            <stop stop-color="#fff2bc"/><stop offset="1" stop-color="#e3ad51"/>
+          </linearGradient>
+        </defs>
+        <circle cx="16.5" cy="16.5" r="13.8" fill="url(#scoutSea)" stroke="url(#scoutGold)" stroke-width="1.9"/>
+        <g stroke="#ffe5a0" stroke-width="1.45">
+          <ellipse cx="16.5" cy="16.5" rx="6.4" ry="13.6"/>
+          <path d="M3 16.5h27M5.3 8.7Q16.5 13 27.7 8.7M5.3 24.3Q16.5 20 27.7 24.3"/>
+        </g>
+        <path d="M30 30l7 7" stroke="#10261e" stroke-width="6.5"/>
+        <path d="M30 30l7 7" stroke="#f6c66d" stroke-width="3.8"/>
+        <circle cx="25" cy="25" r="8.8" fill="#10261e"/>
+        <circle cx="25" cy="25" r="7" fill="url(#scoutSea)" stroke="url(#scoutGold)" stroke-width="2.5"/>
+        <path d="M21.3 24q.5-2.4 3.1-2.9" stroke="#fff6d9" stroke-width="1.6"/>
+      </svg>
+    </button>
+
     <section id="scoutBar" hidden aria-label="Scouting">
-      <strong>Scouting · <bdi id="scoutOwner"></bdi> · Read only</strong>
       <button id="nextBase">Next Base</button>
       <button id="returnHome">Return Home</button>
+      <aside id="scoutProfile" aria-label="Village owner" aria-live="polite"><span class="royalPortrait"><img src="Story/Chapter/Prologue_TheArrival/MahaNaga_Dialogue_2.png" alt=""></span>
+      <span class="playerDetails"><bdi id="scoutOwner"></bdi><small>Level 1</small></span></aside>
     </section>
     <p id="scoutNotice" role="status"></p>
     <section id="stock" aria-label="Gather resources"></section>
-    <button id="settingsButton" aria-expanded="false" aria-controls="graphicsPanel">⚙ Settings</button>
-    <button id="accountButton" aria-label="Account" title="Account" aria-controls="accountPanel" aria-expanded="false">👤</button>
+    <button id="settingsButton" aria-label="Settings" aria-expanded="false" aria-controls="graphicsPanel"><span aria-hidden="true">⚙</span></button>
+    <button id="campaignButton" aria-label="Campaign" aria-haspopup="dialog" aria-controls="campaignBook">
+      <svg viewBox="0 0 24 20" width="21" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5Q7 1 1 3v14q6-2 11 1 5-3 11-1V3q-6-2-11 2v13M4 7l5 1M4 11l5 1M20 7l-5 1M20 11l-5 1"/></svg>
+    </button>
+    <dialog id="campaignBook" aria-labelledby="bookTitle">
+      <form method="dialog"><button aria-label="Close campaign book">×</button></form>
+      <div class="chapterLabel">Tales of Lanka</div>
+      <h2 id="bookTitle">Campaign Book</h2>
+      <div id="bookProgress"></div>
+      <ol id="bookMissions"></ol>
+      <p id="bookNote" role="status">Only marked missions can be replayed. Replay changes are discarded.</p>
+    </dialog>
+    <button id="exitReplay" hidden>Exit replay</button>
+    <button id="accountButton" aria-label="Account" title="Account" aria-controls="accountPanel" aria-expanded="false"><span class="royalPortrait"><img src="Story/Chapter/Prologue_TheArrival/MahaNaga_Dialogue_2.png" alt=""></span>
+      <span class="playerDetails"><bdi id="playerDisplayName"></bdi><small>Level 1</small></span>
+    </button>
     <section id="accountPanel" hidden>
       <h2>Account</h2>
       <bdi id="accountName"></bdi>
@@ -81,7 +147,7 @@
         <button id="signOutButton">Sign out</button>
       </div>
     </section>
-    <section id="graphicsPanel" hidden aria-label="Graphics settings">
+    <section id="graphicsPanel" hidden aria-label="Game settings">
       <label for="quality">Graphics quality</label>
       <select id="quality">
         <option value="high">High</option>
@@ -89,6 +155,9 @@
         <option value="low">Low</option>
       </select>
       <p>Low reduces resolution and tree detail, hides grass tufts and turns off shadows.</p>
+      <label for="musicVolume">Music volume</label>
+      <input type="range" id="musicVolume" min="0" max="100" value="35">
+      <label class="muteMusic"><input type="checkbox" id="musicMute"> Mute music</label>
       <button id="settingsDone">Done</button>
     </section>
     <section id="buildingPanel" hidden aria-label="Selected building">
@@ -104,20 +173,25 @@
         <progress id="buildingHealth" aria-label="Building health"></progress>
         <p id="buildingInfo"></p>
       </div>
+      <section id="buildingUpgrades" aria-label="Building upgrades">
+        <h3>Upgrades</h3>
+        <button id="upgradeSite" hidden></button>
+        <button id="upgradePalace" hidden title="Allows 4 houses and 2 of each other building except Barrack and Marketplace"><span aria-hidden="true">⇧</span><span>Upgrade to Lv. 2<small id="upgradeCost"></small></span></button>
+      </section>
       <section id="palaceCommands" hidden aria-label="Royal Palace commands">
         <h3>Palace commands</h3>
         <button id="hireVillager" aria-describedby="hireStatus">
-          <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="currentColor">
-            <circle cx="14" cy="10" r="6"/><path d="M3 30v-3a11 10 0 0 1 22 0v3Z"/>
-            <path d="M29 9v12m-6-6h12" stroke="currentColor" stroke-width="3"/>
-          </svg>
+          <canvas class="trainingPortrait" id="villagerHiringPortrait" width="88" height="96" aria-hidden="true"></canvas>
           <span>Hire Villager<small id="hireCost"></small></span>
         </button>
         <p id="hireStatus" role="status"></p>
+
+        <p id="palaceMax" role="status" hidden>Maximum palace level reached</p>
       </section>
       <section id="armyCommands" hidden aria-label="Barrack commands">
         <h3>Army training</h3>
-        <button id="trainSword"><span aria-hidden="true">⚔</span><span>Train Swordsman<small>25 Food · 10 Gold</small></span></button>
+        <button id="trainSword"><canvas class="trainingPortrait" id="swordsmanTrainingPortrait" width="88" height="96" aria-label="Swordsman portrait"></canvas><span>Train Swordsman<small>25 Food · 10 Gold</small></span></button>
+        <button id="trainArcher" hidden><canvas class="trainingPortrait" id="archerTrainingPortrait" width="88" height="96" aria-label="Archer portrait"></canvas><span>Train Archer<small>30 Food · 15 Gold</small></span></button>
         <p id="armyStatus" role="status"></p>
       </section>
       <section id="marketPanel" hidden aria-label="Market orders">
@@ -151,51 +225,53 @@
     </section>
   </main>
   <template id="gameScripts">
-  <script src="build/three.min.js?v=tutorial1"></script>
-  <script src="terrain.js?v=tutorial1"></script>
-  <script src="build/trees.js?v=tutorial1"></script>
-  <script src="forest.js?v=tutorial1"></script>
-  <script src="build/villager.js?v=tutorial1"></script>
-  <script src="build/villager-textures.js?v=tutorial1"></script>
-  <script src="build/swordsman.js?v=tutorial1"></script>
-  <script src="build/sword.js?v=tutorial1"></script>
-  <script src="build/motion.js?v=tutorial1"></script>
-  <script src="build/abhaya.js?v=tutorial1"></script>
-  <script src="build/abhaya-textures.js?v=tutorial1"></script>
-  <script src="build/story-motion.js?v=tutorial1"></script>
-  <script src="build/sumitta.js?v=tutorial1"></script>
-  <script src="build/tissa.js?v=tutorial1"></script>
-  <script src="abhaya.js?v=tutorial1"></script>
-  <script src="build/horse.js?v=tutorial1"></script>
-  <script src="build/mahanaga.js?v=tutorial1"></script>
-  <script src="mounted.js?v=tutorial1"></script>
-  <script src="villagers.js?v=tutorial1"></script>
-  <script src="paddies.js?v=tutorial1"></script>
-  <script src="buildings.js?v=tutorial1"></script>
-  <script src="build/granary.js?v=tutorial1"></script>
-  <script src="granary.js?v=tutorial1"></script>
-  <script src="build/house.js?v=tutorial1"></script>
-  <script src="build/lumbercamp.js?v=tutorial1"></script>
-  <script src="lumbercamp.js?v=tutorial1"></script>
-  <script src="build/watchtower.js?v=tutorial1"></script>
-  <script src="watchtower.js?v=tutorial1"></script>
-  <script src="build/stonequarry.js?v=tutorial1"></script>
-  <script src="stonequarry.js?v=tutorial1"></script>
-  <script src="build/royalpalace.js?v=tutorial1"></script>
-  <script src="build/barrack.js?v=tutorial1"></script>
-  <script src="build/market.js?v=tutorial1"></script>
-  <script src="game.js?v=tutorial1"></script>
-  <script src="market.js?v=tutorial1"></script>
-  <script src="council.js?v=tutorial1"></script>
-  <script src="dialogue.js?v=tutorial1"></script>
-  <script src="crossing.js?v=tutorial1"></script>
-  <script src="prologue.js?v=tutorial1"></script>
-  <script src="tutorial.js?v=tutorial1"></script>
-  <script src="saves.js?v=tutorial1"></script>
-  <script src="scout.js?v=tutorial1"></script>
+  <script src="build/three.min.js"></script>
+  <script src="terrain.js"></script>
+  <script src="build/trees.js"></script>
+  <script src="forest.js"></script>
+  <script src="build/villager.js"></script>
+  <script src="build/villager-textures.js"></script>
+  <script src="build/swordsman.js"></script>
+  <script src="build/sword.js"></script>
+  <script src="build/archer.js"></script>
+  <script src="build/motion.js"></script>
+  <script src="build/abhaya.js"></script>
+  <script src="build/abhaya-textures.js"></script>
+  <script src="build/story-motion.js"></script>
+  <script src="build/sumitta.js"></script>
+  <script src="build/tissa.js"></script>
+  <script src="abhaya.js"></script>
+  <script src="build/horse.js"></script>
+  <script src="build/mahanaga.js"></script>
+  <script src="mounted.js"></script>
+  <script src="villagers.js"></script>
+  <script src="paddies.js"></script>
+  <script src="buildings.js"></script>
+  <script src="build/granary.js"></script>
+  <script src="granary.js"></script>
+  <script src="build/house.js"></script>
+  <script src="build/house2.js?v=2"></script>
+  <script src="build/lumbercamp.js"></script>
+  <script src="lumbercamp.js"></script>
+  <script src="build/watchtower.js"></script>
+  <script src="watchtower.js"></script>
+  <script src="build/stonequarry.js"></script>
+  <script src="stonequarry.js"></script>
+  <script src="build/royalpalace.js?v=3"></script>
+  <script src="build/barrack.js"></script>
+  <script src="build/market.js"></script>
+  <script src="game.js"></script>
+  <script src="market.js"></script>
+  <script src="council.js"></script>
+  <script src="dialogue.js"></script>
+  <script src="crossing.js"></script>
+  <script src="prologue.js"></script>
+  <script src="tutorial.js"></script>
+  <script src="saves.js"></script>
+  <script src="scout.js"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="cloud-config.js?v=tutorial1"></script>
+  <script src="cloud-config.js"></script>
   <script>
     (()=>{
       const gate=document.getElementById('loginGate');
@@ -212,6 +288,7 @@
       window.addEventListener('blur',center);
     })();
   </script>
-  <script src="cloud-save.js?v=tutorial1"></script>
+  <script src="music.js"></script>
+  <script src="cloud-save.js"></script>
 </body>
 </html>

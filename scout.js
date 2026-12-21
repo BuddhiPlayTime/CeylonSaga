@@ -34,11 +34,11 @@ function scoutingView(data){
   requireValid(Array.isArray(data.removed)&&data.removed.every(Number.isInteger));
   requireValid(Array.isArray(data.deposits)&&data.deposits.length===stones.length&&
     data.deposits.every(n=>Number.isInteger(n)&&n>=0&&n<=6));
-  const sites=data.sites.map(({kind,x,z,angle,height,growth})=>{
+  const sites=data.sites.map(({kind,x,z,angle,height,growth,level})=>{
     validPosition(x,z,angle);
     requireValid(Number.isInteger(kind)&&buildings[kind]&&Number.isFinite(height)&&height>0&&height<=1.01);
     const size=buildings[kind].size,rotated=Math.abs(Math.round(angle/(Math.PI/2)))%2;
-    const site={kind,x,z,angle,height,w:size[rotated]/2,d:size[1-rotated]/2,delivered:0};
+    const site={kind,level:level===2?2:1,x,z,angle,height,w:size[rotated]/2,d:size[1-rotated]/2,delivered:0};
     if(kind===1&&Array.isArray(growth)&&growth.length===4){
       site.core=3;
       site.fields=growth.map(g=>({visible:Number.isFinite(g),growth:Number.isFinite(g)?T.MathUtils.clamp(g,0,1):0}));
@@ -49,9 +49,9 @@ function scoutingView(data){
   requireValid(palace&&Array.isArray(data.units)&&data.units.length>=3);
   function people(list){
     requireValid(Array.isArray(list)&&list.length<=250);
-    return list.map(([x,z,angle])=>{
+    return list.map(([x,z,angle,archer])=>{
       validPosition(x,z,angle);
-      return {x,z,angle,built:0,route:[]};
+      return {x,z,angle,archer:archer===true,built:0,route:[]};
     });
   }
   return {version:1,sites,units:people(data.units),soldiers:people(data.soldiers||[]),

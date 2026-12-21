@@ -1,4 +1,5 @@
-function startPrologue(complete){
+function startPrologue(complete,trip=null){
+  mapMusic('prologue');
   const story=document.querySelector('#story');
   const mist=document.querySelector('#mist');
   const waypoint=document.querySelector('#waypoint');
@@ -33,25 +34,27 @@ function startPrologue(complete){
   }
   const box=new T.BoxGeometry(),ball=new T.IcosahedronGeometry(1,1);
   const terrain=new T.Group();
+  const forestTrail=trip?.road==='forest';
+  const serpentPass=trip?.road==='pass';
   const bridgeZ=-4;
-  const spawnZ=bridgeZ+330;
+  const spawnZ=bridgeZ+(trip?(serpentPass?500:350):330);
   const ambushZ=(spawnZ+bridgeZ)/2;
   const south=spawnZ+19;
   const palace=models[palaceKind].clone();
   palace.position.set(0,.08,-37);
-  palace.visible=true;
+  palace.visible=!trip;
   world.add(palace);
   const entranceZ=palace.position.z+buildings[palaceKind].size[1]/2+2;
   let palaceRevealed=false;
   const road=[];
-  for(let z=-48;z<=south;z+=3)road.push([roadX(z),z]);
+  for(let z=forestTrail?bridgeZ:-48;z<=south;z+=3)road.push([roadX(z),z]);
   createTerrain(terrain,road);
   world.add(terrain);
   const foliage=new T.Group();
   const missionTrees=[];
   for(let i=0;i<210;i++){
     const z=Math.random()*90-45;
-    if(Math.abs(z-bridgeZ)<7)continue;
+    if(!forestTrail&&Math.abs(z-bridgeZ)<7)continue;
     const x=(i%2?1:-1)*(13+Math.random()*10);
     const slender=Math.random()<.3;
     missionTrees.push({
@@ -61,7 +64,7 @@ function startPrologue(complete){
   }
   const missionForest=plantForest(foliage,missionTrees);
   const groves=[foliage];
-  for(let i=1;i<4;i++){
+  for(let i=1;i<(serpentPass?6:forestTrail?5:4);i++){
     const grove=foliage.clone();
     grove.position.z=i*96;
     grove.rotation.y=i%2?Math.PI:0;
@@ -89,38 +92,88 @@ function startPrologue(complete){
   const objective=document.querySelector('#objective');
   const followRange=7;
   let escorting=false,waiting=false,arrived=false;
-  const crossing=createPrologueCrossing(world,bridgeZ,shapes,materials);
-  const guide=createStandingCharacter(abhayaAsset,abhayaTextures);
+  const crossing=forestTrail?null:createPrologueCrossing(world,bridgeZ,shapes,materials);
+  const guide=trip?new T.Group():createStandingCharacter(abhayaAsset,abhayaTextures);
   guide.position.z=bridgeZ;
   guide.ring=part(guide,new T.RingGeometry(.82,.94,40),0xffd066,0,.08,0,1,1,1);
   guide.ring.rotation.x=-Math.PI/2;
   guide.speed=2.3;
   let guideVelocity=0;
   function roadX(z){
+    if(trip)return (trip.road==='pass'?6*Math.sin((z-bridgeZ)*.135):4*Math.sin((z-bridgeZ)*.076))*Math.min(1,Math.abs(z-bridgeZ)/9);
     return 3*Math.sin(z*.16)*Math.min(1,Math.abs(z-bridgeZ)/10,Math.abs(z-entranceZ)/6);
   }
   function bridgeLimit(z){
-    return Math.min(7,2.8+Math.max(0,Math.abs(z-bridgeZ)-6));
+    if(forestTrail)return Math.min(10,3.5+Math.abs(z-bridgeZ));
+    return Math.min(trip?11:7,2.8+Math.max(0,Math.abs(z-bridgeZ)-6));
   }
-  world.add(guide);
+  if(!trip)world.add(guide);
+  else{
+    story.querySelector('.chapterLabel').textContent='Expedition';
+    story.querySelector('#missionTitle').textContent=trip.road==='pass'?'Serpent Pass':'Forest Trail';
+    waypoint.setAttribute('aria-label','March to the treasure');
+    story.querySelector('#march').textContent='Right-click the arrow to follow the trail and fight · Right-click ground to move';
+    if(forestTrail){
+      // Recess the cave behind the loot so its roof clears the overhead camera.
+      const cave=new T.Group();
+      cave.position.z=bridgeZ-4;
+      world.add(cave);
+      const rock=new T.DodecahedronGeometry(1,0);
+      const stone=[0x4e5044,0x68665a,0x55564c,0x77715d];
+      const mouth=part(cave,ball,0x100f12,0,2,-1.6,4.2,4.4,2.3);
+      mouth.material=new T.MeshBasicMaterial({color:0x100f12});
+      part(cave,ball,0x29251c,0,.03,.45,4,.12,2.8);
+      for(let i=0;i<13;i++){
+        const a=i*Math.PI/12,x=5.4*Math.cos(a),y=5.6*Math.sin(a);
+        const boulder=part(cave,rock,stone[i%4],x,y,-1.1,2,2.25,2.8);
+        boulder.rotation.set(.2*Math.sin(i),i*.7,a);
+        part(cave,rock,0x52652e,x,y+1.55,-1.25,1.9,.86,2.35).rotation.y=i;
+      }
+      for(const side of [-1,1]){
+        for(let i=0;i<9;i++){
+          const x=side*(6+i*.82),z=Math.sin(i*2)*1.8-1;
+          const h=4.5-i*.34;
+          part(cave,rock,stone[i%4],x,1,z,2.6,h,3).rotation.y=i;
+          part(cave,rock,0x43632c,x,h+.4,z,2,.92,2.5);
+          part(cave,rock,0x395429,x,.45,z+3,1.35,.97,1.4);
+        }
+        const x=side*3.3;
+        part(cave,box,0x563019,x,1,2,.24,2,.24);
+        part(cave,ball,0xffb332,x,2.22,2,.29,.59,.29);
+        const glow=new T.PointLight(0xff9633,12,6);
+        glow.position.set(x,2.55,2.2);
+        cave.add(glow);
+      }
+    }
+    const chest=new T.Group();
+    chest.position.z=bridgeZ;
+    world.add(chest);
+    part(chest,box,0x743617,0,.78,0,2.6,1.45,1.55);
+    part(chest,box,0xb56424,0,1.58,0,2.7,.42,1.65);
+    for(const x of [-1,1])part(chest,box,0xffc04b,x,.96,0,.18,1.8,1.72);
+    part(chest,box,0xffd45c,0,1.21,.87,.46,.55,.16);
+    part(chest,new T.RingGeometry(2.45,2.6,48),0xffce46,0,.24,0,1,1,1).rotation.x=-Math.PI/2;
+    world.add(new T.PointLight(0xffc34d,18,7).translateZ(bridgeZ).translateY(3));
+  }
   const company=new T.Group();
   world.add(company);
 
-  const escort=[[-2,2],[2,2],[0,3.6]].map(([x,z])=>{
-    const unit=spawnVillager(x,z+spawnZ,true);
+  const formation=trip?Array.from({length:trip.count},(_,i)=>[(i%5-(Math.min(5,trip.count)-1)/2)*2.3,3-Math.floor(i/5)*2.2]):[[-2,2],[2,2],[0,3.6]];
+  const escort=formation.map(([x,z],index)=>{
+    const unit=spawnVillager(x,z+spawnZ,true,trip?.army[index]?.archer===true);
     company.add(unit,unit.marker);
     unit.rotation.y=Math.PI;
     unit.speed=5;
     return unit;
   });
-  const horse=createMountedKing();
-  company.add(horse);
+  const horse=trip?new T.Group():createMountedKing();
+  if(!trip)company.add(horse);
   horse.rotation.y=Math.PI;
   horse.position.z=spawnZ;
   horse.ring=escort[0].ring.clone();
   horse.ring.scale.setScalar(1.4);
   horse.add(horse.ring);
-  const units=[horse,...escort],targets=new Map();
+  const units=trip?escort:[horse,...escort],targets=new Map();
   function spawnWolf(side){
     const wolf=new T.Group();
 
@@ -148,21 +201,180 @@ function startPrologue(complete){
     }
     return wolf;
   }
-  const wolves=[spawnWolf(-1),spawnWolf(1),spawnWolf(-1),spawnWolf(1)];
+  const wolves=trip?[]:[spawnWolf(-1),spawnWolf(1),spawnWolf(-1),spawnWolf(1)];
   function placePack(){
     wolves.forEach((wolf,i)=>wolf.position.set(i%2?5:-5,0,ambushZ-Math.floor(i/2)*3));
   }
-  placePack();
+  if(!trip)placePack();
+  else{
+    wolves.length=0;
+    const camps=trip.road==='pass'?[437,367,324,178,95,48]:[285,135];
+    camps.forEach((distance,index)=>{
+      const z=bridgeZ+distance;
+      const count=serpentPass?(index===2?4:3):2;
+      for(let i=0;i<count;i++){
+        const bandit=serpentPass?(index%2===1||index===2||i%2===1):index===1;
+        const enemy=bandit?spawnSwordsman(0,0):spawnWolf(i%2?1:-1);
+        if(bandit){
+          scene.remove(enemy.marker);
+          world.add(enemy);
+          enemy.ring.visible=true;
+          enemy.ring.material.color.setHex(0xe63e28);
+        }
+        enemy.position.set(roadX(z)+(i-(count-1)/2)*2.5,0,z);
+        wolves.push(enemy);
+      }
+    });
+  }
+  const gates=[],dust=[];
+  if(forestTrail){
+    const rock=new T.DodecahedronGeometry(1);
+    for(const distance of [150,300]){
+      const z=spawnZ-distance;
+      const ranger=distance===300;
+      const boss=ranger?spawnSwordsman(0,0):spawnWolf(-1);
+      boss.bossName=ranger?'Forest Ranger':'Wolf Boss';
+      boss.position.set(roadX(z),0,z);
+      boss.scale.setScalar(ranger?1.35:1.85);
+      if(ranger){
+        scene.remove(boss.marker);
+        world.add(boss);
+        boss.traverse(m=>{
+          if(m.isSkinnedMesh){
+            m.material=m.material.clone();
+            m.material.color.setHex(0x84c977);
+          }
+        });
+        boss.arrow=part(world,new T.ConeGeometry(.1,1.4,6),0xffcb59,0,0,0,1,1,1);
+        boss.arrow.visible=false;
+      }
+      const ring=part(boss,new T.RingGeometry(1.06,1.18,40),0xff5325,0,.06,0,1,1,1);
+      ring.rotation.x=-Math.PI/2;
+      wolves.push(boss);
+      const wall=new T.Group();
+      wall.position.z=z-4;
+      world.add(wall);
+      for(let i=-6;i<=6;i++){
+        const h=1.5+Math.random()*1.1;
+        const stone=part(wall,rock,[0x564f43,0x877865,0x706855][(i+6)%3],i*1.95,h*.45,Math.sin(i)*.4,1.9,h,1.55);
+        stone.rotation.set(i*.2,i*.75,.22*i);
+        stone.castShadow=true;
+        part(wall,rock,0x797362,i*1.95+.6,.4,1.35,.9,.8,.85);
+      }
+      gates.push({boss,wall,distance});
+    }
+  }
+  if(serpentPass){
+    const outpost=new T.Group();
+    outpost.position.set(roadX(spawnZ-200),0,spawnZ-200);
+    outpost.bossName='Outpost Wall';
+    outpost.fort=true;
+    world.add(outpost);
+    const wall=new T.Group();
+    wall.position.z=outpost.position.z;
+    world.add(wall);
+    const stake=new T.CylinderGeometry(.37,.44,1,8);
+    const spike=new T.ConeGeometry(.39,.9,8);
+    for(let i=-15;i<=15;i++){
+      const h=3.1+.3*Math.cos(i*4);
+      part(wall,stake,i%2?0x744320:0x925a30,i*.8,h/2,0,1,h,1).castShadow=true;
+      part(wall,spike,0xd09355,i*.8,h+.4,0,1,1,1);
+    }
+    for(const y of [.7,2.4])part(wall,box,0x49281b,0,y,.45,25,.34,.32);
+    for(const side of [-1,1]){
+      const x=outpost.position.x+side*3;
+      part(wall,box,0x4b301c,x,3,0,.5,6,.5);
+      part(wall,box,0x94271d,x,4.5,.55,1.6,2.6,.1);
+      part(wall,ball,0xefbc5a,x,4.6,.65,.48,.48,.1);
+    }
+    wolves.push(outpost);
+    gates.push({boss:outpost,wall,distance:200});
+    for(const distance of [250,500]){
+      const king=distance===500;
+      const boss=new T.Group(),neck=new T.Group();
+      boss.position.set(roadX(spawnZ-distance),0,spawnZ-distance);
+      boss.bossName=king?'Crowned Serpent':'Jade Serpent';
+      boss.serpent=true;
+      boss.king=king;
+      boss.add(neck);
+      world.add(boss);
+      const scales=king?0x76232c:0x176346;
+      const trim=king?0xffba43:0xb5df56;
+      for(let i=0;i<30;i++){
+        const a=i*.38,r=1.75-i*.04;
+        part(boss,ball,i%5===0?trim:scales,r*Math.sin(a),.39+i*.026,r*Math.cos(a),.53,.48,.56);
+      }
+      for(let i=0;i<9;i++){
+        const z=.4*Math.sin(i*.7);
+        part(neck,ball,scales,0,1+i*.32,z,.56,.55,.55);
+        part(neck,ball,0xd7ad68,0,1+i*.32,z+.32,.39,.43,.29);
+      }
+      for(const side of [-1,1]){
+        part(neck,ball,scales,side*.68,3,-.38,.84,1.21,.36).rotation.z=-side*.32;
+        part(neck,ball,trim,side*.95,3.26,-.03,.24,.45,.1);
+        part(neck,ball,0xffe56b,side*.47,4,.95,.17,.13,.11);
+        part(neck,spike,0xfff4cf,side*.37,3.42,1.12,.31,.72,.31).rotation.x=Math.PI;
+        if(king)part(neck,spike,trim,side*.43,4.46,.28,.55,1,.55);
+      }
+      part(neck,ball,scales,0,3.84,.45,.83,.56,.94);
+      part(neck,ball,0x41121a,0,3.52,.82,.65,.19,.65);
+      part(boss,new T.RingGeometry(2,2.13,48),0xff6524,0,.25,0,1,1,1).rotation.x=-Math.PI/2;
+      boss.sway=()=>{
+        neck.rotation.z=Math.sin(last*.003)*.105;
+        neck.rotation.x=Math.max(0,boss.cooldown-1)*1.55;
+      };
+      wolves.push(boss);
+      gates.push({boss,distance});
+    }
+  }
+  function updateGates(dt){
+    for(const {boss,wall} of gates){
+      if(boss.hp||!wall?.visible)continue;
+      wall.visible=false;
+      if(boss.arrow)boss.arrow.visible=false;
+      for(let i=0;i<65;i++){
+        const puff=part(world,ball,[0xc99d63,0x94724a,0xe2ba84][i%3],Math.random()*24-12,.7,wall.position.z,.2,.2,.2);
+        dust.push({puff,age:0,velocity:new T.Vector3(Math.random()*6-3,3+Math.random()*6,Math.random()*9-4.5)});
+      }
+    }
+    for(let i=dust.length-1;i>=0;i--){
+      const d=dust[i];
+      d.age+=dt;
+      d.velocity.y-=11*dt;
+      d.puff.position.addScaledVector(d.velocity,dt);
+      d.puff.scale.setScalar(1.25*Math.sin(Math.PI*Math.min(1,d.age)));
+      if(d.age>=1){world.remove(d.puff);dust.splice(i,1);}
+    }
+    const gate=gates.find(g=>g.boss.hp);
+    if(!gate)return;
+    const boundary=gate.wall?gate.wall.position.z+(gate.boss.fort?1.2:2.3):spawnZ-gate.distance-3;
+    for(const unit of units){
+      if(!unit.hp||unit.position.z>boundary)continue;
+      unit.position.z=boundary;
+      if(unit.movingAway){
+        targets.delete(unit);
+        unit.movingAway=false;
+        unit.attackOrder=gate.boss;
+      }
+    }
+  }
   const fighters=[...units,...wolves];
   for(const actor of [guide,...fighters])actor.traverse(mesh=>{
     if(mesh.isMesh&&mesh.geometry.type!=='RingGeometry'&&(mesh.isSkinnedMesh||wolves.includes(actor)))mesh.castShadow=true;
   });
+  // Each successive route adds 50% of base enemy health.
+  const routeTier=trip?['forest','pass'].indexOf(trip.road):0;
   for(const fighter of fighters){
-    fighter.maxHp=wolves.includes(fighter)?216:fighter===horse?2000:120;
+    fighter.maxHp=fighter.fort?625:
+      fighter.serpent?(fighter.king?550:470):
+      fighter.bossName?(fighter.arrow?280:250):wolves.includes(fighter)?(trip?(fighter.soldier?95:65):216):fighter===horse?2000:120;
+    if(routeTier>0&&!fighter.fort&&wolves.includes(fighter)){
+      fighter.maxHp=Math.round(fighter.maxHp*(1+routeTier*.5));
+    }
     fighter.hp=fighter.maxHp;
     fighter.cooldown=0;
   }
-  let fighting=false,packDefeated=false;
+  let fighting=!!trip,packDefeated=false;
   const bridgeObjective=objective.textContent;
   function nearest(actor,opponents){
     let enemy=null,range=Infinity;
@@ -189,11 +401,12 @@ function startPrologue(complete){
   function reservePosition(actor,enemy){
     const offset=actor.position.clone().sub(enemy.position);
     const heading=Math.atan2(offset.x,offset.z);
-    const reach=actor===horse||enemy===horse?2.6:2.05;
+    const reach=actor.bossName||enemy.bossName?2.7:actor===horse||enemy===horse?2.6:2.05;
     let bestScore=Infinity;
     for(let i=0;i<12;i++){
       const angle=heading+i*Math.PI/6;
       const slot=new T.Vector3(Math.sin(angle)*reach,0,Math.cos(angle)*reach);
+      if(enemy.fort&&slot.z<1.25)continue;
       const point=enemy.position.clone().add(slot);
       let score=point.distanceTo(actor.position);
       for(const other of fighters){
@@ -211,7 +424,7 @@ function startPrologue(complete){
     actor.holding=false;
   }
   function separateFighters(){
-    const alive=fighters.filter(actor=>actor.hp);
+    const alive=fighters.filter(actor=>actor.hp&&!actor.fort);
     for(let pass=0;pass<3;pass++){
       for(let i=0;i<alive.length;i++){
         for(let j=i+1;j<alive.length;j++){
@@ -231,6 +444,24 @@ function startPrologue(complete){
       }
     }
   }
+  const flights=[];
+  function advanceArrows(dt){
+    for(let i=flights.length-1;i>=0;i--){
+      const {arrow,target}=flights[i];
+      const dir=target.position.clone().sub(arrow.position);
+      dir.y+=target.bossName?2:1;
+      if(!target.hp||dir.length()<=dt*26){
+        target.hp=Math.max(0,target.hp-17);
+        if(!target.hp)target.visible=false;
+        world.remove(arrow);
+        flights.splice(i,1);
+      }else{
+        arrow.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());
+        arrow.position.addScaledVector(dir,dt*26);
+      }
+    }
+  }
+  const shaft=new T.ConeGeometry(.065,1.25,5);
   function fight(actor,enemy,dt){
     const beast=wolves.includes(actor);
     if(actor.opponent!==enemy){
@@ -239,6 +470,21 @@ function startPrologue(complete){
     }
     const delta=enemy.position.clone().sub(actor.position);
     const range=delta.length();
+    if(actor.archer&&range<=10){
+      actor.route.length=0;
+      actor.holding=true;
+      actor.rotation.y=Math.atan2(delta.x,delta.z);
+      actor.cooldown=Math.max(0,actor.cooldown-dt);
+      if(!actor.cooldown){
+        const arrow=part(world,shaft,0xffda64,actor.position.x,1.6,actor.position.z,1,1,1);
+        flights.push({arrow,target:enemy});
+        actor.cooldown=1.2;
+        actor.attack='attack1';
+      }
+      reveal(actor.position);
+      animateUnit(actor,dt);
+      return;
+    }
     const approach=delta.clone().add(actor.slot);
     const reach=actor.slot.length();
     actor.holding=range<=reach+(actor.holding ? .45 : .15)&&
@@ -263,10 +509,16 @@ function startPrologue(complete){
     }else if(!actor.cooldown){
       if(actor===horse)actor.windingUp=false;
       actor.cooldown=beast ? 1.2 : actor===horse ? .63 : .95;
-      enemy.hp=Math.max(0,enemy.hp-(beast?9:19));
+      enemy.hp=Math.max(0,enemy.hp-(actor.serpent?(actor.king?23:18):actor.bossName?13:beast?(serpentPass?12:9):19));
       if(!enemy.hp)enemy.visible=false;
     }
-    if(beast){
+    if(actor.serpent)actor.sway();
+    else if(beast&&actor.soldier){
+      actor.route.length=moving?1:0;
+      actor.speed=moving?4:0;
+      if(!moving&&!actor.attack)actor.attack='attack1';
+      animateUnit(actor,dt);
+    }else if(beast){
       for(const {leg,phase} of actor.legs)leg.rotation.x=moving?phase*Math.sin(last*.018)*.65:0;
       actor.rotation.x=-Math.max(0,actor.cooldown-1)*.75;
     }else{
@@ -279,6 +531,50 @@ function startPrologue(complete){
     }
   }
   function advancePack(dt){
+    if(trip){
+      for(const enemy of wolves){
+        if(!enemy.hp)continue;
+        const near=nearest(enemy,units);
+        if(enemy.fort)continue;
+        if(enemy.serpent)enemy.sway();
+        if(enemy.arrow&&near.enemy){
+          const arrow=enemy.arrow;
+          if(arrow.visible){
+            const delta=arrow.target.position.clone().add(new T.Vector3(0,1,0)).sub(arrow.position);
+            if(delta.length()<=dt*22||!arrow.target.hp){
+              arrow.visible=false;
+              arrow.target.hp=Math.max(0,arrow.target.hp-12);
+              if(!arrow.target.hp)arrow.target.visible=false;
+            }else{
+              arrow.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
+              arrow.position.addScaledVector(delta,dt*22);
+            }
+          }
+          if(near.range>3){
+            enemy.cooldown=Math.max(0,enemy.cooldown-dt);
+            enemy.route.length=0;
+            if(near.range<11){
+              enemy.rotation.y=Math.atan2(near.enemy.position.x-enemy.position.x,near.enemy.position.z-enemy.position.z);
+              if(!enemy.cooldown&&!arrow.visible){
+                arrow.position.copy(enemy.position).y=1.9;
+                arrow.target=near.enemy;
+                arrow.visible=true;
+                enemy.cooldown=1.65;
+                enemy.attack='attack1';
+              }
+            }
+            animateUnit(enemy,dt);
+            continue;
+          }
+        }
+        if(near.range<(enemy.bossName?15:12))fight(enemy,near.enemy,dt);
+        else if(enemy.soldier){
+          enemy.route.length=0;
+          animateUnit(enemy,dt);
+        }
+      }
+      return;
+    }
     if(packDefeated)return;
     if(!fighting){
       if(!units.some(unit=>unit.position.z<=ambushZ+8))return;
@@ -308,6 +604,7 @@ function startPrologue(complete){
         actor.hp=actor.maxHp;
         actor.cooldown=0;
         disengage(actor);
+        actor.attackOrder=null;
         actor.movingAway=false;
         actor.holdGround=false;
       }
@@ -337,10 +634,22 @@ function startPrologue(complete){
     if(!fighting)return;
     for(const actor of fighters){
       if(!actor.hp)continue;
+      if(trip&&wolves.includes(actor)&&nearest(actor,units).range>10)continue;
       const point=actor.position.clone();
-      point.y=actor===horse?3.65:2.6;
+      point.y=actor.serpent||actor.fort?5.8:actor.bossName?4.4:actor===horse?3.65:2.6;
       point.project(view);
       const x=(1+point.x)*innerWidth/2-19,y=(1-point.y)*innerHeight/2;
+      if(actor.bossName){
+        screen.save();
+        screen.font='bold 15px Georgia';
+        screen.textAlign='center';
+        screen.lineWidth=3;
+        screen.strokeStyle='#201508';
+        screen.strokeText(actor.bossName,x+19,y-6);
+        screen.fillStyle='#ffcf71';
+        screen.fillText(actor.bossName,x+19,y-6);
+        screen.restore();
+      }
       screen.fillStyle='#161513';
       screen.fillRect(x,y,38,6);
       screen.fillStyle=wolves.includes(actor)?'#ff6346':'#96db55';
@@ -348,7 +657,7 @@ function startPrologue(complete){
     }
   }
   let zoom=27,space=false,panning=false;
-  let chosen=[],start=null,cursor=null,follow=null;
+  let chosen=trip?[...units]:[],start=null,cursor=null,follow=null;
   const fog=document.createElement('canvas');
   fog.width=480;
   fog.height=(south+48)*10;
@@ -363,15 +672,32 @@ function startPrologue(complete){
     mask.fillStyle=gradient;
     mask.fillRect(x-radius,y-radius,2*radius,2*radius);
   }
-  for(const unit of units)reveal(unit.position);
+  for(const unit of units){reveal(unit.position);if(trip)unit.ring.visible=true;}
   let aimX=centerX,aimZ=center,viewSpan=zoom;
-  function command(x,z){
+  let hoverPoint=null;
+  function wolfAt(e){
+    if(!e||step>=0||packDefeated||!chosen.some(u=>u.hp))return null;
+    let wolf=enemyUnderPointer(e,wolves,view,scale);
+    if(!wolf&&serpentPass){
+      const x=centerX+(e.clientX-innerWidth/2)/scale;
+      const z=center+(e.clientY-innerHeight/2)/(scale*.8);
+      wolf=wolves.find(u=>u.hp&&((u.fort&&Math.abs(x)<12.5&&z>=u.position.z-4&&z<=u.position.z+.7)||
+        (u.serpent&&Math.abs(x-u.position.x)<1.8&&z>=u.position.z-4&&z<=u.position.z+1.8)));
+    }
+    if(!wolf)return null;
+    const p=wolf.position;
+    return mask.getImageData(240+p.x*10,480+p.z*10,1,1).data[3]>80?wolf:null;
+  }
+  function command(x,z,march=false){
     if(step>=0||!chosen.length)return;
+    if(trip)chosen=chosen.filter(u=>u.hp);
     chosen.forEach((unit,i)=>{
+      unit.marching=march;
+      unit.attackOrder=null;
       if(fighting){
         disengage(unit);
-        unit.movingAway=true;
-        unit.holdGround=true;
+        unit.movingAway=!march;
+        unit.holdGround=!trip;
       }
       const dx=chosen.length===1 ? 0 : (i%2-.5)*2.5;
       const endZ=T.MathUtils.clamp(z+Math.floor(i/2)*2.5,escorting?entranceZ:bridgeZ,spawnZ+6);
@@ -390,7 +716,9 @@ function startPrologue(complete){
     dragged=false;
     start=cursor=e;
   };
+  mist.onpointerleave=()=>{hoverPoint=null;};
   mist.onpointermove=e=>{
+    hoverPoint=e;
     if(start?.pointerId!==e.pointerId||step>=0)return;
     if(panning){
       if(!dragged){
@@ -415,7 +743,17 @@ function startPrologue(complete){
     if(start?.pointerId!==e.pointerId||step>=0)return;
     if(start.button===2){
       if(e.button===2&&!dragged&&!isRightDrag(start,e)){
-        if(start.target===waypoint)command(guide.position.x,guide.position.z);
+        const wolf=start.target===mist&&wolfAt(e);
+        if(wolf){
+          fighting=true;
+          for(const u of chosen.filter(u=>u.hp)){
+            u.marching=false;
+            targets.delete(u);
+            disengage(u);
+            u.movingAway=u.holdGround=false;
+            u.attackOrder=wolf;
+          }
+        }else if(start.target===waypoint)command(guide.position.x,guide.position.z,!!trip);
         else command(centerX+(e.clientX-innerWidth/2)/scale,center+(e.clientY-innerHeight/2)/(scale*.8));
       }
       start=null;
@@ -508,7 +846,7 @@ function startPrologue(complete){
         for(const mesh of groves.flatMap(grove=>grove.children)){
           mesh.dispose();
           treeGeometries.add(mesh.geometry);
-          for(const material of mesh.material){
+          for(const material of [mesh.material].flat()){
             treeMaterials.add(material);
             if(material.map)treeTextures.add(material.map);
           }
@@ -524,7 +862,7 @@ function startPrologue(complete){
           mesh.material.dispose();
         }
         daylight.shadow.dispose();
-        crossing.dispose();
+        crossing?.dispose();
         renderer.shadowMap.needsUpdate=true;
         horse.dispose();
         guide.dispose();
@@ -545,16 +883,37 @@ function startPrologue(complete){
     const dt=Math.min(.05,(now-last)/1000);
     last=now;
     const previousTravel=travel;
+    advanceArrows(dt);
     advancePack(dt);
     for(const unit of units){
-      if(!unit.hp)continue;
+      if(!unit.hp){
+        if(unit.archer){
+          if(unit.motion!=='die'){
+            unit.mixer.stopAllAction();
+            unit.action=unit.mixer.clipAction(archerMotions.die).reset().setLoop(T.LoopOnce,1);
+            unit.action.clampWhenFinished=true;
+            unit.action.play();
+            unit.motion='die';
+            unit.ring.visible=false;
+          }
+          unit.mixer.update(dt);
+          unit.visible=unit.action.time<archerMotions.die.duration;
+        }
+        continue;
+      }
       if(fighting&&!unit.movingAway){
-        const enemy=unit.opponent?.hp?unit.opponent:nearest(unit,wolves).enemy;
+        if(!unit.attackOrder?.hp)unit.attackOrder=null;
+        const enemy=unit.attackOrder||(unit.opponent?.hp?unit.opponent:nearest(unit,wolves).enemy);
         const engageRange=unit.holdGround ? (unit===horse?2.7:2.2) : 11;
-        if(enemy&&unit.position.distanceTo(enemy.position)<engageRange){
+        if(enemy&&(unit.attackOrder||unit.position.distanceTo(enemy.position)<engageRange)){
           fight(unit,enemy,dt);
           continue;
         }
+      }
+      if(trip&&unit.marching){
+        const z=Math.max(bridgeZ,unit.position.z-3);
+        const lane=(units.indexOf(unit)%3-1)*1.8*Math.min(1,(z-bridgeZ)/8);
+        targets.set(unit,new T.Vector3(roadX(z)+lane,0,z));
       }
       const target=targets.get(unit);
       if(target){
@@ -579,7 +938,24 @@ function startPrologue(complete){
       }
     }
     if(fighting)separateFighters();
-    horse.animate(dt,dt>0?(travel-previousTravel)/dt:0);
+    if(gates.length)updateGates(dt);
+    if(trip){
+      chosen=chosen.filter(u=>u.hp);
+      const alive=units.filter(u=>u.hp);
+      const gate=gates.find(g=>g.boss.hp);
+      const goal=gate?(gate.boss.fort?'Destroy the ':'Defeat the ')+gate.boss.bossName+' at '+gate.distance+' m':'Reach the treasure';
+      objective.textContent=goal+' · '+alive.length+' / '+units.length+' alive';
+      if(!alive.length||!gate&&alive.some(u=>u.position.distanceTo(guide.position)<=3)){
+        step=0;
+        window.removeEventListener('keydown',blockKeys,true);
+        window.removeEventListener('keyup',blockKeys,true);
+        // Finish the WebGL frame before pausing for the result dialog.
+        renderer.render(world,view);
+        complete(!!alive.length);
+        return;
+      }
+    }
+    if(!trip)horse.animate(dt,dt>0?(travel-previousTravel)/dt:0);
     const guideX=guide.position.x,guideZ=guide.position.z;
     const survivors=units.filter(unit=>unit.hp>0);
     const gap=Math.min(...survivors.map(unit=>unit.position.distanceTo(guide.position)));
@@ -609,13 +985,13 @@ function startPrologue(complete){
       objective.textContent=arrived?'Join Abhaya at the Royal Palace':waiting?'Abhaya is waiting · Move closer':'Follow Abhaya · Stay within 7 m';
     }
     const guideDistance=Math.hypot(guide.position.x-guideX,guide.position.z-guideZ);
-    guide.animate(dt,dt>0?guideDistance/dt:0);
+    if(!trip)guide.animate(dt,dt>0?guideDistance/dt:0);
     if(fighting&&follow&&!follow.hp)follow=units.find(unit=>unit.hp);
     if(follow&&(!start||(start.button===2&&!dragged))){
       const approach=escorting?T.MathUtils.clamp((entranceZ+11-follow.position.z)/11,0,1):0;
       aimX=follow.position.x;
       aimZ=follow.position.z-3-approach*4;
-      if(!targets.has(follow))follow=null;
+      if(!targets.has(follow)&&!follow.marching)follow=null;
     }
     // Ease both axes together and limit the speed of distant recentering.
     const dx=aimX-centerX,dz=aimZ-center;
@@ -634,13 +1010,14 @@ function startPrologue(complete){
     view.updateProjectionMatrix();
     for(const grove of groves)grove.visible=Math.abs(grove.position.z-center)<60+halfY/.8;
     missionForest.update(innerHeight/scale,{x:centerX,z:center},innerWidth/innerHeight);
-    crossing.update(now*.001,center,halfY/.8);
+    crossing?.update(now*.001,center,halfY/.8);
     daylight.castShadow=renderer.shadowMap.enabled;
     const focus=Math.round(center*shadowSize/66)*66/shadowSize;
     daylight.position.set(-38,34,focus+21);
     daylight.target.position.z=focus;
     if(daylight.castShadow)renderer.shadowMap.needsUpdate=true;
     renderer.render(world,view);
+    mist.classList.toggle('attackCursor',!!(!start&&wolfAt(hoverPoint)));
     if(mist.width!==innerWidth||mist.height!==innerHeight){
       mist.width=innerWidth;
       mist.height=innerHeight;
@@ -674,12 +1051,14 @@ function startPrologue(complete){
       screen.strokeRect(...rect);
     }
     drawHealth();
-    const markerY=innerHeight/2+(guide.position.z-center)*scale*.8;
-    waypoint.hidden=fighting&&units.some(unit=>unit.hp&&Math.abs(unit.position.z-ambushZ)<17);
-    waypoint.style.left=T.MathUtils.clamp(innerWidth/2+(guide.position.x-centerX)*scale,30,innerWidth-30)+'px';
+    const destination=gates.find(g=>g.boss.hp)?.boss||guide;
+    const markerGap=destination===guide?gap:nearest(destination,units).range;
+    const markerY=innerHeight/2+(destination.position.z-center)*scale*.8;
+    waypoint.hidden=!trip&&fighting&&units.some(unit=>unit.hp&&Math.abs(unit.position.z-ambushZ)<17);
+    waypoint.style.left=T.MathUtils.clamp(innerWidth/2+(destination.position.x-centerX)*scale,30,innerWidth-30)+'px';
     waypoint.style.top=T.MathUtils.clamp(markerY-3.6*scale,157,innerHeight-90)+'px';
-    waypoint.textContent=(markerY>innerHeight?'↓ ':'↑ ')+Math.ceil(gap)+'m';
-    if((!escorting||arrived)&&gap<=3){
+    waypoint.textContent=(markerY>innerHeight?'↓ ':'↑ ')+Math.ceil(markerGap)+'m';
+    if(!trip&&(!escorting||arrived)&&gap<=3){
       targets.clear();
       follow=null;
       start=null;

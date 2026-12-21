@@ -9,11 +9,11 @@ function snapshot(){
     version:1,resources:{...supplies},camera:[focus.x,focus.z,span],
     removed:trees.flatMap((tree,i)=>tree.cleared?[i]:[]),
     deposits:stones.map(s=>s.loads),
-    sites:placed.map(({kind,x,z,w,d,core,delivered,model,fields,health,orders,visited})=>({
-      kind,x,z,w,d,core,delivered,health,orders,visited,angle:model.rotation.y,height:model.scale.y,
+    sites:placed.map(({kind,level,x,z,w,d,core,delivered,model,fields,health,orders,visited})=>({
+      kind,level,x,z,w,d,core,delivered,health,orders,visited,angle:model.rotation.y,height:model.scale.y,
       fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible}))
     })),
-    soldiers:soldiers.map(({position,rotation,route})=>({
+    soldiers:soldiers.map(({position,rotation,route,archer})=>({archer:!!archer,
       x:position.x,z:position.z,angle:rotation.y,route:route.map(({x,z})=>({x,z}))
     })),
     units:villagers.map(({position,rotation,route,built,job,work})=>({
@@ -55,12 +55,13 @@ function restoreGame(data){
   });
   for(const {angle,height,fields,...saved} of data.sites){
     const {name,resource}=buildings[saved.kind];
-    const model=models[saved.kind].clone();
+    const model=buildingModel(saved.kind,saved.level).clone();
     model.visible=true;
     model.position.set(saved.x,.08,saved.z);
     model.rotation.y=angle;
     model.scale.y=height;
     const site={...saved,name,resource,model};
+    if(!Number.isSafeInteger(site.level)||site.level<1)site.level=1;
     site.health??=Math.max(1,Math.round(maxHealth[site.kind]*(height-.06)/.94));
     placed.push(site);
     scene.add(model);
@@ -109,7 +110,7 @@ function restoreGame(data){
   for(const unit of soldiers)scene.remove(unit,unit.marker);
   soldiers.length=0;
   for(const saved of data.soldiers||[]){
-    const unit=spawnSwordsman(saved.x,saved.z);
+    const unit=spawnSwordsman(saved.x,saved.z,saved.archer===true);
     unit.rotation.y=saved.angle;
     assignRoute(unit,saved.route.map(p=>({...p})));
     soldiers.push(unit);
@@ -128,31 +129,225 @@ function restoreGame(data){
   dirty=true;
 }
 
+let expeditionReadyAt={};
+function remainingExpeditionTime(road){
+  return Math.max(0,Math.ceil(((expeditionReadyAt[road]||0)-performance.now())/1000));
+}
 let savesReady=false;
 function saveGame(){
-  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,granaryTutorial,marketLessonDone,armyResume});
+  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,granaryTutorial,marketLessonDone,armyResume,raidState:raidSnapshot()});
 }
-function startGame(data){
+async function startGame(data){
+
   const url=new URL(location.href);
-  const replay=url.searchParams.get('replay')==='arrival';
+  const replay=url.searchParams.get('replay');
   if(replay){
     url.searchParams.delete('replay');
     history.replaceState(history.state,'',url);
   }
-  if(data?.prologueCompleted===true&&!replay)startVillage(data);
+  if(data?.prologueCompleted&&data.soldiers?.length&&['forest','pass'].includes(replay)&&!remainingExpeditionTime(replay)){
+    try{
+      const status=await expeditionStatus();
+      if(!status[replay])return beginExpedition(data,replay);
+    }catch(error){console.warn('Expedition status unavailable',error)}
+    startVillage(data);
+    document.querySelector('#expeditions').click();
+    return;
+  }
+  if(data?.prologueCompleted&&(replay==='arrival'||(replay==='raid'&&data.granaryTutorial==='raidWon'))){
+    const exit=document.querySelector('#exitReplay');
+    exit.hidden=false;
+    exit.onclick=()=>location.reload();
+    if(replay==='arrival')return startPrologue(()=>{
+      exit.hidden=true;
+      startVillage(data);
+    });
+    document.querySelector('main').classList.add('raidReplay');
+    return startVillage({...data,granaryTutorial:'towerBuilt',raidState:null},true);
+  }
+  if(data?.prologueCompleted)startVillage(data);
   else startPrologue(()=>startVillage(data));
 }
-function startVillage(data){
+function startVillage(data,replaying=false){
+  mapMusic('village');
   // Earlier saves used "done" for the construction step alone.
   const stage=data?.granaryTutorial==='done'?'staffIntro':data?.granaryTutorial;
-  granaryTutorial=['build','staffIntro','assign','staffed','wood','woodAssign','woodStaffed','stone','stoneAssign','stoneStaffed','hire','recruited','house','housed','market','tradeOrder','traded','barrack','train','oneTrained','armyReady'].includes(stage)?stage:'intro';
+  granaryTutorial=['build','staffIntro','assign','staffed','wood','woodAssign','woodStaffed','stone','stoneAssign','stoneStaffed','hire','recruited','house','housed','market','tradeOrder','traded','barrack','train','oneTrained','armyReady','watchtower','towerBuilt','raid','raidLost','raidWon'].includes(stage)?stage:'intro';
   restoreMarketLesson(data);
+  savedRaid=data?.raidState;
   if(data)restoreGame(data);
   const added=ensurePalace();
-  savesReady=true;
+  savesReady=!replaying;
+  if(replaying)placed.find(b=>b.kind===palaceKind).health=maxHealth[palaceKind];
   if(!data?.prologueCompleted||added)saveGame();
   startGranaryTutorial();
   setInterval(saveGame,5000);
   previous=performance.now();
   requestAnimationFrame(frame);
+}
+
+// Checkpoints are the first saved states of each tutorial mission.
+const campaignChapters=[
+  ['The Arrival',[],'arrival'],
+  ['Food for Magama',['intro','build']],
+  ['Staff the Granary',['staffIntro','assign']],
+  ['Timber for Magama',['staffed','wood','woodAssign']],
+  ['Stone for Magama',['woodStaffed','stone','stoneAssign']],
+  ['Growing Magama',['stoneStaffed','hire']],
+  ['Homes for Magama',['recruited','house']],
+  ['Trade in Magama',['housed','market','tradeOrder']],
+  ['Defending Magama',['traded','barrack','train','oneTrained']],
+  ['Guard the Royal Palace',['armyReady','watchtower']],
+  ['Defend the Royal Palace',['towerBuilt','raid','raidLost'],'raid']
+];
+function campaignProgress(stage){
+  if(stage==='raidWon')return campaignChapters.length;
+  return Math.max(1,campaignChapters.findIndex(([,states])=>states.includes(stage)));
+}
+const campaignBook=document.querySelector('#campaignBook');
+document.querySelector('#campaignButton').onclick=()=>{
+  if(!savesReady||scouting||raid||placement||drag)return;
+  keys.clear();
+  edgePointer=null;
+  const current=campaignProgress(granaryTutorial);
+  const list=campaignBook.querySelector('ol');
+  const note=campaignBook.querySelector('#bookNote');
+  note.textContent='Only marked missions can be replayed. Replay changes are discarded.';
+  campaignBook.querySelector('#bookProgress').textContent=current+' of '+campaignChapters.length+' missions completed';
+  list.replaceChildren();
+  campaignChapters.forEach(([title,states,replay],i)=>{
+    if(i===0){
+      const chapter=document.createElement('li');
+      chapter.className='bookChapter';
+      chapter.textContent='CHAPTER 1 · Beginning of Ruhuna';
+      list.append(chapter);
+    }
+    if([0,1,8].includes(i)){
+      const section=document.createElement('li');
+      section.className='bookSection';
+      section.textContent=i===0?'Arrival':i===1?'Development of City':'Defence for People';
+      list.append(section);
+    }
+    const row=document.createElement('li');
+    const number=document.createElement('small');
+    number.textContent=i?['','I','II','III','IV','V','VI','VII','VIII','IX','X'][i]:'◆';
+    const name=document.createElement('strong');
+    name.textContent=title;
+    const status=document.createElement('span');
+    row.className=i<current?'complete':i===current?'current':'locked';
+    status.textContent=i<current?'✓ Completed':i===current?'In progress':'Locked';
+    row.append(number,name,status);
+    if(replay&&i<current){
+      const button=document.createElement('button');
+      button.textContent='↻ Replay';
+      button.setAttribute('aria-label','Replay '+title);
+      button.onclick=async()=>{
+        const actions=list.querySelectorAll('button');
+        actions.forEach(b=>b.disabled=true);
+        note.textContent='Saving your village…';
+        const error=await replayMission(replay);
+        if(error){
+          note.textContent=error;
+          actions.forEach(b=>b.disabled=false);
+        }
+      };
+      row.append(button);
+    }
+    list.append(row);
+  });
+  campaignBook.showModal();
+  list.scrollTop=0;
+};
+campaignBook.addEventListener('keydown',event=>event.stopPropagation());
+campaignBook.onclose=()=>{keys.clear();edgePointer=null;};
+
+
+const journey=document.querySelector('#journey');
+const journeyInfo=document.querySelector('#journeyInfo');
+const leaveJourney=document.querySelector('#leaveJourney');
+let routeTimer;
+const routeButtons=journey.querySelectorAll('[data-road]');
+for(const button of routeButtons)button.dataset.label=button.textContent;
+function refreshRoutes(){
+  for(const button of routeButtons){
+    const left=remainingExpeditionTime(button.dataset.road);
+    button.disabled=!soldiers.length||left>0;
+    button.textContent=button.dataset.label+(left?' · Ready in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'');
+  }
+}
+journey.onclose=()=>clearInterval(routeTimer);
+document.querySelector('#expeditions').onclick=async()=>{
+  if(!savesReady||scouting||raid||placement||drag)return;
+  keys.clear();
+  edgePointer=null;
+  for(const b of routeButtons)b.disabled=true;
+  journeyInfo.textContent='Checking expedition availability…';
+  journey.showModal();
+  try{
+    const status=await expeditionStatus();
+    if(!journey.open)return;
+    for(const button of routeButtons){
+      const road=button.dataset.road;
+      expeditionReadyAt[road]=performance.now()+1000*(status[road]||0);
+    }
+  }catch{
+    journeyInfo.textContent='Cannot check expedition availability. Reopen Expeditions to retry.';
+    return;
+  }
+  journeyInfo.textContent=soldiers.length
+    ?'Army size · '+soldiers.length+'. Get one soldier past wolves and raiders to the chest for gold and supplies. All troops return after the expedition.'
+    :'Train at least one soldier at the Barrack to begin.';
+  refreshRoutes();
+  clearInterval(routeTimer);
+  routeTimer=setInterval(refreshRoutes,1000);
+};
+leaveJourney.onclick=()=>journey.close();
+journey.onkeydown=e=>e.stopPropagation();
+for(const button of journey.querySelectorAll('[data-road]')){
+  button.onclick=async()=>{
+    if(remainingExpeditionTime(button.dataset.road))return refreshRoutes();
+    clearInterval(routeTimer);
+    for(const b of journey.querySelectorAll('button'))b.disabled=true;
+    journeyInfo.textContent='Saving your village…';
+    const error=await replayMission(button.dataset.road);
+    if(error){
+      journeyInfo.textContent=error;
+      leaveJourney.disabled=false;
+      refreshRoutes();
+      routeTimer=setInterval(refreshRoutes,1000);
+    }
+  };
+}
+function beginExpedition(data,road){
+  const exit=document.querySelector('#exitReplay');
+  exit.hidden=false;
+  exit.textContent='Retreat';
+  exit.onclick=()=>location.reload();
+  startPrologue(async won=>{
+    exit.hidden=true;
+    journey.querySelector('h2').textContent=won?'Treasure recovered':'Expedition defeated';
+    document.querySelector('#routes').hidden=true;
+    leaveJourney.textContent='Return home';
+    leaveJourney.onclick=()=>location.reload();
+    journey.oncancel=e=>e.preventDefault();
+    journeyInfo.textContent='Your army has regrouped in Magama.';
+    journey.showModal();
+    if(!won)return;
+    const claim=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    async function bank(){
+      leaveJourney.disabled=true;
+      journeyInfo.textContent='Collecting treasure…';
+      try{
+        const loot=await bankTreasure(road,claim);
+        journeyInfo.textContent=loot?Object.entries(loot).map(([key,n])=>'+'+n+' '+key).join(' · ')+' · Route cooldown: 1 hour':'This route is already on cooldown.';
+        leaveJourney.textContent='Return home';
+        leaveJourney.onclick=()=>location.reload();
+      }catch{
+        journeyInfo.textContent='Could not confirm the reward. Check your connection and retry.';
+        leaveJourney.textContent='Retry save';
+        leaveJourney.onclick=bank;
+      }finally{leaveJourney.disabled=false;}
+    }
+    await bank();
+  },{road,count:data.soldiers.length,army:data.soldiers});
 }

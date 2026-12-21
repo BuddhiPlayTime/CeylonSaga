@@ -30,23 +30,23 @@ function add(shape,color,x,y,z,w,h,d,angle=0,tilt=0){
   if(!batches.has(shape)) batches.set(shape,[]);
   batches.get(shape).push([temp.matrix.clone(),new T.Color(color)]);
 }
-function createHouse(){
+function createHouse(houseAssetData=houseAsset){
   const geometry=new T.BufferGeometry();
-  for(const [name,data] of Object.entries(houseAsset.attrs)){
+  for(const [name,data] of Object.entries(houseAssetData.attrs)){
     const raw=atob(data),bytes=new Uint8Array(raw.length);
     for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
     geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(bytes.buffer),name==='uv'?2:3));
   }
   const loader=new T.TextureLoader();
   const load=src=>loader.load(src,()=>{dirty=true;});
-  const map=load(houseAsset.color);
+  const map=load(houseAssetData.color);
   map.colorSpace=T.SRGBColorSpace;
-  const rm=load(houseAsset.rm);
+  const rm=load(houseAssetData.rm);
   const material=new T.MeshStandardMaterial({
-    map,normalMap:load(houseAsset.normal),roughnessMap:rm,metalnessMap:rm,metalness:1
+    map,normalMap:load(houseAssetData.normal),roughnessMap:rm,metalnessMap:rm,metalness:1
   });
   const mesh=new T.Mesh(geometry,material);
-  mesh.name='House_Lvl1';
+  mesh.name=houseAssetData===houseAsset?'House_Lvl1':'House_Lvl2';
   mesh.scale.setScalar(.6);
   mesh.castShadow=mesh.receiveShadow=true;
   return mesh;
@@ -118,10 +118,23 @@ function move(dx,dz){
   focus.z=T.MathUtils.clamp(focus.z+dz,-47,47);
   dirty=true;
 }
+function enemyUnderPointer(e,enemies,viewCamera,pixels){
+  if(!e)return null;
+  let nearest=null,best=Math.max(14,pixels*1.05);
+  for(const enemy of enemies){
+    if(!enemy.visible||enemy.hp<=0)continue;
+    const point=enemy.position.clone();
+    point.y+=1;
+    point.project(viewCamera);
+    const distance=Math.hypot(e.clientX-(1+point.x)*innerWidth/2,e.clientY-(1-point.y)*innerHeight/2);
+    if(distance<best){nearest=enemy;best=distance;}
+  }
+  return nearest;
+}
 function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);
   previous=now;
-  if(document.querySelector('main').classList.contains('briefing')){
+  if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('main').classList.contains('briefing')){
     requestAnimationFrame(frame);
     return;
   }
@@ -138,7 +151,7 @@ function frame(now){
     move(x*step,z*step);
   }
   const growing=!scouting&&growPaddies(dt);
-  if(!scouting){advanceVillagers(dt);advanceTrader(dt);advanceRenewal(dt);}
+  if(!scouting){advanceVillagers(dt);advanceTrader(dt);advanceRenewal(dt);advanceRaid(dt);}
   for(const unit of allUnits())animateUnit(unit,dt);
   if(dirty||villagers.length||growing){
     if(selected)updatePanel();
@@ -156,6 +169,8 @@ function frame(now){
     camera.position.copy(focus).add(new T.Vector3(0,120,90));
     camera.lookAt(focus);
     renderer.render(scene,camera);
+    projectRaidLabels();
+    canvas.classList.toggle('attackCursor',!!(!drag&&raidTargetAt(edgePointer)));
     dirty=false;
   }
   requestAnimationFrame(frame);
@@ -228,20 +243,25 @@ resize();
 
 // Building models share geometry and materials between placements.
 const buildings=[
-  {name:'House',size:[8.4,8],duration:5,cost:{Wood:30,Stone:10}},
-  {name:'Granary',size:[14,14],resource:'Food',duration:6,cost:{Wood:40,Stone:15,Food:10}},
-  {name:'Watchtower',size:[4.6,4.6],duration:8,cost:{Wood:35,Stone:25,Coal:5,Gold:10}},
-  {name:'Lumber Camp',size:[8,6],duration:6,cost:{Wood:25,Stone:5},resource:'Wood'},
-  {name:'Stone Quarry',size:[8,7],duration:7,cost:{Wood:35,Gold:5},resource:'Stone'},
-  {name:'Royal Palace',size:[14,10],startingOnly:true},
-  {name:'Barrack',size:[10,10],duration:8,cost:{Wood:60,Stone:35}},
-  {name:'Marketplace',size:[10,10],duration:7,cost:{Wood:50,Stone:25}}
+  {name:'House',requiredPalace:1,limits:{1:2,2:4},size:[8.4,8],duration:5,cost:{Wood:30,Stone:10}},
+  {name:'Granary',requiredPalace:1,size:[14,14],resource:'Food',duration:6,cost:{Wood:40,Stone:15,Food:10}},
+  {name:'Watchtower',requiredPalace:1,size:[4.6,4.6],duration:8,cost:{Wood:35,Stone:25,Coal:5,Gold:10}},
+  {name:'Lumber Camp',requiredPalace:1,size:[8,6],duration:6,cost:{Wood:25,Stone:5},resource:'Wood'},
+  {name:'Stone Quarry',requiredPalace:1,size:[8,7],duration:7,cost:{Wood:35,Gold:5},resource:'Stone'},
+  {name:'Royal Palace',requiredPalace:1,size:[14,10],startingOnly:true},
+  {name:'Barrack',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:8,cost:{Wood:60,Stone:35}},
+  {name:'Marketplace',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:7,cost:{Wood:50,Stone:25}}
 ];
 const marketKind=7;
 const barrackKind=6;
 const palaceKind=buildings.findIndex(b=>b.startingOnly);
 const models=buildings.map(()=>new T.Group());
 models[0].add(createHouse());
+let upgradedHouse;
+function buildingModel(kind,level=1){
+  if(kind!==0||level!==2)return models[kind];
+  return upgradedHouse??=new T.Group().add(createHouse(house2Asset));
+}
 models[1].add(createGranary());
 flush(models[1]);
 models[2].add(createWatchtower());
@@ -258,7 +278,7 @@ function ensurePalace(){
   if(placed.some(site=>site.kind===palaceKind))return false;
   const {name,size}=buildings[palaceKind];
   const model=models[palaceKind].clone();
-  const site={kind:palaceKind,name,model,x:0,z:-5,w:size[0]/2,d:size[1]/2,
+  const site={kind:palaceKind,level:1,name,model,x:0,z:-5,w:size[0]/2,d:size[1]/2,
     health:maxHealth[palaceKind],delivered:0};
   // Search outward from the original starting point, preserving active orders.
   let best=Infinity;
@@ -299,7 +319,7 @@ const populationDisplay=document.createElement('div');
 populationDisplay.className='resource';
 populationDisplay.innerHTML='Population<strong></strong>';
 stock.append(populationDisplay);
-function populationLimit(){return 5+5*placed.filter(site=>site.kind===0&&!site.builder).length;}
+function populationLimit(){return 5+placed.reduce((n,s)=>n+(s.kind===0&&!s.builder?(s.level===2?8:5):0),0);}
 const counters={};
 for(const name of Object.keys(supplies)){
   const item=document.createElement('div');
@@ -309,11 +329,24 @@ for(const name of Object.keys(supplies)){
   stock.append(item);
 }
 const labels=buttons.map(button=>{
+  button.textContent=buildings[Number(button.dataset.kind)].name;
   const label=document.createElement('span');
   label.className='cost';
-  button.append(label);
+  const counter=document.createElement('small');
+  counter.className='buildCount';
+  button.append(counter,label);
   return label;
 });
+function buildingAllowance(type){
+  const def=buildings[type];
+  const palaceLevel=placed.find(site=>site.kind===palaceKind)?.level??1;
+  const count=placed.filter(site=>site.kind===type).length;
+  // One slot at unlock, then one more per palace level unless explicitly configured.
+  const unlocked=palaceLevel>=def.requiredPalace;
+  const limit=def.startingOnly?1:!unlocked?0:
+    (def.limits?.[palaceLevel]??palaceLevel-def.requiredPalace+1);
+  return {count,limit,unlocked,available:!def.startingOnly&&count<limit};
+}
 function affordable(i){
   return Object.entries(costs[i]).every(([name,amount])=>supplies[name]>=amount);
 }
@@ -321,7 +354,16 @@ function updateStock(){
   populationDisplay.querySelector('strong').textContent=population()+' / '+populationLimit();
   for(const name in supplies)counters[name].textContent=supplies[name];
   buttons.forEach((button,i)=>{
-    button.disabled=!selected||!!selected.job||!!selected.work||selected.soldier||!affordable(Number(button.dataset.kind));
+    const type=Number(button.dataset.kind);
+    const {count,limit,unlocked,available}=buildingAllowance(type);
+    button.querySelector('.buildCount').textContent=unlocked?count+'/'+limit:'Locked';
+    button.disabled=!available||!selected||!!selected.job||!!selected.work||selected.soldier||!affordable(type);
+    button.title=unlocked?count+' of '+limit+' placed'+(available?'':' · Palace limit reached'):
+      'Requires Royal Palace level '+buildings[type].requiredPalace;
+    if(!available){
+      labels[i].textContent=unlocked?'Palace limit reached':button.title;
+      return;
+    }
     labels[i].innerHTML=Object.entries(costs[Number(button.dataset.kind)]).map(([name,amount])=>{
       const label=amount+' '+name;
       return supplies[name]<amount?'<span class="short">'+label+'</span>':label;
@@ -348,24 +390,26 @@ relocateButton.onclick=()=>{
   relocateButton.title='Cancel relocation';
   relocateButton.setAttribute('aria-pressed','true');
   crew.hidden=true;
+  upgradeSite.hidden=upgradePalace.hidden=true;
   palaceCommands.hidden=true;
   armyCommands.hidden=true;
   marketPanel.hidden=true;
   buildingInfo.textContent='Click clear ground · R rotates · Esc cancels';
 };
 function choose(next){
+  const previousModel=kind===null?null:buildingModel(kind,relocating?.level);
   if(next===null&&relocating){
     relocating=null;
     relocateButton.setAttribute('aria-label','Relocate building');
     relocateButton.title='Relocate building';
     relocateButton.setAttribute('aria-pressed','false');
   }
-  if(!relocating&&next!==null&&buildings[next].startingOnly)return;
+  if(!relocating&&next!==null&&!buildingAllowance(next).available)return;
   if(!relocating&&next!==null&&(!selected||selected.soldier||selected.job||selected.work))return;
-  if(kind!==null)scene.remove(models[kind]);
+  if(previousModel)scene.remove(previousModel);
   kind=next;
   turn=0;
-  if(kind!==null)scene.add(models[kind]);
+  if(kind!==null)scene.add(buildingModel(kind,relocating?.level));
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',Number(b.dataset.kind)===kind));
   if(next===null&&placement){
     const {button,id}=placement;
@@ -386,16 +430,16 @@ function blocked(x,z,w,d){
 function preview(){
   pad.visible=false;
   if(kind===null){
-    hint.textContent=selected?.job?'Assigned to '+selected.job.name+' · Select another villager':'Right-click to move · Drag a building onto the map';
+    hint.textContent=selected?.job?'Assigned to '+selected.job.name+' · Select another villager':'Right-click to move · Click or drag a building to place it';
     if(selected?.soldier)hint.textContent='Right-click to move';
     if(selected?.unreachable)hint.textContent='No clear route · Right-click open ground';
     if(selected?.work)hint.textContent='Assigned to '+selected.work.camp.name+' · Select the building to manage workers';
     return;
   }
-  const model=models[kind];
+  const model=buildingModel(kind,relocating?.level);
   model.visible=!!pointer;
   if(!pointer){
-    hint.textContent='Drag onto the map · R rotates · Esc cancels';
+    hint.textContent=(placement?'Drag onto the map':'Click the map to build')+' · R rotates · Esc cancels';
     return;
   }
   const x=Math.round(focus.x+(pointer.clientX-innerWidth/2)*span/innerHeight);
@@ -411,7 +455,7 @@ function preview(){
   pad.material.color.setHex(invalid?0xff3020:0x32ff87);
   const site={x,z,w,d,core:kind===1?3:null};
   const clearing=!invalid&&trees.some(tree=>overlapsTree(tree,site));
-  hint.textContent=(invalid?'Blocked · Find clear ground':clearing?'Release to clear trees and build':'Release to build')+' · R rotates · Esc cancels';
+  hint.textContent=(invalid?'Blocked · Find clear ground':(placement?'Release':'Click')+(clearing?' to clear trees and build':' to build'))+' · R rotates · Esc cancels';
   if(kind===1&&!invalid)hint.textContent='Granary + 4 rice paddies · Clears vegetation · R rotates · Esc cancels';
   if(relocating){
     buildingInfo.textContent=(invalid?'Blocked · Find clear ground':clearing?'Click to move and clear trees':'Click to move')+' · R rotates · Esc cancels';
@@ -429,14 +473,19 @@ buttons.forEach((button,i)=>{
   };
   function track(e){
     if(placement?.id!==e.pointerId)return false;
-    const moved=Math.hypot(e.clientX-placement.x,e.clientY-placement.y)>=5;
-    pointer=moved&&document.elementFromPoint(e.clientX,e.clientY)===canvas?e:null;
+    placement.moved ||= Math.hypot(e.clientX-placement.x,e.clientY-placement.y)>=5;
+    pointer=placement.moved&&document.elementFromPoint(e.clientX,e.clientY)===canvas?e:null;
     dirty=true;
     return true;
   }
   button.onpointermove=track;
   button.onpointerup=e=>{
     if(!track(e))return;
+    if(!placement.moved&&e.button===0){
+      // Keep the chosen preview active after the button releases capture.
+      placement=null;
+      return;
+    }
     if(pointer&&e.button===0)placeBuilding();
     if(placement)choose(null);
   };
@@ -458,7 +507,7 @@ canvas.onpointerup=e=>{
     release();
     if(click&&!scouting){
       if(kind!==null)choose(null);
-      else if(selection.length)orderGroup(e);
+      else if(selection.length&&!raidOrder(e))orderGroup(e);
     }
     return;
   }
@@ -485,12 +534,17 @@ canvas.onpointerup=e=>{
     if(target)moveBuilding(relocating,target);
     return;
   }
+  if(kind!==null){
+    pointer=e;
+    placeBuilding();
+    return;
+  }
   const unit=pickVillager(e);
   selectVillager(unit);
   if(!unit)selectBuilding(pickBuilding(e));
 };
 function placeBuilding(){
-  if(kind===null||buildings[kind].startingOnly)return;
+  if(kind===null||!buildingAllowance(kind).available)return;
   const site=preview();
   if(!selected||selected.job||selected.work||!site||!affordable(kind))return;
   // Reserve temporarily so paths account for the new footprint.
@@ -517,7 +571,7 @@ function placeBuilding(){
   selected.unreachable=false;
   const {name,duration}=buildings[kind];
   selected.job={site,model,name,duration,elapsed:0};
-  Object.assign(site,{model,name,kind,resource:buildings[kind].resource,builder:selected,delivered:0,health:1});
+  Object.assign(site,{model,name,kind,level:1,resource:buildings[kind].resource,builder:selected,delivered:0,health:1});
   updateStock();
   renderer.shadowMap.needsUpdate=true;
   choose(null);

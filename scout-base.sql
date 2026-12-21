@@ -2,7 +2,7 @@
 begin;
 create or replace function public.scout_base(after_base text default null)
 returns jsonb language sql stable security definer set search_path = ''
-as $$
+as $scout$
   with candidates as (
     select md5(s.user_id::text) as token, s.save_data as village,
       left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''), nullif(btrim(s.save_data->>'ownerName'),'')),32) as owner_name
@@ -23,17 +23,17 @@ as $$
     'removed',village->'removed',
     'deposits',village->'deposits',
     'sites',(select jsonb_agg(jsonb_build_object(
-      'kind',b->'kind','x',b->'x','z',b->'z','angle',b->'angle','height',b->'height',
+      'kind',b->'kind','level',b->'level','x',b->'x','z',b->'z','angle',b->'angle','height',b->'height',
       'growth',(select jsonb_agg(case when f->>'visible'='true' then f->'growth' else null end order by n)
         from jsonb_array_elements(case when jsonb_typeof(b->'fields')='array' then b->'fields' else '[]'::jsonb end)
         with ordinality as fields(f,n))))
       from jsonb_array_elements(village->'sites') as buildings(b)),
     'units',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle'))
       from jsonb_array_elements(village->'units') as people(u)),
-    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle'))
+    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle',u->'archer'))
       from jsonb_array_elements(village->'soldiers') as army(u))
   ) from chosen;
-$;
+$scout$;
 -- Backfill public display names for existing village saves from trusted auth metadata.
 update public.player_saves as saves
 set save_data=jsonb_set(saves.save_data,'{ownerName}',to_jsonb(left(btrim(users.raw_user_meta_data->>'in_game_name'),32)),true)

@@ -1,14 +1,15 @@
 let selectedBuilding=null,outline=null;
 const maxHealth=[500,700,1000,600,800,2500,1200,900];
 let buildingRenderer;
-function drawBuildingPortrait(site,retries=10){
-  if(selectedBuilding!==site)return;
-  const model=models[site.kind].clone();
+function drawBuildingPortrait(site,retries=10,thumbnail=null){
+  if(!thumbnail&&selectedBuilding!==site)return;
+  const model=buildingModel(site.kind,site.level).clone();
   model.visible=true;
   model.position.set(0,0,0);
   model.rotation.set(0,0,0);
-  const canvas=document.querySelector('#buildingPortrait');
-  buildingRenderer??=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+  const canvas=thumbnail||document.querySelector('#buildingPortrait');
+  buildingRenderer??=new T.WebGLRenderer({alpha:true,antialias:true});
+  buildingRenderer.setSize(canvas.width,canvas.height,false);
   const stage=new T.Scene();
   const sun=new T.DirectionalLight(0xffe5bb,2.6);
   sun.position.set(-4,7,5);
@@ -32,7 +33,21 @@ function drawBuildingPortrait(site,retries=10){
   Object.assign(view,{left:mid.x-h*ratio,right:mid.x+h*ratio,top:mid.y+h,bottom:mid.y-h});
   view.updateProjectionMatrix();
   buildingRenderer.render(stage,view);
-  if(waiting&&retries)setTimeout(()=>drawBuildingPortrait(site,retries-1),300);
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(buildingRenderer.domElement,0,0);
+  if(waiting&&retries)setTimeout(()=>drawBuildingPortrait(site,retries-1,thumbnail),300);
+}
+function showBuildPortraits(){
+  for(const button of buttons){
+    if(button.querySelector('canvas'))continue;
+    const portrait=document.createElement('canvas');
+    portrait.width=176;
+    portrait.height=112;
+    portrait.setAttribute('aria-hidden','true');
+    button.prepend(portrait);
+    drawBuildingPortrait({kind:Number(button.dataset.kind)},10,portrait);
+  }
 }
 const buildingPanel=document.querySelector('#buildingPanel');
 const crew=document.querySelector('#crew');
@@ -62,6 +77,7 @@ function selectBuilding(site){
   if(outline)outline.visible=false;
   if(!site)return;
   drawBuildingPortrait(site);
+  if(site.kind===barrackKind||site.kind===palaceKind)showPortrait(site.kind===barrackKind);
   if(!outline){
     outline=new T.Group();
     const gold=new T.MeshBasicMaterial({color:0xffdc72});
@@ -77,8 +93,7 @@ function selectBuilding(site){
   outline.visible=true;
   outline.position.set(site.x,0,site.z);
   outline.scale.set(site.w+.18,1,site.d+.18);
-  const number=placed.filter(b=>b.kind===site.kind).indexOf(site)+1;
-  document.querySelector('#buildingName').textContent=site.kind===palaceKind?site.name:site.name+' '+number;
+  document.querySelector('#buildingName').textContent=site.name+' · Lv. '+site.level;
   crew.replaceChildren();
   updateBuildingPanel();
 }
@@ -127,7 +142,7 @@ document.querySelector('#demolish').onclick=()=>{
   selectBuilding(null);
   for(const unit of villagers){
     if(unit.work?.camp===site){
-      if(unit.work.carrying)supplies[site.resource]+=10;
+      if(unit.work.carrying)supplies[site.resource]+=site.level===2?15:10;
       unit.work.carrying=false;
       unit.cargo.visible=false;
       releaseWorker(unit);
@@ -160,13 +175,45 @@ document.querySelector('#demolish').onclick=()=>{
 function free(unit){
   return !unit.job&&!unit.work&&!unit.route.length;
 }
+const upgradeSite=document.querySelector('#upgradeSite');
+const levelBenefits=['8 population','15 Food per delivery','18 m range · 20 damage','15 Wood per delivery','15 Stone per delivery','','Unlock archers','50% more gold on new orders'];
+function buildingHealth(site){return Math.round(maxHealth[site.kind]*(site.kind!==palaceKind&&site.level===2?1.5:1));}
+function canImprove(site){
+  return site&&site.kind!==palaceKind&&!scouting&&!relocating&&!site.builder&&site.level===1&&
+    placed.some(b=>b.kind===palaceKind&&b.level>=2)&&affordable(site.kind);
+}
+upgradeSite.onclick=()=>{
+  const site=selectedBuilding;
+  if(!canImprove(site))return;
+  for(const [resource,amount] of Object.entries(costs[site.kind]))supplies[resource]-=amount;
+  site.level=2;
+  if(site.kind===0){
+    site.model.clear().add(buildingModel(0,2).children[0].clone());
+    dirty=true;
+  }
+  site.health+=buildingHealth(site)-maxHealth[site.kind];
+  updateStock();
+  selectBuilding(site);
+  saveGame();
+};
 function updateBuildingPanel(){
   const site=selectedBuilding;
   if(relocating)return;
   const info=document.querySelector('#buildingInfo');
   const job=site.builder?.job;
   const bar=document.querySelector('#buildingHealth');
-  bar.max=maxHealth[site.kind];
+  bar.max=buildingHealth(site);
+  upgradePalace.hidden=site.kind!==palaceKind||!!job||site.level>=2;
+  upgradeSite.hidden=site.kind===palaceKind||!!job||site.level!==1;
+  if(!upgradeSite.hidden){
+    const locked=!placed.some(b=>b.kind===palaceKind&&b.level>=2);
+    const caption=locked?'Requires Palace Lv. 2':'Upgrade to Lv. 2';
+    const price=Object.entries(costs[site.kind]).map(([k,n])=>n+' '+k).join(' · ');
+    const label=caption+'\n'+levelBenefits[site.kind]+(locked?'':'\n'+price);
+    if(upgradeSite.textContent!==label)upgradeSite.textContent=label;
+    upgradeSite.disabled=!canImprove(site);
+    upgradeSite.title='+50% maximum health · '+levelBenefits[site.kind];
+  }
   bar.value=site.health;
   document.querySelector('#buildingHP').textContent=site.health+' / '+bar.max;
   crew.hidden=!!job;
@@ -185,11 +232,15 @@ function updateBuildingPanel(){
       info.textContent='Army · '+soldiers.length+' trained';
       const reason=trainingBlock();
       trainSword.disabled=!!reason;
+      trainArcher.hidden=site.level<2;
+      trainArcher.disabled=!!trainingBlock(true);
       armyStatus.textContent=reason||trainingMessage;
       return;
     }
     if(site.kind===palaceKind){
       palaceCommands.hidden=false;
+      palaceMax.hidden=site.level<2;
+      upgradePalace.disabled=!canUpgradePalace(site);
       hireButton.disabled=!canHire()||population()>=populationLimit();
       if(population()>=populationLimit())hireStatus.textContent='Population limit reached · Build a house';
       else if(!canHire())hireStatus.textContent='Not enough food or gold';
@@ -280,8 +331,9 @@ function advanceHarvest(unit,dt){
   const work=unit.work;
   if(work.state==='Workplace unreachable')return;
   if(work.carrying){
-    supplies[work.camp.resource]+=10;
-    work.camp.delivered+=10;
+    const yieldAmount=work.camp.level===2?15:10;
+    supplies[work.camp.resource]+=yieldAmount;
+    work.camp.delivered+=yieldAmount;
     unit.cargo.visible=false;
     work.carrying=false;
     updateStock();
@@ -378,6 +430,25 @@ function showLoad(unit,mining){
 const palaceCommands=document.querySelector('#palaceCommands');
 const hireButton=document.querySelector('#hireVillager');
 const hireStatus=document.querySelector('#hireStatus');
+const palaceUpgradeCost={Wood:150,Stone:100,Gold:25};
+const upgradePalace=document.querySelector('#upgradePalace');
+const palaceMax=document.querySelector('#palaceMax');
+document.querySelector('#upgradeCost').textContent=Object.entries(palaceUpgradeCost)
+  .map(([resource,cost])=>cost+' '+resource).join(' · ');
+function canUpgradePalace(site){
+  return site?.kind===palaceKind&&site.level===1&&!scouting&&!relocating&&!site.builder&&
+    Object.entries(palaceUpgradeCost).every(([resource,cost])=>supplies[resource]>=cost);
+}
+upgradePalace.onclick=()=>{
+  const site=selectedBuilding;
+  if(!canUpgradePalace(site))return;
+  for(const [resource,cost] of Object.entries(palaceUpgradeCost))supplies[resource]-=cost;
+  site.level=2;
+  document.querySelector('#buildingName').textContent=site.name+' · Lv. '+site.level;
+  updateStock();
+  updateBuildingPanel();
+  saveGame();
+};
 const hireCost={Food:20,Gold:5};
 document.querySelector('#hireCost').textContent=hireCost.Food+' Food · '+hireCost.Gold+' Gold';
 function canHire(){
@@ -425,27 +496,30 @@ hireButton.onclick=()=>{
 
 const armyCommands=document.querySelector('#armyCommands');
 const armyStatus=document.querySelector('#armyStatus');
+const trainArcher=document.querySelector('#trainArcher');
 const trainSword=document.querySelector('#trainSword');
 let trainingMessage='';
-function trainingBlock(){
+function trainingBlock(archer=false){
   if(population()>=populationLimit())return 'Population limit reached · Build a house';
-  if(supplies.Food<25||supplies.Gold<10)return 'Not enough food or gold';
+  if(supplies.Food<(archer?30:25)||supplies.Gold<(archer?15:10))return 'Not enough food or gold';
   return '';
 }
-trainSword.onclick=()=>{
+trainSword.onclick=()=>trainUnit(false);
+trainArcher.onclick=()=>trainUnit(true);
+function trainUnit(archer){
   const site=selectedBuilding;
-  if(site?.kind!==barrackKind||site.builder||relocating||trainingBlock())return;
+  if(site?.kind!==barrackKind||site.builder||scouting||relocating||(archer&&site.level<2)||trainingBlock(archer))return;
   const spot=hireSpot(site);
   if(!spot){
     trainingMessage='Clear space around the Barrack';
   }else{
-    const unit=spawnSwordsman(spot.x,spot.z);
+    const unit=spawnSwordsman(spot.x,spot.z,archer);
     unit.rotation.y=site.model.rotation.y;
     soldiers.push(unit);
-    supplies.Food-=25;
-    supplies.Gold-=10;
+    supplies.Food-=archer?30:25;
+    supplies.Gold-=archer?15:10;
     updateArmyQuest();
-    trainingMessage='Swordsman '+soldiers.length+' is ready';
+    trainingMessage=(archer?'Archer ':'Swordsman ')+soldiers.length+' is ready';
     updateStock();
     renderer.shadowMap.needsUpdate=true;
     dirty=true;

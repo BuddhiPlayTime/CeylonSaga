@@ -1,4 +1,4 @@
-function spawnVillager(x,z,soldier=false){
+function spawnVillager(x,z,soldier=false,archer=false){
   const unit=new T.Group();
   unit.position.set(x,0,z);
   unit.route=[];
@@ -12,7 +12,7 @@ function spawnVillager(x,z,soldier=false){
     unit.add(mesh);
     return mesh;
   }
-  unit.soldier=soldier;
+  unit.soldier=soldier;unit.archer=archer;
   attachVillager(unit,soldier);
   const shadow=part(new T.CircleGeometry(.59,24),0x30311a,0,.015,0);
   shadow.rotation.x=-Math.PI/2;
@@ -34,7 +34,7 @@ function spawnVillager(x,z,soldier=false){
 
 let selection=[];
 function selectGroup(units){
-  if(['market','tradeOrder','barrack','train','oneTrained','build','house','wood','woodAssign','stone','stoneAssign'].includes(granaryTutorial)&&units.length>1&&units.every(unit=>!unit.soldier)){
+  if(['watchtower','market','tradeOrder','barrack','train','oneTrained','build','house','wood','woodAssign','stone','stoneAssign'].includes(granaryTutorial)&&units.length>1&&units.every(unit=>!unit.soldier)){
     const builder=units.find(unit=>!unit.job&&!unit.work);
     if(builder)return selectVillager(builder);
   }
@@ -57,6 +57,7 @@ function selectVillager(unit){
   document.querySelector('#practice').hidden=!unit?.soldier;
   document.querySelector('#build').classList.toggle('military',!!unit?.soldier);
   document.querySelector('#build').hidden=!unit;
+  if(unit&&!unit.soldier)showBuildPortraits();
   if(unit){
     if(!unit.soldier&&document.querySelector('main.woodQuest,main.stoneQuest')){
       const camp=document.querySelector('[data-kind="'+tutorialWorkplace()+'"]');
@@ -68,6 +69,10 @@ function selectVillager(unit){
     }
     if(!unit.soldier&&document.querySelector('main.barrackQuest')){
       const button=document.querySelector('[data-kind="6"]');
+      button.parentElement.scrollTop=button.offsetTop;
+    }
+    if(!unit.soldier&&granaryTutorial==='watchtower'){
+      const button=document.querySelector('[data-kind="2"]');
       button.parentElement.scrollTop=button.offsetTop;
     }
     if(!unit.soldier&&granaryTutorial==='house')document.querySelector('#build .choices').scrollTop=0;
@@ -137,7 +142,7 @@ function assignRoute(unit,route){
   dirty=true;
 }
 function findRoute(unit,goal,site=null,accept=null){
-  const radius=60,width=radius*2+1;
+  const radius=unit.raidVisitor?124:60,width=radius*2+1;
   const index=(x,z)=>(z+radius)*width+x+radius;
   const parent=new Int32Array(width*width).fill(-1);
   for(const s of stones){
@@ -185,9 +190,9 @@ function findRoute(unit,goal,site=null,accept=null){
   return route;
 }
 
-function advanceVillagers(dt){
+function advanceVillagers(dt,actors=allUnits()){
   let moving=false;
-  for(const unit of allUnits()){
+  for(const unit of actors){
     unit.speed=0;
     if(!unit.route.length){
       unit.travelSpeed=0;
@@ -222,7 +227,7 @@ function advanceVillagers(dt){
   }
   return moving;
 }
-for(const rig of [villagerAsset,soldierRig,abhayaAsset,horseAsset,mahanagaAsset,tissaAsset,sumittaAsset])for(const attr of Object.values(rig.geometries[0].data.attributes)){
+for(const rig of [villagerAsset,soldierRig,archerRig,abhayaAsset,horseAsset,mahanagaAsset,tissaAsset,sumittaAsset])for(const attr of Object.values(rig.geometries[0].data.attributes)){
   const raw=atob(attr.array),bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   attr.array=new globalThis[attr.type](bytes.buffer);
@@ -241,13 +246,13 @@ function loadVillagerTexture(){
   });
   return material;
 }
-let knightMaterial,weapon;
+let knightMaterial,weapon,archerMaterial,bowModel;
 function attachVillager(unit,soldier=false){
-  const model=new T.ObjectLoader().parse(soldier?soldierRig:villagerAsset);
+  const model=new T.ObjectLoader().parse(unit.archer?archerRig:soldier?soldierRig:villagerAsset);
   model.updateMatrixWorld(true);
   const mesh=model.getObjectByProperty('isSkinnedMesh',true);
   mesh.material.dispose();
-  mesh.material=soldier?(knightMaterial??=importedMesh(swordsmanAsset,true)):villagerMaterial;
+  mesh.material=unit.archer?(archerMaterial??=importedMesh(archerAsset,true)):soldier?(knightMaterial??=importedMesh(swordsmanAsset,true)):villagerMaterial;
   mesh.frustumCulled=false;
   const wrapper=new T.Group();
   wrapper.rotation.x=-Math.PI/2;
@@ -256,6 +261,15 @@ function attachVillager(unit,soldier=false){
   unit.add(wrapper);
   unit.hand=model.getObjectByName('hand_r');
   if(soldier){
+    if(unit.archer){
+      bowModel??=new T.Mesh(new T.BufferGeometryLoader().parse(bowGeometryData),new T.MeshStandardMaterial({color:0xb57432,roughness:.64}));
+      const bow=bowModel.clone();
+      // Local X runs along the limbs, +Z points from the grip to the string.
+      bow.rotation.set(2.31,0,.44,'ZXY');
+      const grip=new T.Vector3(0,0,-2.8).applyQuaternion(bow.quaternion);
+      bow.position.set(.1,5.55,-1.75).sub(grip);
+      model.getObjectByName('hand_l').add(bow);
+    }else{
     weapon??=importedMesh(swordAsset);
     const blade=weapon.clone();
     blade.scale.setScalar(1/.0235);
@@ -264,6 +278,7 @@ function attachVillager(unit,soldier=false){
     blade.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),axis);
     blade.position.set(-.85,4.6,1.8).addScaledVector(axis,.875/.0235);
     unit.hand.add(blade);
+    }
   }
   unit.mixer=new T.AnimationMixer(model);
 }
@@ -281,14 +296,37 @@ function showPortrait(military=!!selected?.soldier){
     attachVillager(bust);
     const soldierPortrait=new T.Group();
     attachVillager(soldierPortrait,true);
-    bust.add(soldierPortrait);
+    const archerPortrait=new T.Group();
+    archerPortrait.archer=true;
+    attachVillager(archerPortrait,true);
+    bust.add(soldierPortrait,archerPortrait);
     const light=new T.DirectionalLight(0xffe2bb,2.5);
     light.position.set(-2,3,4);
     stage.add(bust,light,new T.HemisphereLight(0xfffaff,0xe8d1b8,1.8));
+    // Keep both military portraits in the models' neutral rest pose.
+    const militaryCamera=camera.clone();
+    militaryCamera.position.set(.42,1.94,2.15);
+    militaryCamera.lookAt(0,1.89,0);
     portraitView=(military=!!selected?.soldier)=>{
+      const kind=selectedBuilding?.kind;
+      if(kind===barrackKind||kind===palaceKind){
+        const portraits=kind===palaceKind
+          ? [['villagerHiringPortrait',bust.children[0]]]
+          : [['swordsmanTrainingPortrait',soldierPortrait],['archerTrainingPortrait',archerPortrait]];
+        for(const [id,actor] of portraits){
+          bust.children[0].visible=actor===bust.children[0];
+          soldierPortrait.visible=actor===soldierPortrait;
+          archerPortrait.visible=actor===archerPortrait;
+          view.render(stage,kind===palaceKind?camera:militaryCamera);
+          const dest=document.getElementById(id),ctx=dest.getContext('2d');
+          ctx.clearRect(0,0,dest.width,dest.height);
+          ctx.drawImage(canvas,0,0,dest.width,dest.height);
+        }
+      }
       bust.children[0].visible=!military;
-      soldierPortrait.visible=military;
-      view.render(stage,camera);
+      soldierPortrait.visible=military&&!selected?.archer;
+      archerPortrait.visible=military&&!!selected?.archer;
+      view.render(stage,military?militaryCamera:camera);
     };
   }
   portraitView(military);
@@ -298,7 +336,7 @@ function updatePanel(){
   const {job,route,built}=selected;
   const percent=job?Math.floor(job.elapsed/job.duration*100):0;
   const status=job?.planting?'Planting paddy '+job.planting+'/4':job?(route.length?'Going to site':'Building '+job.name+' '+percent+'%'):route.length?'Moving':'Idle';
-  document.querySelector('#unitName').textContent=selected.soldier?'Swordsman '+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
+  document.querySelector('#unitName').textContent=selected.soldier?(selected.archer?'Archer ':'Swordsman ')+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
   document.querySelector('#activity').textContent=selected.work?.state||status;
   document.querySelector('#built').textContent=built;
   const progress=document.querySelector('#progress');
@@ -328,6 +366,7 @@ function advanceBuild(unit,dt){
     updateMarketQuest();
     saveGame();
   }
+  if(job.site.kind===2)finishTowerQuest();
   if(job.site.kind===0)updateHouseQuest();
   if(job.site.kind===barrackKind&&['barrack','train','oneTrained'].includes(granaryTutorial)){
     updateArmyQuest();
@@ -342,11 +381,13 @@ function advanceBuild(unit,dt){
 function importedMesh(asset,materialOnly=false){
   const group=new T.Group();
   const loader=new T.TextureLoader();
-  const map=loader.load(asset.color,()=>{dirty=true;});
+  const load=src=>loader.load(src,()=>{dirty=true;if(materialOnly)portraitView?.();});
+  const map=load(asset.color);
   map.colorSpace=T.SRGBColorSpace;
-  const normalMap=loader.load(asset.normal,()=>{dirty=true;});
-  const rm=loader.load(asset.rm,()=>{dirty=true;});
-  const material=new T.MeshStandardMaterial({map,normalMap,roughnessMap:rm,metalnessMap:rm,roughness:1,metalness:1,side:T.DoubleSide});
+  const normalMap=load(asset.normal);
+  const roughnessMap=load(asset.rough||asset.rm);
+  const metalnessMap=asset.metal?load(asset.metal):roughnessMap;
+  const material=new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap,roughness:1,metalness:1,side:T.DoubleSide});
   if(materialOnly)return material;
   for(const attrs of asset.meshes){
     const geometry=new T.BufferGeometry();
@@ -361,8 +402,9 @@ function importedMesh(asset,materialOnly=false){
   }
   return group;
 }
-function spawnSwordsman(x,z){return spawnVillager(x,z,true)}
+function spawnSwordsman(x,z,archer=false){return spawnVillager(x,z,true,archer)}
 
+const archerMotions=Object.fromEntries(Object.entries(archerMotionData).map(([k,v])=>[k,THREE.AnimationClip.parse(v)]));
 const motions=Object.fromEntries(Object.entries(motionData).map(([name,data])=>[name,THREE.AnimationClip.parse(data)]));
 document.querySelector('#practice').onclick=()=>{
   if(selected?.soldier&&!selected.route.length&&!selected.attack){
@@ -370,11 +412,12 @@ document.querySelector('#practice').onclick=()=>{
   }
 };
 function animateUnit(unit,dt){
+  const clips=unit.archer?archerMotions:motions;
   const work=unit.work;
   let name=unit.soldier?'idle':null;
   if(unit.route.length){
     unit.attack=null;
-    const jog=unit.soldier?unit.speed>3:unit.route.length>5;
+    const jog=unit.soldier?unit.speed>3:unit.messenger||unit.route.length>5;
     name=unit.soldier?(jog?'run':'march'):(jog?'jog':'walk');
   }else if(unit.attack)name=unit.attack;
   else if(unit.job)name=unit.job.planting?'harvest':'saw';
@@ -388,7 +431,7 @@ function animateUnit(unit,dt){
       unit.mixer.update(dt);
       return;
     }
-    const next=unit.mixer.clipAction(motions[name]);
+    const next=unit.mixer.clipAction(clips[name]);
     unit.action?.fadeOut(.14);
     next.reset().fadeIn(.14).play();
     if(unit.attack){
@@ -401,7 +444,7 @@ function animateUnit(unit,dt){
   if(unit.soldier&&unit.route.length)
     unit.action.timeScale=T.MathUtils.clamp(unit.speed/(name==='run'?5:2.5),.45,1.25);
   unit.mixer.update(dt);
-  if(unit.attack&&unit.action.time>=motions[name].duration)
+  if(unit.attack&&unit.action.time>=clips[name].duration)
     unit.attack=name==='attack1'?'attack2':null;
 }
 

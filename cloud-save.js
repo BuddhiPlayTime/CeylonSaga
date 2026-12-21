@@ -96,7 +96,7 @@
     try{
       const name=await chooseName(user);
       if(owner!==user.id)return;
-      el('accountName').textContent=name;
+      el('playerDisplayName').textContent=el('accountName').textContent=name;
       status('Loading your village…');
       const {data,error}=await table().select('save_data').eq('user_id',owner).maybeSingle();
       if(error)throw error;
@@ -106,14 +106,14 @@
         const script=document.createElement('script');
         script.async=false;
         script.onload=resolve;
-        script.onerror=()=>reject(Error('Could not load '+new URL(script.src).pathname+'. Check your connection or refresh.'));
+        script.onerror=()=>reject(Error('Game files could not load. Please retry.'));
         script.src=source.getAttribute('src');
         document.body.append(script);
       })));
       if(!owner)return;
       active=true;
       notice(data?'Cloud village loaded.':'Creating your village…');
-      startGame(data?.save_data);
+      await startGame(data?.save_data);
       el('accountEmailDisplay').textContent=user.email;
       el('accountButton').title='Account · '+name;
       gate.hidden=true;
@@ -178,12 +178,26 @@
     panel.hidden=!panel.hidden;
     el('accountButton').setAttribute('aria-expanded',String(!panel.hidden));
   };
-  el('replayArrival').onclick=async()=>{
-    if(!active||scouting)return notice('Return home before replaying the prologue.');
+  window.expeditionStatus=async()=>{
+    const {data,error}=await client.rpc('expedition_status');
+    if(error||!data)throw error||new Error('Missing cooldowns');
+    return data;
+  };
+  window.bankTreasure=async(road,claim)=>{
+    const {data,error}=await client.rpc('claim_expedition',{p_route:road,p_claim:claim});
+    if(error)throw error;
+    return data;
+  };
+  window.replayMission=async mission=>{
+    if(!active||scouting||!savesReady)return 'Return home before starting a replay.';
     saveGame();
     await writing;
-    if(pending)return notice('Waiting for your village to sync. Try again shortly.');
-    location.assign(location.pathname+'?replay=arrival');
+    if(pending)return 'Waiting for your village to sync. Try again shortly.';
+    location.assign(location.pathname+'?replay='+mission);
+  };
+  el('replayArrival').onclick=async()=>{
+    const error=await replayMission('arrival');
+    if(error)notice(error);
   };
   logout.onclick=el('signOutButton').onclick=async()=>{
     if(active){

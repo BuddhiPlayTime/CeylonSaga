@@ -114,9 +114,9 @@ function advanceTrader(dt){
   site.visited=trip.pass;
   const resource=Object.keys(tradeRates)[Math.floor(Math.random()*4)];
   const gold=[5,10,15][Math.floor(Math.random()*3)];
-  site.orders.push({resource,gold,amount:gold*tradeRates[resource],expires:now+120000+Math.floor(Math.random()*60001)});
+  site.orders.push({resource,gold:site.level===2?Math.round(gold*1.5):gold,amount:gold*tradeRates[resource],expires:now+120000+Math.floor(Math.random()*60001)});
   waitTime=3;
-  scoutNotice('New Marketplace order · '+site.orders.at(-1).amount+' '+resource+' for '+gold+' Gold');
+  scoutNotice('New Marketplace order · '+site.orders.at(-1).amount+' '+resource+' for '+site.orders.at(-1).gold+' Gold');
   saveGame();
 }
 function trade(site,order){

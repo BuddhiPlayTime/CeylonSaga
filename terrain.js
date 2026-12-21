@@ -59,10 +59,12 @@ function createRivers(scene){
 // Bake the terrain once. The same path mask keeps grass off the roads.
 const tradeRoad=[[-51,-15],[-19,-6],[-4,4],[13,8],[56,34]];
 function createTerrain(scene,missionRoad=null){
-  const size=missionRoad ? 512 : 2048;
-  const extent=missionRoad ? 52 : 208;
-  const rows=missionRoad ? 4096 : size;
-  const centerZ=missionRoad ? 152 : 0;
+  const longPass=missionRoad && missionRoad.at(-1)[1]>450;
+  // Fit the full pass and camera margins in a 4096-pixel texture.
+  const size=longPass?336:missionRoad?512:2048;
+  const extent=missionRoad?52:208;
+  const rows=missionRoad?4096:size;
+  const centerZ=longPass?235:missionRoad ? (missionRoad.at(-1)[1]>350?166:152) : 0;
   const scale=size/extent;
   let state=537;
   function rand(){
@@ -135,11 +137,20 @@ function createTerrain(scene,missionRoad=null){
   ground.position.set(0,-.05,centerZ);
   ground.receiveShadow=true;
   scene.add(ground);
+  // Mirror the grass beyond the north and south edges for distant raid arrivals.
+  if(!missionRoad)for(const side of [-1,1]){
+    const verge=ground.clone();
+    verge.position.z=side*extent;
+    verge.scale.y=-1;
+    verge.material=ground.material.clone();
+    verge.material.side=T.DoubleSide;
+    scene.add(verge);
+  }
 
   // Small clusters of tapered blades with darker roots and lime tips.
   const vertices=[],colors=[],tufts=[];
   const range=missionRoad ? 24 : 76;
-  const depth=missionRoad ? 200 : range;
+  const depth=longPass?295:missionRoad ? 200 : range;
   const count=Math.round(7400*range*depth/(76*76));
   for(let i=0;i<count;i++){
     const x=rand()*2*range-range,z=centerZ+rand()*2*depth-depth;

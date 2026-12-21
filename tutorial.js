@@ -22,7 +22,9 @@ function tutorialWorkplace(){
 }
 
 function startGranaryTutorial(){
-  if(granaryTutorial==='armyReady')return;
+  if(granaryTutorial==='raidWon')return;
+  if(['towerBuilt','raid','raidLost'].includes(granaryTutorial))return scheduleRaid();
+  const tower=['armyReady','watchtower'].includes(granaryTutorial);
   const commerce=['housed','market','tradeOrder'].includes(granaryTutorial);
   const defense=['traded','barrack','train','oneTrained'].includes(granaryTutorial);
   const housing=['recruited','house'].includes(granaryTutorial);
@@ -70,6 +72,17 @@ function startGranaryTutorial(){
       saveGame();
       return;
     }
+    if(tower){
+      granaryTutorial='watchtower';
+      main.classList.add('towerQuest');
+      mission.querySelector('.chapterLabel').textContent='Tutorial  •  Part IX';
+      title.textContent='Guard the Royal Palace';
+      objective.textContent='Build a watchtower · 0 / 1';
+      tip.textContent='Select a free villager and drag Watchtower near the Royal Palace. Trade at the Marketplace if you need gold.';
+      granaryButton.parentElement.scrollTop=0;
+      if(!finishTowerQuest())saveGame();
+      return;
+    }
     if(defense){
       mission.querySelector('.chapterLabel').textContent='Tutorial  •  Part VIII';
       title.textContent='Defending Magama';
@@ -99,7 +112,7 @@ function startGranaryTutorial(){
   }
 
   function begin(){
-    if(scouting||placement||drag||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden){
+    if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||scouting||placement||drag||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden){
       setTimeout(begin,500);
       return;
     }
@@ -108,7 +121,7 @@ function startGranaryTutorial(){
     story.className='tutorial';
     story.hidden=false;
     chapterSpeech.hidden=true;
-    if(['market','tradeOrder','barrack','train','oneTrained','house','build','assign','wood','woodAssign','stone','stoneAssign','hire'].includes(granaryTutorial))return showQuest();
+    if(['watchtower','market','tradeOrder','barrack','train','oneTrained','house','build','assign','wood','woodAssign','stone','stoneAssign','hire'].includes(granaryTutorial))return showQuest();
     keys.clear();
     edgePointer=null;
     main.classList.add('briefing');
@@ -119,6 +132,9 @@ function startGranaryTutorial(){
       'මහානාග කුමරුනි, ගම්වැසියන් බඳවා ගැනීමටත් සෙබළුන් පුහුණු කිරීමටත් රන් කාසි අවශ්‍යයි. අපේ අතිරික්ත අස්වැන්නත් අමුද්‍රව්‍යත් වෙළෙඳුන්ට විකුණා රාජ භාණ්ඩාගාරයට ආදායමක් ලබාගන්න පුළුවන්.',
       'අපි මාගම වෙළෙඳපොළක් ඉදි කරමු. වෙළෙඳ කරත්තය එහි පැමිණෙන සෑම වාරයකම අලුත් ඇණවුමක් ලැබෙනවා. වෙළෙඳපොළ තෝරා බැලුවොත් අවශ්‍ය භාණ්ඩ ප්‍රමාණයත් ඒ වෙනුවෙන් ලැබෙන රන් කාසි ගණනත් දැකගන්න පුළුවන්.',
       'ඇණවුමක් ඉටු කරන්න ලැබෙන්නේ මිනිත්තු දෙක තුනක් පමණයි. කාලය අවසන් වීමට පෙර “Send” බොත්තම ඔබා භාණ්ඩ යවන්න. එවිට අපට රන් කාසි ලැබෙනවා. සෙබළුන් දෙදෙනකු පුහුණු කරන්න රන් කාසි විස්සක් වෙන් කර තබමු.'
+    ]:tower?[
+      'මහානාග කුමරුනි, අපේ සෙබළුන් දැන් සූදානම්. ඔවුන්ගේ ප්‍රධාන වගකීම රජ මාලිගය රැක ගැනීමයි. සතුරන් අතින් මාලිගය විනාශ වුණොත් අපට මුළු රාජ්‍යයම අහිමි වෙනවා.',
+      'සතුරන් මාලිගයට ළඟා වීමට පෙර ඔවුන්ගේ පැමිණීම දැකගන්න අපට මුර කුලුනක් අවශ්‍යයි. ගම්වැසියකු තෝරාගෙන මාලිගයට පිවිසෙන මඟ දිස්වන තැනක මුර කුලුනක් ඉදි කිරීමට අණ දෙන්න.'
     ]:defense?[
       'මහානාග කුමරුනි, මාගම යළි ගොඩනැඟෙන මේ මොහොතේ අපේ ගම්වැසියන් සතුරු ප්‍රහාරවලින් රැකගන්න අපට සේනාවක් අවශ්‍යයි.',
       'පළමුව සෙබළුන් පුහුණු කිරීමට හමුදා කඳවුරක් ඉදි කරමු. ඉන්පසු කඳවුර තෝරා “Train Swordsman” බොත්තම දෙවරක් ඔබා කඩු ශිල්පයට දක්ෂ සෙබළුන් දෙදෙනකු පුහුණු කරන්න.'
@@ -145,8 +161,8 @@ function startGranaryTutorial(){
     ];
     let line=0;
     function speak(){
-      showChapterLine(defense?'General Sumitta':commerce||housing||hiring?'Chief Abhaya':'Minister Tissa',lines[line]);
-      next.textContent=line<lines.length-1?'Continue':commerce?'Open trade':defense?'Build a barrack':housing?'Build a house':hiring?'Hire villagers':stone?'Build a stone quarry':wood?'Build a lumber camp':staffing?'Assign a worker':'Build a granary';
+      showChapterLine(tower||defense?'General Sumitta':commerce||housing||hiring?'Chief Abhaya':'Minister Tissa',lines[line]);
+      next.textContent=line<lines.length-1?'Continue':tower?'Build a watchtower':commerce?'Open trade':defense?'Build a barrack':housing?'Build a house':hiring?'Hire villagers':stone?'Build a stone quarry':wood?'Build a lumber camp':staffing?'Assign a worker':'Build a granary';
       next.focus();
     }
     next.onclick=()=>{
@@ -155,7 +171,7 @@ function startGranaryTutorial(){
     };
     speak();
   }
-  setTimeout(begin,granaryTutorial==='intro'?5000:['staffIntro','staffed','woodStaffed','stoneStaffed','recruited','housed','traded'].includes(granaryTutorial)?1500:0);
+  setTimeout(begin,granaryTutorial==='intro'?5000:['staffIntro','staffed','woodStaffed','stoneStaffed','recruited','housed','traded','armyReady'].includes(granaryTutorial)?1500:0);
 }
 
 function updateHireQuest(){
@@ -199,13 +215,6 @@ function updateMarketQuest(paid=false){
     armyResume=null;
     objective.textContent='Trade complete · '+supplies.Gold+' Gold in treasury';
     tip?.remove();
-    if(granaryTutorial==='armyReady'){
-      setTimeout(()=>{
-        story.hidden=true;
-        main.classList.remove('granaryQuest');
-      },4000);
-      return;
-    }
     startGranaryTutorial();
     return;
   }
@@ -232,7 +241,7 @@ function updateArmyQuest(){
     tip.textContent='Select a free villager and drag Barrack onto open ground. Then train two swordsmen.';
     return;
   }
-  const count=Math.min(2,Math.max(soldiers.length,granaryTutorial==='oneTrained'?1:0));
+  const count=Math.min(2,Math.max(soldiers.filter(u=>!u.archer).length,granaryTutorial==='oneTrained'?1:0));
   if(count===1)granaryTutorial='oneTrained';
   objective.textContent='Train swordsmen · '+count+' / 2';
   if(count<2){
@@ -242,10 +251,19 @@ function updateArmyQuest(){
   granaryTutorial='armyReady';
   main.classList.remove('trainingQuest','barrackQuest');
   tip.remove();
-  setTimeout(()=>{
-    story.hidden=true;
-    story.parentElement.classList.remove('granaryQuest');
-  },4000);
+  startGranaryTutorial();
+  return true;
+}
+
+function finishTowerQuest(){
+  if(scouting||granaryTutorial!=='watchtower'||!placed.some(site=>site.kind===2&&!site.builder))return false;
+  granaryTutorial='towerBuilt';
+  const story=document.querySelector('#story');
+  story.querySelector('#objective').textContent='Watchtower complete · 1 / 1';
+  story.querySelector('#granaryTip')?.remove();
+  story.parentElement.classList.remove('towerQuest');
+  saveGame();
+  scheduleRaid();
   return true;
 }
 
@@ -310,4 +328,325 @@ function finishGranaryTutorial(){
   saveGame();
   startGranaryTutorial();
   return true;
+}
+
+// Part X. Visitors never enter the village population or its worker lists.
+let raid=null,savedRaid=null;
+function raidSnapshot(){
+  if(granaryTutorial!=='raid')return null;
+  if(!raid)return savedRaid;
+  return raid.foes.map(({position,hp})=>({x:position.x,z:position.z,hp}));
+}
+function raidApproach(start,palace){
+  // Use one reachable approach for all three arrivals, even after palace relocation.
+  const distance=(x,z)=>Math.hypot(x-palace.x,z-palace.z);
+  const origin={position:start,raidVisitor:true};
+  const route=findRoute(origin,null,null,(x,z)=>distance(x,z)>=120&&Math.abs(x)<=48&&Math.abs(z)<=120)
+    ||findRoute(origin,null,null,(x,z)=>distance(x,z)>=60)||[start];
+  const atDistance=d=>route.findLast(p=>distance(p.x,p.z)>=d)||route[0];
+  return {messenger:atDistance(20*5),entry:atDistance(20*6),second:atDistance(17*6)};
+}
+function scheduleRaid(){
+  setTimeout(function begin(){
+    if(raid)return;
+    if(document.querySelector('#journey').open||scouting||drag||placement||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden)
+      return setTimeout(begin,500);
+    const story=document.querySelector('#story'),main=story.parentElement;
+    const palace=placed.find(b=>b.kind===palaceKind);
+    const start=hireSpot(palace)||palace;
+    const {messenger,entry,second}=raidApproach(start,palace);
+    raid={story,main,palace,entry,second,foes:[],shots:[],cooldowns:new Map(),zoom:span};
+    main.classList.add('granaryQuest','raiding');
+    story.getAnimations().forEach(a=>a.cancel());
+    story.className='tutorial';
+    story.hidden=false;
+    chapterSpeech.hidden=true;
+    story.querySelector('.chapterLabel').textContent='Tutorial  •  Part X';
+    story.querySelector('#missionTitle').textContent='Defend the Royal Palace';
+    if(granaryTutorial==='raid')return launchRaid(savedRaid);
+    if(granaryTutorial==='raidLost')return raidBriefing(true);
+    story.querySelector('#objective').textContent='A messenger approaches';
+    main.classList.add('raidWarning');
+    keys.clear();
+    edgePointer=null;
+    const runner=raid.runner=spawnVillager(messenger.x,messenger.z);
+    runner.raidVisitor=true;
+    runner.messenger=true;
+    runner.route=findRoute(runner,null,palace)||[];
+    runner.label=document.createElement('div');
+    runner.label.className='raidBubble';
+    runner.label.textContent='Enemies are coming!';
+    story.append(runner.label);
+    raid.time=0;
+  },granaryTutorial==='towerBuilt'?1500:0);
+}
+function raidBriefing(lost){
+  const {story,main}=raid;
+  main.classList.remove('raidWarning');
+  main.classList.add('briefing');
+  story.classList.add('talking');
+  keys.clear();
+  edgePointer=null;
+  chapterSpeech.hidden=false;
+  const next=chapterSpeech.querySelector('button');
+  const lines=lost?['කුමරුනි, රජ මාලිගය සතුරන් අතට පත් වුණා. අපේ සෙබළුන් මුර කුලුන අසල රඳවාගෙන යළි උත්සාහ කරමු.']:[
+    'කුමරුනි, සතුරු සෙබළුන් දෙදෙනෙක් රජ මාලිගයට පහර දෙන්න එනවා! අපේ කඩු සෙබළුන් තෝරා සතුරකු මත දකුණු මූසික බොත්තම ඔබා පහර දෙන්න.',
+    'සතුරන් අපේ සෙබළුන් පසුපස එන විට ඔවුන් මුර කුලුන අසලට කැඳවාගෙන එන්න. එවිට කුලුනේ දුනුවායනුත් ඔවුන්ට පහර දේවි. රජ මාලිගය රැකගත යුතුමයි!'
+  ];
+  function speak(){
+    showChapterLine('General Sumitta',lines.shift());
+    next.disabled=false;
+    next.textContent=lost?'Retry defense':lines.length?'Continue':'Defend Magama';
+    next.focus();
+  }
+  next.onclick=()=>{
+    if(lines.length)return speak();
+    next.onclick=null;
+    chapterSpeech.hidden=true;
+    main.classList.remove('briefing');
+    story.classList.remove('talking');
+    if(lost)raid.palace.health=maxHealth[palaceKind];
+    launchRaid();
+  };
+  speak();
+}
+function launchRaid(saved){
+  const {entry,second,foes,story,palace}=raid;
+  granaryTutorial='raid';
+  for(const p of saved?.length?saved:[entry,second]){
+    const foe=spawnSwordsman(p.x,p.z);
+    foe.raidVisitor=true;
+    foe.hp=p.hp??120;
+    foe.ring.material.color.setHex(0xff3020);
+    foe.ring.visible=true;
+    foe.label=document.createElement('progress');
+    foe.label.className='raidHealth';
+    foe.label.max=120;
+    foe.label.value=foe.hp;
+    story.append(foe.label);
+    foes.push(foe);
+  }
+  focus.set(T.MathUtils.clamp(palace.x,-47,47),0,T.MathUtils.clamp(palace.z,-47,47));
+  span=Math.max(36,raid.zoom);
+  raid.indicator=document.createElement('div');
+  raid.indicator.className='raidDirection';
+  story.append(raid.indicator);
+  dirty=true;
+  saveGame();
+}
+function projectRaidLabels(){
+  if(!raid)return;
+  for(const u of raid.runner?[raid.runner]:raid.foes){
+    const p=u.position.clone();
+    p.y+=3;
+    p.project(camera);
+    if(u===raid.foes[0]){
+      const scale=Math.max(Math.abs(p.x)/.82,Math.abs(p.y)/.72);
+      const marker=raid.indicator;
+      marker.hidden=scale<=1;
+      if(scale>1){
+        marker.style.left=(1+p.x/scale)*50+'%';
+        marker.style.top=(1-p.y/scale)*50+'%';
+        marker.textContent=(p.y>0?'▲':'▼')+' Raiders · '+Math.round(raidDistance(u,raid.palace))+' m';
+      }
+    }
+    u.label.style.left=(1+p.x)*50+'%';
+    u.label.style.top=(1-p.y)*50+'%';
+  }
+}
+function removeVisitor(u){
+  scene.remove(u,u.marker);
+  u.label.remove();
+  u.traverse(m=>m.skeleton?.dispose());
+  for(const m of [u.marker,u.ring]){
+    m.geometry.dispose();
+    m.material.dispose();
+  }
+}
+function raidTargetAt(e){
+  if(!raid||granaryTutorial!=='raid'||!selection.some(u=>u.soldier))return null;
+  return enemyUnderPointer(e,raid.foes,camera,innerHeight/span);
+}
+function raidOrder(e){
+  if(!raid||granaryTutorial!=='raid')return false;
+  const target=raidTargetAt(e);
+  let ordered=false;
+  for(const u of selection.filter(u=>u.soldier)){
+    u.pursuing=null;
+    u.raidTarget=target;
+    u.repath=0;
+    if(target){assignRoute(u,[]);ordered=true;}
+  }
+  return ordered;
+}
+function raidDistance(u,v){
+  const p=u.position,q=v.position||v;
+  return Math.hypot(p.x-q.x,p.z-q.z);
+}
+function raidMelee(u,target,dt){
+  const p=u.position,q=target.position||target;
+  const palace=target===raid.palace;
+  const inReach=(x,z)=>palace?
+    Math.abs(x-q.x)<=(target.core??target.w)+1.5&&Math.abs(z-q.z)<=(target.core??target.d)+1.5:
+    Math.hypot(x-q.x,z-q.z)<=(u.archer?10:1.8);
+  const allies=raid.foes.includes(u)?raid.foes:soldiers;
+  const free=(x,z)=>!allies.some(other=>{
+    if(other===u)return false;
+    const spot=other.route[0]||other.position;
+    return Math.hypot(spot.x-x,spot.z-z)<1.32;
+  });
+  const close=inReach(p.x,p.z)&&free(p.x,p.z);
+  u.repath=(u.repath||0)-dt;
+  if(!close){
+    if(u.pursuing!==target||(u.repath<=0&&(!palace||!u.route.length))){
+      // Reserve a reachable flank or wait outside melee until a place opens.
+      const path=findRoute(u,null,palace?target:null,(x,z)=>inReach(x,z)&&free(x,z))
+        ||findRoute(u,null,null,(x,z)=>Math.hypot(x-q.x,z-q.z)<=3.4&&free(x,z));
+      assignRoute(u,path||[]);
+      u.pursuing=target;
+      u.repath=palace ? .6 : .25;
+    }
+    return;
+  }
+  u.pursuing=target;
+  if(u.route.length)assignRoute(u,[]);
+  u.rotation.y=Math.atan2(q.x-p.x,q.z-p.z);
+  if(raid.cooldowns.has(u))return;
+  raid.cooldowns.set(u,1.2);
+  u.attack='attack1';
+  if(u.archer){
+    shootRaidArrow(p.x,1.6,p.z,target,17);
+    return;
+  }
+  if(palace)target.health=Math.max(0,target.health-65);
+  else if(raid.foes.includes(target))target.hp-=20;
+  else target.stagger=.35;
+}
+function shootRaidArrow(x,y,z,target,damage){
+  const arrow=new T.Mesh(new T.ConeGeometry(.085,1.2,5),new T.MeshBasicMaterial({color:0xffda64}));
+  arrow.position.set(x,y,z);
+  scene.add(arrow);
+  raid.shots.push({arrow,target,damage});
+}
+function advanceArchers(dt){
+  for(const tower of placed){
+    if(tower.kind!==2||tower.builder||raid.cooldowns.has(tower))continue;
+    const target=raid.foes.find(f=>f.hp>0&&raidDistance(f,tower)<=(tower.level===2?18:14));
+    if(!target)continue;
+    shootRaidArrow(tower.x,5,tower.z,target,tower.level===2?20:14);
+    raid.cooldowns.set(tower,1.35);
+  }
+  raid.shots=raid.shots.filter(({arrow,target,damage})=>{
+    const dir=target.position.clone().sub(arrow.position);
+    dir.y+=1;
+    if(dir.length()<=dt*24||target.hp<=0){
+      target.hp-=damage;
+      scene.remove(arrow);
+      arrow.geometry.dispose();
+      arrow.material.dispose();
+      return false;
+    }
+    dir.normalize();
+    arrow.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir);
+    arrow.position.addScaledVector(dir,24*dt);
+    return true;
+  });
+}
+function advanceRaid(dt){
+  if(!raid)return;
+  const {runner,story,main,foes,palace,cooldowns}=raid;
+  const objective=story.querySelector('#objective');
+  if(runner){
+    raid.time+=dt;
+    advanceVillagers(dt,[runner]);
+    animateUnit(runner,dt);
+    const blend=1-Math.exp(-6*dt);
+    focus.lerp(runner.position,blend);
+    span+=(17-span)*blend;
+    dirty=true;
+    if(!runner.route.length&&raid.time>2){
+      removeVisitor(runner);
+      raid.runner=null;
+      raidBriefing(false);
+    }
+    return;
+  }
+  if(granaryTutorial!=='raid')return;
+  for(const [u,time] of cooldowns){
+    if(time<=dt)cooldowns.delete(u);
+    else cooldowns.set(u,time-dt);
+  }
+  for(const u of soldiers){
+    if(u.stagger>0){u.stagger-=dt;continue;}
+    if(u.raidTarget&&!foes.includes(u.raidTarget)){u.raidTarget=null;assignRoute(u,[]);}
+    if(!u.raidTarget&&!u.pursuing&&u.route.length)continue;
+    const target=u.raidTarget||foes.filter(f=>f.hp>0&&raidDistance(u,f)<(u.archer?10:4))
+      .sort((a,b)=>raidDistance(u,a)-raidDistance(u,b))[0];
+    if(target)raidMelee(u,target,dt);
+  }
+  advanceArchers(dt);
+  for(const f of [...foes]){
+    f.label.value=Math.max(0,f.hp);
+    if(f.hp<=0){
+      removeVisitor(f);
+      foes.splice(foes.indexOf(f),1);
+      for(const unit of soldiers){
+        if(unit.raidTarget===f||unit.pursuing===f){
+          unit.raidTarget=unit.pursuing=null;
+          assignRoute(unit,[]);
+        }
+      }
+      if(foes.length)saveGame();
+      continue;
+    }
+    if(!f.chase||raidDistance(f,f.chase)>10)
+      f.chase=soldiers.find(s=>raidDistance(f,s)<6);
+    raidMelee(f,f.chase||palace,dt);
+  }
+  advanceVillagers(dt*.64,foes);
+  // Give stationary fighters priority while others approach their slots.
+  const fighters=[...foes,...soldiers];
+  for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
+    const a=fighters[i],b=fighters[j];
+    if(!a.pursuing&&!b.pursuing)continue;
+    const delta=b.position.clone().sub(a.position);
+    const d=delta.length();
+    if(d>=1.25)continue;
+    if(d<.001)delta.set(1,0,0);
+    else delta.divideScalar(d);
+    const share=!!a.route.length===!!b.route.length ? .5 : Number(!!a.route.length);
+    const push=Math.min(1.25-d,dt*2.8);
+    a.position.addScaledVector(delta,-push*share);
+    b.position.addScaledVector(delta,push*(1-share));
+  }
+  for(const f of foes)animateUnit(f,dt);
+  const status='Raiders defeated · '+(2-foes.length)+' / 2 · Palace '+palace.health+' HP';
+  if(objective.textContent!==status)objective.textContent=status;
+  if(foes.length&&palace.health>0)return;
+  for(const f of foes)removeVisitor(f);
+  foes.length=0;
+  for(const shot of raid.shots)shot.target.hp=0;
+  advanceArchers(0);
+  raid.indicator.remove();
+  cooldowns.clear();
+  for(const u of soldiers){
+    u.raidTarget=u.pursuing=null;
+    u.stagger=0;
+  }
+  if(!palace.health){
+    granaryTutorial='raidLost';
+    saveGame();
+    return raidBriefing(true);
+  }
+  granaryTutorial='raidWon';
+  story.classList.add('victorious');
+  main.classList.remove('raiding');
+  raid=savedRaid=null;
+  saveGame();
+  setTimeout(()=>{
+    story.hidden=true;
+    story.classList.remove('victorious');
+    if(main.classList.contains('raidReplay'))return location.reload();
+    main.classList.remove('granaryQuest');
+  },4000);
 }
