@@ -106,7 +106,7 @@
         const script=document.createElement('script');
         script.async=false;
         script.onload=resolve;
-        script.onerror=()=>reject(Error('Game files could not load. Please retry.'));
+        script.onerror=()=>reject(Error('Could not load '+new URL(script.src).pathname+'. Check your connection or refresh.'));
         script.src=source.getAttribute('src');
         document.body.append(script);
       })));
