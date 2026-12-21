@@ -808,7 +808,25 @@ function startPrologue(complete,trip=null){
     ['Chief Abhaya','ඔබතුමා එසේ පැවසීම අපට මහත් සතුටක්. රුහුණේ ප්‍රාදේශීය පාලකයන් මේ වන විටත් මාගමට රැස්ව සිටිනවා. ඔවුන් සියලු දෙනාම ඔබතුමාගේ පැමිණීම අපේක්ෂාවෙන් සිටින්නේ. එබැවින් අප සමඟ මාගම වෙත පැමිණෙන ලෙස ගෞරවයෙන් ආරාධනා කරනවා.'],
     ['Prince MahaNaga','එසේ නම් අපි පිටත් වෙමු. රුහුණේ පාලකයන් හමුවීමට මමත් මහත් උනන්දුවෙන් සිටිනවා.']
   ];
+  const voiceFolders={
+    "Chief Abhaya": "අභය කුමරු (Jack)",
+    "Prince MahaNaga": "මහානාග කුමරු (Adam)",
+    "Minister Tissa": "තිස්ස අමාත්‍ය (Benson)",
+    "General Sumitta": "සුමිත්ත සෙන්පති (Alan)"
+};
+  const welcomeClips=[1,2,3,4];
+  // Two consecutive MahaNaga pages precede Abhaya's recording 13.
+  const councilClips=[5,6,7,8,9,10,11,12,null,13,14,15,16,17,18,19,20,21,22,23,24];
+  const voice=new Audio();
+  function playArrivalVoice(speaker,number){
+    if(!number)return;
+    voice.src='Story/Chapter/Prologue_TheArrival/Voice/'+encodeURIComponent(voiceFolders[speaker])+'/'+number+'.mp3';
+    voice.play().catch(error=>{
+      if(error.name!=='AbortError')console.warn('Arrival voice',number,error);
+    });
+  }
   function dialogue(){
+    voice.pause();
     step++;
     if(escorting&&!council){
       mist.style.display='none';
@@ -875,6 +893,7 @@ function startPrologue(complete,trip=null){
     const [speaker]=lines[step];
     if(council)council.highlight(speaker);
     showChapterLine(...lines[step]);
+    playArrivalVoice(speaker,(council?councilClips:welcomeClips)[step]);
     next.textContent=step<lines.length-1?'Continue':council?'Enter village':'Follow Abhaya';
     next.focus();
   }

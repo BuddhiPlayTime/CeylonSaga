@@ -25,28 +25,91 @@
     retry.hidden=false;
     logout.hidden=!owner;
   }
+  let baseTime=null,hasRow=false,inFlight=null,conflict=false;
+  const journalKey=()=> 'TalesOfLanka.pending.v2.'+owner;
+  function remember(entry){
+    try{
+      localStorage.setItem(journalKey(),JSON.stringify({baseTime,hasRow,inFlight,entry}));
+    }catch{}
+  }
+  function forget(id){
+    try{
+      if(JSON.parse(localStorage.getItem(journalKey()))?.entry?.id===id)localStorage.removeItem(journalKey());
+    }catch{}
+  }
+  function resumeCloudSave(row){
+    hasRow=!!row;
+    baseTime=row?.updated_at??null;
+    let journal;
+    try{journal=JSON.parse(localStorage.getItem(journalKey()))}catch{}
+    if(!journal?.entry)return row?.save_data;
+    const {entry}=journal;
+    const remoteId=row?.save_data?.writeId;
+    if(remoteId===entry.id){
+      forget(entry.id);
+      return row.save_data;
+    }
+    // Recover only writes based on this cloud version or its acknowledged predecessor.
+    if((journal.hasRow===hasRow&&journal.baseTime===baseTime)||
+       (journal.inFlight&&journal.inFlight===remoteId)){
+      pending=entry;
+      return JSON.parse(entry.raw);
+    }
+    return row?.save_data;
+  }
   async function flush(){
-    while(active&&pending){
-      const data=pending;
+    while(active&&pending&&!conflict){
+      const entry=pending;
       pending=null;
+      inFlight=entry.id;
+      remember(entry);
       try{
-        const {error}=await table().upsert({user_id:owner,save_data:data,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-        if(error)throw error;
-        lastSave=JSON.stringify(data);
+        const save_data={...JSON.parse(entry.raw),writeId:entry.id};
+        const updated_at=new Date(Math.max(Date.now(),(Date.parse(baseTime)||0)+1)).toISOString();
+        let query;
+        if(hasRow){
+          query=table().update({save_data,updated_at}).eq('user_id',owner);
+          query=baseTime===null?query.is('updated_at',null):query.eq('updated_at',baseTime);
+        }else query=table().insert({user_id:owner,save_data,updated_at});
+        const {data,error}=await query.select('updated_at').maybeSingle();
+        if(!active)return;
+        if(error&&error.code!=='23505')throw error;
+        if(!data){
+          const {data:latest,error:readError}=await table().select('updated_at,save_data').eq('user_id',owner).maybeSingle();
+          if(readError)throw readError;
+          if(!active)return;
+          if(latest?.save_data?.writeId!==entry.id){
+            conflict=true;
+            pending??=entry;
+            notice('Saving paused. A different village session saved changes. Reload to continue.');
+            el('accountPanel').hidden=false;
+            el('accountButton').setAttribute('aria-expanded','true');
+            return;
+          }
+          baseTime=latest.updated_at;
+        }else baseTime=data.updated_at;
+        hasRow=true;
+        lastSave=entry.raw;
+        inFlight=null;
+        if(pending)remember(pending);
+        else forget(entry.id);
         notice('Village saved to cloud.');
       }catch(error){
-        pending??=data;
+        pending??=entry;
         notice('Sync failed. Retrying on the next autosave. '+error.message);
         return;
       }
     }
   }
   window.queueCloudSave=data=>{
-    if(!active)return;
+    if(!active||conflict)return;
     const raw=JSON.stringify(data);
-    try{localStorage.setItem('TalesOfLanka.save.v1.'+owner,raw)}catch{}
     if(!writing&&!pending&&lastSave===raw)return;
-    pending=JSON.parse(raw);
+    if(pending?.raw!==raw){
+      const id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+      pending={id,raw};
+    }
+    remember(pending);
     if(!writing)writing=flush().finally(()=>{writing=null});
   };
   function chooseName(user){
@@ -98,7 +161,7 @@
       if(owner!==user.id)return;
       el('playerDisplayName').textContent=el('accountName').textContent=name;
       status('Loading your village…');
-      const {data,error}=await table().select('save_data').eq('user_id',owner).maybeSingle();
+      const {data,error}=await table().select('save_data,updated_at').eq('user_id',owner).maybeSingle();
       if(error)throw error;
       if(data&&!data.save_data?.version)throw Error('The cloud save is invalid.');
       const scripts=el('gameScripts').content.querySelectorAll('script');
@@ -113,7 +176,14 @@
       if(!owner)return;
       active=true;
       notice(data?'Cloud village loaded.':'Creating your village…');
-      await startGame(data?.save_data);
+      const village=resumeCloudSave(data);
+      if(pending){
+        writing=flush().finally(()=>{writing=null});
+        await writing;
+        if(conflict)throw Error('Village changed during recovery. Reload to load the latest save.');
+        if(pending)throw Error('Your recent village changes are stored on this device. Reconnect and retry to sync them.');
+      }
+      await startGame(village);
       el('accountEmailDisplay').textContent=user.email;
       el('accountButton').title='Account · '+name;
       gate.hidden=true;
@@ -189,6 +259,7 @@
     return data;
   };
   window.replayMission=async mission=>{
+    if(conflict)return 'Another session saved changes. Reload to continue.';
     if(!active||scouting||!savesReady)return 'Return home before starting a replay.';
     saveGame();
     await writing;
@@ -200,7 +271,7 @@
     if(error)notice(error);
   };
   logout.onclick=el('signOutButton').onclick=async()=>{
-    if(active){
+    if(active&&!conflict){
       saveGame();
       await writing;
       if(pending)return notice('Sign out paused. Your latest changes have not synced. Try again when online.');

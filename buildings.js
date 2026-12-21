@@ -187,8 +187,9 @@ upgradeSite.onclick=()=>{
   if(!canImprove(site))return;
   for(const [resource,amount] of Object.entries(costs[site.kind]))supplies[resource]-=amount;
   site.level=2;
-  if(site.kind===0){
-    site.model.clear().add(buildingModel(0,2).children[0].clone());
+  const upgraded=buildingModel(site.kind,site.level);
+  if(upgraded!==models[site.kind]){
+    site.model.clear().add(upgraded.children[0].clone());
     dirty=true;
   }
   site.health+=buildingHealth(site)-maxHealth[site.kind];
@@ -301,17 +302,22 @@ function releaseWorker(unit){
   assignRoute(unit,[]);
 }
 
+function harvestSpots(node,mining,visit){
+  const reach=mining?3:1;
+  const tx=Math.round(node.x),tz=Math.round(node.z);
+  for(let x=tx-reach;x<=tx+reach;x++)for(let z=tz-reach;z<=tz+reach;z++){
+    if(Math.hypot(x-node.x,z-node.z)<=(mining?3.25:1.65)&&visit(x,z))return true;
+  }
+  return false;
+}
+
 function seekResource(unit){
   const work=unit.work;
   const targets=new Map();
   const mining=work.camp.resource==='Stone';
-  const reach=mining?3:1;
   for(const node of mining?stones:trees){
     if(node.cleared||node.worker)continue;
-    const tx=Math.round(node.x),tz=Math.round(node.z);
-    for(let x=tx-reach;x<=tx+reach;x++)for(let z=tz-reach;z<=tz+reach;z++){
-      if(Math.hypot(x-node.x,z-node.z)<=(mining?3.25:1.65))targets.set(x+','+z,node);
-    }
+    harvestSpots(node,mining,(x,z)=>{targets.set(x+','+z,node);});
   }
   const route=findRoute(unit,null,null,(x,z)=>targets.has(x+','+z));
   if(!route){

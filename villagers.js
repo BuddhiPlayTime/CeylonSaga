@@ -141,8 +141,9 @@ function assignRoute(unit,route){
   if(route.length)unit.marker.position.set(route[0].x,.07,route[0].z);
   dirty=true;
 }
-function findRoute(unit,goal,site=null,accept=null){
-  const radius=unit.raidVisitor?124:60,width=radius*2+1;
+const villageWalkRadius=60;
+function findRoute(unit,goal,site=null,accept=null,regrowing=null){
+  const radius=unit.raidVisitor?124:villageWalkRadius,width=radius*2+1;
   const index=(x,z)=>(z+radius)*width+x+radius;
   const parent=new Int32Array(width*width).fill(-1);
   for(const s of stones){
@@ -151,7 +152,7 @@ function findRoute(unit,goal,site=null,accept=null){
       if(Math.hypot(i,j)<2.45)parent[index(s.x+i,s.z+j)]=-2;
   }
   for(const tree of trees){
-    if(tree.cleared||(site&&overlapsTree(tree,site)))continue;
+    if((tree.cleared&&tree!==regrowing)||(site&&overlapsTree(tree,site)))continue;
     for(let x=Math.floor(tree.x);x<=Math.ceil(tree.x);x++)
       for(let z=Math.floor(tree.z);z<=Math.ceil(tree.z);z++)
         if(Math.abs(x)<=radius&&Math.abs(z)<=radius&&Math.hypot(x-tree.x,z-tree.z)<.92)

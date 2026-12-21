@@ -257,10 +257,20 @@ const barrackKind=6;
 const palaceKind=buildings.findIndex(b=>b.startingOnly);
 const models=buildings.map(()=>new T.Group());
 models[0].add(createHouse());
-let upgradedHouse;
+let upgradedHouse,upgradedCamp,upgradedQuarry;
 function buildingModel(kind,level=1){
-  if(kind!==0||level!==2)return models[kind];
-  return upgradedHouse??=new T.Group().add(createHouse(house2Asset));
+  if(level!==2)return models[kind];
+  if(kind===0)return upgradedHouse??=new T.Group().add(createHouse(house2Asset));
+  if(kind===4)return upgradedQuarry??=new T.Group().add(createStoneQuarry(2));
+  if(kind===3){
+    if(!upgradedCamp){
+      const mesh=texturedBuilding(lumberCamp2Asset,'LumberCamp_Lvl2');
+      mesh.rotation.y=models[3].children[0].rotation.y-Math.PI/3;
+      upgradedCamp=new T.Group().add(mesh);
+    }
+    return upgradedCamp;
+  }
+  return models[kind];
 }
 models[1].add(createGranary());
 flush(models[1]);
@@ -315,18 +325,27 @@ const buttons=[...document.querySelectorAll('[data-kind]')];
 const supplies={Wood:150,Stone:100,Food:80,Coal:40,Gold:30};
 const costs=buildings.map(b=>b.cost);
 const stock=document.querySelector('#stock');
-const populationDisplay=document.createElement('div');
-populationDisplay.className='resource';
-populationDisplay.innerHTML='Population<strong></strong>';
-stock.append(populationDisplay);
+const resourceIcons={
+  Population:'<g fill="#b8904d"><circle cx="11" cy="14" r="6"/><circle cx="29" cy="14" r="6"/><path d="M2 32v-5a9 9 0 0 1 18 0 9 9 0 0 1 18 0v5Z"/></g><circle cx="20" cy="11" r="7" fill="#ffdfa0"/><path fill="#f5c66e" d="M8 36v-6a12 12 0 0 1 24 0v6Z"/><path fill="#fff1bf" stroke="none" d="M12 28q2-8 12-7l-5 2-3 5Z"/>',
+  Wood:'<g transform="rotate(-24 20 20)"><path fill="#a45224" d="M7 9h25a6 6 0 0 1 0 12H7Zm0 12h25a6 6 0 0 1 0 12H7Z"/><path stroke="#e69743" d="M13 12h18m-12 4h14M13 24h20m-16 4h12"/><g fill="#ffce80"><ellipse cx="7" cy="15" rx="5" ry="6"/><ellipse cx="7" cy="27" rx="5" ry="6"/></g><path stroke="#aa6027" d="M7 13q-3 2 0 4m0 8q-3 2 0 4"/></g>',
+  Stone:'<path fill="#85959d" d="M2 28 7 14l12-8 12 5 6 15-9 8H10Z"/><path fill="#d9e1df" d="m7 14 12-8 12 5-9 7-9 2Z"/><path fill="#526472" d="m22 18 9-7 6 15-9 8-9-4Z"/><path fill="#acbcc1" d="m4 31 4-8 9-1 6 8-5 5H8Z"/>',
+  Food:'<path fill="#82b947" d="M21 15Q6 16 6 4q14-1 15 11Z"/><path fill="#acc94c" d="M21 15q1-12 14-11-2 12-14 11Z"/><path d="m19 16 3-13" stroke="#c79548" stroke-width="3"/><path fill="#d84123" d="M20 14C4 5-2 25 12 36q4 2 8-1 6 3 10-1C42 18 33 7 20 14Z"/><path fill="#fa7341" stroke="none" d="M19 16Q4 10 9 26q3 7 9 7Q13 22 19 16Z"/><path stroke="#ffe2a1" stroke-width="3" d="m11 21 2-3"/>',
+  Coal:'<path fill="#24232f" stroke="#938d9c" d="m3 27 4-13 10-9 12 3 8 16-6 10-17 2Z"/><path fill="#70758a" d="M7 14 17 5l12 3-9 9-6 3Z"/><path fill="#3e4054" d="m20 17 9-9 8 16-12 1Z"/><path fill="#4e5265" d="m3 27 11-7 6 8-6 8Z"/><path stroke="#b8bbca" d="m11 13 7-6 5 1"/>',
+  Gold:'<g fill="#d58813"><rect x="3" y="13" width="23" height="20" rx="5"/><path d="M3 20q11 7 23 0M3 26q11 7 23 0"/></g><ellipse cx="14.5" cy="13" rx="11.5" ry="6" fill="#ffdb57"/><circle cx="27" cy="25" r="11" fill="#ffcc34"/><circle cx="27" cy="25" r="8" fill="#df8c13" stroke="#fff183"/><path fill="#fff3a1" stroke="none" d="m27 19 4 6-4 6-4-6ZM30 2l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>'
+};
+function resourceCounter(name){
+  const item=document.createElement('div');
+  item.className='resource';
+  item.title=name;
+  item.innerHTML='<svg aria-hidden="true" viewBox="0 0 40 40" stroke="#251e16" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">'+resourceIcons[name]+'</svg><span>'+name+'</span><strong></strong>';
+  stock.append(item);
+  return item;
+}
+const populationDisplay=resourceCounter('Population');
 function populationLimit(){return 5+placed.reduce((n,s)=>n+(s.kind===0&&!s.builder?(s.level===2?8:5):0),0);}
 const counters={};
 for(const name of Object.keys(supplies)){
-  const item=document.createElement('div');
-  item.className='resource';
-  item.innerHTML=name+'<strong></strong>';
-  counters[name]=item.querySelector('strong');
-  stock.append(item);
+  counters[name]=resourceCounter(name).querySelector('strong');
 }
 const labels=buttons.map(button=>{
   button.textContent=buildings[Number(button.dataset.kind)].name;
@@ -666,17 +685,41 @@ try{preference=localStorage.getItem('TalesOfLanka.graphics')}catch{}
 applyQuality(['low','medium'].includes(preference)?preference:'high');
 
 let renewal={tree:{queue:[],elapsed:0},stone:{queue:[],elapsed:0}};
+function treeAccess(){
+  const cutters=villagers.filter(v=>v.work?.camp.resource==='Wood'&&v.work.state!=='Workplace unreachable');
+  const starts=cutters.length?cutters:villagers;
+  const reachable=new Set(),width=villageWalkRadius*2+1;
+  const key=(x,z)=>x+z*width;
+  const inside=(x,z)=>Math.max(Math.abs(x),Math.abs(z))<=villageWalkRadius;
+  for(const unit of starts){
+    if(reachable.has(key(Math.round(unit.position.x),Math.round(unit.position.z))))continue;
+    // Visit the entire connected area once, using the same obstacles as workers.
+    findRoute(unit,null,null,(x,z)=>{reachable.add(key(x,z));return false;});
+  }
+  const accessible=node=>inside(node.x,node.z)&&!touchesRiver(node.x,node.z,.45,.45)&&
+    harvestSpots(node,false,(x,z)=>inside(x,z)&&reachable.has(key(x,z))&&Math.hypot(x-node.x,z-node.z)>=.92);
+  function canRegrow(node){
+    if(!accessible(node))return false;
+    const spots=new Set();
+    harvestSpots(node,false,(x,z)=>{if(inside(x,z))spots.add(key(x,z));});
+    return starts.some(unit=>findRoute(unit,null,null,(x,z)=>spots.has(key(x,z)),node));
+  }
+  return {accessible,canRegrow};
+}
 function advanceRenewal(dt){
-  replenish(trees,renewal.tree,5,30,true);
+  replenish(trees,renewal.tree,10,30,true);
   replenish(stones,renewal.stone,2,60,false);
 
   function replenish(nodes,state,threshold,delay,isTree){
     if(!state.queue.length)return;
+    const previousElapsed=state.elapsed;
     state.elapsed+=dt;
+    if(isTree&&state.elapsed<delay&&Math.floor(previousElapsed/5)===Math.floor(state.elapsed/5))return;
     if(state.elapsed<1)return;
+    const access=isTree?treeAccess():null;
     let remaining=0;
     for(const node of nodes){
-      if(!node.cleared&&++remaining>threshold){state.elapsed=0;return;}
+      if(!node.cleared&&(!isTree||access.accessible(node))&&++remaining>threshold){state.elapsed=0;return;}
     }
     if(state.elapsed<delay)return;
     state.elapsed=0;
@@ -691,7 +734,8 @@ function advanceRenewal(dt){
       const radius=isTree?1.5:3;
       const near=p=>Math.hypot(node.x-p.x,node.z-p.z)<radius;
       return !placed.some(overlaps)&&!near(cart.position)&&
-        !units.some(u=>near(u.position)||u.route.some(near));
+        !units.some(u=>near(u.position)||u.route.some(near))&&
+        (!isTree||access.canRegrow(node));
     });
     if(index<0)return;
     const node=nodes[state.queue.splice(index,1)[0]];

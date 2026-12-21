@@ -1,5 +1,5 @@
-function createStoneQuarry(){
-  const model=texturedBuilding(stoneQuarryAsset,'StoneQuarry');
+function createStoneQuarry(level=1){
+  const model=level===2?texturedBuilding(stoneQuarry2Asset,'StoneQuarry_Lvl2'):texturedBuilding(stoneQuarryAsset,'StoneQuarry');
   model.scale.multiplyScalar(1.44);
   return model;
 }
