@@ -1,5 +1,6 @@
-function createPrologueCrossing(world,z,shapes,materials){
+function createPrologueCrossing(world,z,shapes,materials,widthScale=1){
   const crossing=new T.Group();
+  crossing.scale.x=widthScale;
   crossing.position.z=z;
   world.add(crossing);
   const random=()=>T.MathUtils.seededRandom();

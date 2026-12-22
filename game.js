@@ -134,7 +134,7 @@ function enemyUnderPointer(e,enemies,viewCamera,pixels){
 function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);
   previous=now;
-  if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('main').classList.contains('briefing')){
+  if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('#rankBoard').open||document.querySelector('main').classList.contains('briefing')){
     requestAnimationFrame(frame);
     return;
   }
@@ -151,6 +151,8 @@ function frame(now){
     move(x*step,z*step);
   }
   const growing=!scouting&&growPaddies(dt);
+  updateGuide(dt,x||z||edgePointer&&(edgePointer.clientX<22||edgePointer.clientY<22||
+    edgePointer.clientX>innerWidth-22||edgePointer.clientY>innerHeight-22));
   if(!scouting){advanceVillagers(dt);advanceTrader(dt);advanceRenewal(dt);advanceRaid(dt);}
   for(const unit of allUnits())animateUnit(unit,dt);
   if(dirty||villagers.length||growing){
@@ -611,6 +613,7 @@ function placeBuilding(){
   const {name,duration}=buildings[kind];
   selected.job={site,model,name,duration,elapsed:0};
   Object.assign(site,{model,name,kind,level:1,resource:buildings[kind].resource,builder:selected,delivered:0,health:1});
+  earnXP('place');
   updateStock();
   renderer.shadowMap.needsUpdate=true;
   choose(null);

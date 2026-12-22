@@ -50,6 +50,66 @@
     return data;
   };
   const table=()=>client.from('player_saves');
+  const board=el('rankBoard'),rows=el('rankRows'),summary=el('rankSummary');
+  let rankRequest=0;
+  async function showRanks(page,focusMine=false){
+    const request=++rankRequest;
+    rows.replaceChildren();
+    summary.textContent='Loading rankings…';
+    for(const b of board.querySelectorAll('footer button'))b.disabled=true;
+    try{
+      if(writing)await writing;
+      const {data,error}=await client.rpc('global_leaderboard',{page_number:page});
+      if(request!==rankRequest)return;
+      if(error||!data)throw error;
+      const pages=Math.max(1,Math.ceil(data.total/25));
+      if(page>pages)return showRanks(pages);
+      summary.textContent=(data.myRank?'Your rank #'+data.myRank+' of '+data.total:data.total+' players')+' · Page '+page+' of '+pages;
+      for(const player of data.players){
+        const row=document.createElement('li');
+        row.classList.toggle('mine',player.mine);
+        const position=document.createElement('strong');
+        position.textContent='#'+player.position;
+        if(player.position<=3)position.className='medal rank'+player.position;
+        const profile=document.querySelector('#scoutProfile .playerDetails').cloneNode(true);
+        const name=profile.querySelector('bdi');
+        name.removeAttribute('id');
+        name.textContent=player.player_name;
+        name.title=player.player_name;
+        profile.querySelector('small').textContent='Level '+xpProgress(player.xp).level+(player.mine?' · You':'');
+        const xp=document.createElement('span');
+        xp.textContent=player.xp.toLocaleString()+' XP';
+        row.append(position,document.querySelector('#scoutProfile .royalPortrait').cloneNode(true),profile,xp);
+        rows.append(row);
+      }
+      rows.scrollTop=0;
+      if(focusMine)rows.querySelector('.mine')?.scrollIntoView({block:'center'});
+      el('rankPrev').disabled=page===1;
+      el('rankNext').disabled=page===pages;
+      el('rankMine').disabled=!data.myRank;
+      el('rankMine').textContent='My rank';
+      el('rankPrev').onclick=()=>showRanks(page-1);
+      el('rankNext').onclick=()=>showRanks(page+1);
+      el('rankMine').onclick=()=>showRanks(Math.ceil(data.myRank/25),true);
+    }catch(error){
+      if(request!==rankRequest)return;
+      console.warn('Rankings unavailable',error);
+      summary.textContent='Rankings are unavailable. Please try again.';
+      el('rankMine').disabled=false;
+      el('rankMine').textContent='Retry';
+      el('rankMine').onclick=()=>showRanks(page);
+    }
+  }
+  el('rankButton').onclick=()=>{
+    if(!savesReady||scouting||raid||placement||drag)return;
+    keys.clear();
+    edgePointer=null;
+    board.showModal();
+    saveGame();
+    showRanks(1);
+  };
+  board.onkeydown=e=>e.stopPropagation();
+  board.onclose=()=>{rankRequest++;keys.clear();edgePointer=null;};
   function fail(error){
     status(error.message||'Could not load your village.');
     retry.hidden=false;
@@ -320,18 +380,25 @@
     return data;
   };
   // The reward RPC changes the village on the server. Preserve that new inventory.
-  window.finishExpeditionTutorial=async()=>{
+  window.recordExpeditionXP=async(road,claim)=>{
     const {data:row,error}=await table().select('save_data,updated_at').eq('user_id',owner).single();
     if(error)throw error;
     const village=row.save_data;
-    if(village.completedMissions?.includes('firstExpedition'))return true;
-    if(village.granaryTutorial!=='recoverTreasure')return false;
-    const save_data={...village,completedMissions:[...village.completedMissions,'firstExpedition'],granaryTutorial:'raidWon'};
+    const prior=village.expeditionClaims?.[road];
+    if(prior?.claim===claim)return prior;
+    const finished=village.granaryTutorial==='recoverTreasure'&&!village.completedMissions?.includes('firstExpedition');
+    const reward={claim,finished,xp:xpRewards[road]+(finished?xpRewards.mission:0)};
+    const save_data={...village,playerXP:savedXP(village)+reward.xp,
+      expeditionClaims:{...village.expeditionClaims,[road]:reward}};
+    if(finished){
+      save_data.completedMissions=[...village.completedMissions,'firstExpedition'];
+      save_data.granaryTutorial='raidWon';
+    }
     const updated_at=new Date(Math.max(Date.now(),Date.parse(row.updated_at)+1)).toISOString();
     const result=await table().update({save_data,updated_at}).eq('user_id',owner)
       .eq('updated_at',row.updated_at).select('updated_at').single();
     if(result.error)throw result.error;
-    return true;
+    return reward;
   };
   window.replayMission=async mission=>{
     if(conflict)return 'Another session saved changes. Reload to continue.';

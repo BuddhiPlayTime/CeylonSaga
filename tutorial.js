@@ -1,4 +1,67 @@
 let granaryTutorial='intro';
+const guideArrow=document.querySelector('#guideArrow');
+const guideSteps={
+  build:[1],wood:[3],stone:[4],house:[0],market:[7],barrack:[6],watchtower:[2],
+  assign:[1,'.tutorialAssign'],woodAssign:[3,'.tutorialAssign'],stoneAssign:[4,'.tutorialAssign'],
+  hire:[5,'#hireVillager'],upgradePalace:[5,'#upgradePalace'],
+  train:[6,'#trainSword'],oneTrained:[6,'#trainSword'],tradeOrder:[7,'#orderList button:enabled'],
+  recoverTreasure:[null,'#expeditions']
+};
+let guideTarget=null,guidePan=false;
+function guideNextClick(){
+  const step=guideSteps[granaryTutorial];
+  if(!step||scouting||raid||placement||kind!==null||!graphicsPanel.hidden||
+    !document.querySelector('#accountPanel').hidden||!document.querySelector('#story.tutorial:not([hidden]):not(.talking)'))return;
+  const [type,action]=step;
+  if(type===null)return document.querySelector(action);
+  const site=placed.find(s=>s.kind===type&&!s.builder);
+  if(action&&site){
+    if(selectedBuilding!==site)return site;
+    return document.querySelector(action);
+  }
+  if(placed.some(s=>s.kind===type&&s.builder))return;
+  if(selected&&!selected.soldier&&!selected.job&&!selected.work)
+    return document.querySelector('#build [data-kind="'+type+'"]');
+  return villagers.find(free);
+}
+function updateGuide(dt,manual){
+  const target=guideNextClick();
+  const changed=target!==guideTarget;
+  guideTarget=target;
+  if(!target){guideArrow.hidden=true;guidePan=false;return;}
+  const ui=target instanceof HTMLElement;
+  if(changed){
+    guidePan=!ui;
+    if(ui)target.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  let x,y;
+  if(ui){
+    const rect=target.getBoundingClientRect();
+    if(!rect.width||target.disabled){guideArrow.hidden=true;return;}
+    x=rect.left+rect.width/2;
+    y=rect.top-5;
+  }else{
+    const p=target.position||target;
+    if(manual||drag)guidePan=false;
+    if(guidePan){
+      const dx=T.MathUtils.clamp(p.x,-47,47)-focus.x;
+      const dz=T.MathUtils.clamp(p.z+span*.09,-47,47)-focus.z;
+      const fraction=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-7*dt);
+      move(dx*fraction,dz*fraction);
+      if(Math.hypot(dx,dz)<.06)guidePan=false;
+    }
+    const scale=innerHeight/span;
+    x=innerWidth/2+(p.x-focus.x)*scale;
+    y=innerHeight/2+((p.z-focus.z)*.8-(target.position?1.5:2.7))*scale;
+  }
+  if(x<0||x>innerWidth||y<0||y>innerHeight){guideArrow.hidden=true;return;}
+  guideArrow.style.left=x+'px';
+  guideArrow.style.top=Math.max(48,y)+'px';
+  if(changed||guideArrow.hidden){
+    guideArrow.hidden=false;
+    for(const animation of guideArrow.getAnimations())animation.currentTime=0;
+  }
+}
 
 function battlePreparationGoals(){
   const houseLimit=buildings[0].limits[2];
@@ -220,7 +283,7 @@ function startGranaryTutorial(){
 
   function begin(){
     if(stale())return;
-    if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||scouting||placement||drag||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden){
+    if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('#rankBoard').open||scouting||placement||drag||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden){
       tutorialTimer=setTimeout(begin,500);
       return;
     }
@@ -249,13 +312,13 @@ function startGranaryTutorial(){
     ]:commerce?[
       'මහානාග කුමරුනි, ගම්වැසියන් බඳවා ගැනීමටත් සෙබළුන් පුහුණු කිරීමටත් රන් කාසි අවශ්‍යයි. අපේ අතිරික්ත අස්වැන්නත් අමුද්‍රව්‍යත් වෙළෙඳුන්ට විකුණා රාජ භාණ්ඩාගාරයට ආදායමක් ලබාගන්න පුළුවන්.',
       'අපි මාගම වෙළෙඳපොළක් ඉදි කරමු. වෙළෙඳ කරත්තය එහි පැමිණෙන සෑම වාරයකම අලුත් ඇණවුමක් ලැබෙනවා. වෙළෙඳපොළ තෝරා බැලුවොත් අවශ්‍ය භාණ්ඩ ප්‍රමාණයත් ඒ වෙනුවෙන් ලැබෙන රන් කාසි ගණනත් දැකගන්න පුළුවන්.',
-      'ඇණවුමක් ඉටු කරන්න ලැබෙන්නේ මිනිත්තු දෙක තුනක් පමණයි. කාලය අවසන් වීමට පෙර “Send” බොත්තම ඔබා භාණ්ඩ යවන්න. එවිට අපට රන් කාසි ලැබෙනවා. සෙබළුන් දෙදෙනකු පුහුණු කරන්න රන් කාසි විස්සක් වෙන් කර තබමු.'
+      'ඇණවුමක් ඉටු කරන්න ලැබෙන්නේ මිනිත්තු දෙක තුනක් පමණයි. කාලය අවසන් වීමට පෙර භාණ්ඩ යවන්න. එවිට අපට රන් කාසි ලැබෙනවා. සෙබළුන් දෙදෙනකු පුහුණු කරන්න රන් කාසි විස්සක් වෙන් කර තබමු.'
     ]:tower?[
       'මහානාග කුමරුනි, අපේ සෙබළුන් දැන් සූදානම්. ඔවුන්ගේ ප්‍රධාන වගකීම රජ මාලිගය රැක ගැනීමයි. සතුරන් අතින් මාලිගය විනාශ වුණොත් අපට මුළු රාජ්‍යයම අහිමි වෙනවා.',
       'සතුරන් මාලිගයට ළඟා වීමට පෙර ඔවුන්ගේ පැමිණීම දැකගන්න අපට මුර කුලුනක් අවශ්‍යයි. ගම්වැසියකු තෝරාගෙන මාලිගයට පිවිසෙන මඟ දිස්වන තැනක මුර කුලුනක් ඉදි කිරීමට අණ දෙන්න.'
     ]:defense?[
       'මහානාග කුමරුනි, මාගම යළි ගොඩනැඟෙන මේ මොහොතේ අපේ ගම්වැසියන් සතුරු ප්‍රහාරවලින් රැකගන්න අපට සේනාවක් අවශ්‍යයි.',
-      'පළමුව සෙබළුන් පුහුණු කිරීමට හමුදා කඳවුරක් ඉදි කරමු. ඉන්පසු කඳවුර තෝරා “Train Swordsman” බොත්තම දෙවරක් ඔබා කඩු ශිල්පයට දක්ෂ සෙබළුන් දෙදෙනකු පුහුණු කරන්න.'
+      'පළමුව සෙබළුන් පුහුණු කිරීමට හමුදා කඳවුරක් ඉදි කරමු. ඉන්පසු කඩු ශිල්පයට දක්ෂ සෙබළුන් දෙදෙනකු පුහුණු කරන්න.'
     ]:housing?[
       population()>=populationLimit()
         ?'මහානාග කුමරුනි, දැන් මාගම ජනගහනය අපට නවාතැන් සැපයිය හැකි උපරිම සීමාවට ළඟා වෙලා. තවත් පිරිසක් මෙහි පදිංචියට කැඳවන්න නම් අපි අලුත් නිවාස ඉදි කළ යුතුයි.'
@@ -263,16 +326,15 @@ function startGranaryTutorial(){
       'දැනට වැඩක් පැවරී නැති ගම්වැසියකු තෝරාගෙන නිවසක් ඉදි කිරීමට අණ දෙන්න. අපි ඉදි කරන සෑම නිවසකින්ම තවත් පස්දෙනකුට නවාතැන් ලැබෙනවා.'
     ]:hiring?[
       'මහානාග කුමරුනි, අපේ ගම්වැසියන් දැන් ධාන්‍යාගාරයේත් දැව කඳවුරේත් ගල් කොරියේත් වැඩ කරනවා. මාගම තවදුරටත් ගොඩනඟන්න අපට තවත් අත් උදව් අවශ්‍යයි.',
-      'අපි තවත් ගම්වැසියන් දෙදෙනකු මාගමට කැඳවමු. රජ මාලිගය තෝරා “Hire Villager” බොත්තම ඔබන්න. එක් අයකු කැඳවීමට ආහාර ඒකක '+hireCost.Food+'ක් සහ රන් කාසි '+hireCost.Gold+'ක් වැය වෙනවා.'
+      'අපි තවත් ගම්වැසියන් දෙදෙනකු මාගමට කැඳවමු. රජ මාලිගය භාවිතා කර එය අපට සිදු කරගත හැකියි.'
     ]:stone?[
       'කුමරුනි, දැන් අපට දැව ලැබෙනවා. එහෙත් මාගම තවත් ගොඩනැගිලි ඉදි කරන්න නම් ඒවායේ අත්තිවාරම් සඳහා ගල් ද අවශ්‍යයි.',
-      'ගල් නිධියක් අසල ගල් කොරියක් ඉදි කරමු. ඉන්පසු ගල් කොරිය තෝරා “Assign” බොත්තම ඔබා ගම්වැසියකු එහි සේවයට පත් කරන්න. ඔහු ගල් කඩා කොරියට ගෙන ඒවි.'
+      'ගල් නිධියක් අසල ගල් කොරියක් ඉදි කරමු. ඉන්පසු ගම්වැසියකු එහි සේවයට පත් කරන්න. ඔහු ගල් කඩා කොරියට ගෙන ඒවි.'
     ]:wood?[
       'කුමරුනි, දැන් අපේ ගම්වැසියන්ට ආහාර සැපයීමට කටයුතු යොදා අවසන්. මාගම තවත් නිවාස හා ගොඩනැගිලි ඉදි කිරීමට අපට දැව අවශ්‍යයි.',
-      'වනාන්තරය අසල දැව කඳවුරක් ඉදි කරමු. ඉන්පසු කඳවුර තෝරා “Assign” බොත්තම ඔබා ගම්වැසියකු එහි සේවයට පත් කරන්න. ඔහු ගස් කපා දැව කඳවුරට ගෙන ඒවි.'
+      'වනාන්තරය අසල දැව කඳවුරක් ඉදි කරමු. ඉන්පසු ගම්වැසියකු එහි සේවයට පත් කරන්න. ඔහු ගස් කපා දැව කඳවුරට ගෙන ඒවි.'
     ]:staffing?[
-      'කුමරුනි, දැන් ධාන්‍යාගාරය සූදානම්. කුඹුරුවල අස්වැන්න නෙළා ධාන්‍යාගාරයට ගෙන එන්න අපි ගම්වැසියකු පත් කරමු.',
-      'පළමුව ධාන්‍යාගාරය තෝරන්න. ඉන්පසු හිස් සේවක ස්ථානයක් අසල ඇති “Assign” බොත්තම ඔබන්න. එවිට වෙනත් කාර්යයක නිරත නොවන ගම්වැසියකු එහි සේවයට එක් වේවි.'
+      'කුමරුනි, දැන් ධාන්‍යාගාරය සූදානම්. කුඹුරුවල අස්වැන්න නෙළා ධාන්‍යාගාරයට ගෙන එන්න අපි ගම්වැසියකු පත් කරමු.'
     ]:[
       'කුමරුනි, මාගම යළි ගොඩනැඟීමට නම් අපි මුලින්ම ජනතාවට ආහාර සපයන්න ඕනෑ. අස්වැන්න සුරක්ෂිතව තබාගන්න අපි ධාන්‍යාගාරයක් ඉදි කරමු.',
       'ගම්වැසියකු තෝරාගෙන ධාන්‍යාගාරය ඉදි කිරීමට අණ දෙන්න. එය ඉදි කළ පසු ඔහු ඒ අවට කුඹුරු අස්වද්දාවි.'
@@ -479,7 +541,7 @@ function raidApproach(start,palace){
 function scheduleRaid(){
   setTimeout(function begin(){
     if(raid||!missionActive(granaryTutorial)||!['towerBuilt','raid','raidLost'].includes(granaryTutorial))return;
-    if(document.querySelector('#journey').open||scouting||drag||placement||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden)
+    if(document.querySelector('#journey').open||document.querySelector('#rankBoard').open||scouting||drag||placement||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden)
       return setTimeout(begin,500);
     const story=document.querySelector('#story'),main=story.parentElement;
     const palace=placed.find(b=>b.kind===palaceKind);
@@ -520,7 +582,7 @@ function raidBriefing(lost){
   chapterSpeech.hidden=false;
   const next=chapterSpeech.querySelector('button');
   const lines=lost?['කුමරුනි, රජ මාලිගය සතුරන් අතට පත් වුණා. අපේ සෙබළුන් මුර කුලුන අසල රඳවාගෙන යළි උත්සාහ කරමු.']:[
-    'කුමරුනි, සතුරු සෙබළුන් දෙදෙනෙක් රජ මාලිගයට පහර දෙන්න එනවා! අපේ කඩු සෙබළුන් තෝරා සතුරකු මත දකුණු මූසික බොත්තම ඔබා පහර දෙන්න.',
+    'කුමරුනි, සතුරු සෙබළුන් දෙදෙනෙක් රජ මාලිගයට පහර දෙන්න එනවා! අපේ කඩු සෙබළුන් භාවිතා කර ඔවුන්ට පහර දෙන්න.',
     'සතුරන් අපේ සෙබළුන් පසුපස එන විට ඔවුන් මුර කුලුන අසලට කැඳවාගෙන එන්න. එවිට කුලුනේ දුනුවායනුත් ඔවුන්ට පහර දේවි. රජ මාලිගය රැකගත යුතුමයි!'
   ];
   function speak(){
@@ -544,7 +606,7 @@ function launchRaid(saved){
   const {entry,second,foes,story,palace}=raid;
   granaryTutorial='raid';
   for(const p of saved?.length?saved:[entry,second]){
-    const foe=spawnSwordsman(p.x,p.z);
+    const foe=spawnForestEnemy(p.x,p.z);
     foe.raidVisitor=true;
     foe.hp=p.hp??120;
     foe.ring.material.color.setHex(0xff3020);
@@ -718,7 +780,8 @@ function advanceRaid(dt){
   for(const f of [...foes]){
     f.label.value=Math.max(0,f.hp);
     if(f.hp<=0){
-      removeVisitor(f);
+      f.label.remove();
+      fallForestEnemy(f,removeVisitor);
       foes.splice(foes.indexOf(f),1);
       for(const unit of soldiers){
         if(unit.raidTarget===f||unit.pursuing===f){

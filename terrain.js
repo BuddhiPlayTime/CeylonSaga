@@ -59,7 +59,7 @@ function createRivers(scene){
 // Bake the terrain once. The same path mask keeps grass off the roads.
 const tradeRoad=[[-51,-15],[-19,-6],[-4,4],[13,8],[56,34]];
 const villageRoad=[[-60,45],[-20,16],[-4,4],[6,-3],[13,-21],[20,-65]];
-function createTerrain(scene,missionRoad=null){
+function createTerrain(scene,missionRoad=null,roadRadius=2.5){
   const longPass=missionRoad && missionRoad.at(-1)[1]>450;
   // Fit the full pass and camera margins in a 4096-pixel texture.
   const size=longPass?336:missionRoad?512:2048;
@@ -99,7 +99,7 @@ function createTerrain(scene,missionRoad=null){
     }
   }
   if(missionRoad){
-    trail(missionRoad,2.5);
+    trail(missionRoad,roadRadius);
   }else{
     trail(villageRoad,2.1);
     trail(tradeRoad,1.42);

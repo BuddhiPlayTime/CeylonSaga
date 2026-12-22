@@ -20,6 +20,7 @@ as $scout$
   select jsonb_build_object(
     'token',token,
     'ownerName',owner_name,
+    'playerXP',village->'playerXP',
     'removed',village->'removed',
     'deposits',village->'deposits',
     'sites',(select jsonb_agg(jsonb_build_object(

@@ -40,6 +40,17 @@ function startPrologue(complete,trip=null){
   const spawnZ=bridgeZ+(trip?(serpentPass?500:350):330);
   const ambushZ=(spawnZ+bridgeZ)/2;
   const south=spawnZ+19;
+  function expeditionSlots(army){
+    const xs=army.map(u=>u.x),zs=army.map(u=>u.z);
+    const cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2;
+    const compact=army.every((u,i)=>Math.abs(u.x-cx)<=4&&Math.abs(u.z-cz)<=4&&
+      army.slice(0,i).every(v=>Math.hypot(u.x-v.x,u.z-v.z)>=.9));
+    return compact?army.map(u=>({x:u.x-cx,z:u.z-cz})):villageSlots(army.length).slice(0,army.length);
+  }
+  const slots=trip?expeditionSlots(trip.army):[];
+  const halfWidth=trip?Math.max(3,...slots.map(p=>Math.abs(p.x)+1),
+    ...villageSlots(trip.count).slice(0,trip.count).map(p=>Math.abs(p.x)+1)):2.5;
+  const trailWidth=trip?Math.max(halfWidth,...slots.map(p=>Math.abs(p.x)+1+Math.abs(p.z)*(serpentPass?.81:.31))):2.5;
   const palace=models[palaceKind].clone();
   palace.position.set(0,.08,-37);
   palace.visible=!trip;
@@ -48,7 +59,7 @@ function startPrologue(complete,trip=null){
   let palaceRevealed=false;
   const road=[];
   for(let z=forestTrail?bridgeZ:-48;z<=south;z+=3)road.push([roadX(z),z]);
-  createTerrain(terrain,road);
+  createTerrain(terrain,road,trailWidth);
   world.add(terrain);
   const foliage=new T.Group();
   const missionTrees=[];
@@ -92,7 +103,7 @@ function startPrologue(complete,trip=null){
   const objective=document.querySelector('#objective');
   const followRange=7;
   let escorting=false,waiting=false,arrived=false;
-  const crossing=forestTrail?null:createPrologueCrossing(world,bridgeZ,shapes,materials);
+  const crossing=forestTrail?null:createPrologueCrossing(world,bridgeZ,shapes,materials,Math.max(1,halfWidth/3));
   const guide=trip?new T.Group():createStandingCharacter(abhayaAsset,abhayaTextures);
   guide.position.z=bridgeZ;
   guide.ring=part(guide,new T.RingGeometry(.82,.94,40),0xffd066,0,.08,0,1,1,1);
@@ -100,11 +111,11 @@ function startPrologue(complete,trip=null){
   guide.speed=2.3;
   let guideVelocity=0;
   function roadX(z){
-    if(trip)return (trip.road==='pass'?6*Math.sin((z-bridgeZ)*.135):4*Math.sin((z-bridgeZ)*.076))*Math.min(1,Math.abs(z-bridgeZ)/9);
+    if(trip)return (trip.road==='pass'?6*Math.sin((z-bridgeZ)*.135):4*Math.sin((z-bridgeZ)*.076))*T.MathUtils.smoothstep(Math.abs(z-bridgeZ),6,18);
     return 3*Math.sin(z*.16)*Math.min(1,Math.abs(z-bridgeZ)/10,Math.abs(z-entranceZ)/6);
   }
   function bridgeLimit(z){
-    if(forestTrail)return Math.min(10,3.5+Math.abs(z-bridgeZ));
+    if(trip)return Math.min(11,halfWidth+Math.max(0,Math.abs(z-bridgeZ)-6));
     return Math.min(trip?11:7,2.8+Math.max(0,Math.abs(z-bridgeZ)-6));
   }
   if(!trip)world.add(guide);
@@ -158,7 +169,7 @@ function startPrologue(complete,trip=null){
   const company=new T.Group();
   world.add(company);
 
-  const formation=trip?Array.from({length:trip.count},(_,i)=>[(i%5-(Math.min(5,trip.count)-1)/2)*2.3,3-Math.floor(i/5)*2.2]):[[-2,2],[2,2],[0,3.6]];
+  const formation=trip?slots.map(p=>[roadX(spawnZ)+p.x,p.z]):[[-2,2],[2,2],[0,3.6]];
   const escort=formation.map(([x,z],index)=>{
     const unit=spawnVillager(x,z+spawnZ,true,trip?.army[index]?.archer===true);
     company.add(unit,unit.marker);
@@ -205,7 +216,18 @@ function startPrologue(complete,trip=null){
   function placePack(){
     wolves.forEach((wolf,i)=>wolf.position.set(i%2?5:-5,0,ambushZ-Math.floor(i/2)*3));
   }
-  if(!trip)placePack();
+  function forestFighter(ranger=false){
+    const enemy=spawnForestEnemy(0,0,ranger);
+    scene.remove(enemy.marker);
+    world.add(enemy);
+    enemy.ring.visible=true;
+    enemy.ring.material.color.setHex(0xe63e28);
+    return enemy;
+  }
+  if(!trip){
+    wolves.push(forestFighter());
+    placePack();
+  }
   else{
     wolves.length=0;
     const camps=trip.road==='pass'?[437,367,324,178,95,48]:[285,135];
@@ -214,13 +236,7 @@ function startPrologue(complete,trip=null){
       const count=serpentPass?(index===2?4:3):2;
       for(let i=0;i<count;i++){
         const bandit=serpentPass?(index%2===1||index===2||i%2===1):index===1;
-        const enemy=bandit?spawnSwordsman(0,0):spawnWolf(i%2?1:-1);
-        if(bandit){
-          scene.remove(enemy.marker);
-          world.add(enemy);
-          enemy.ring.visible=true;
-          enemy.ring.material.color.setHex(0xe63e28);
-        }
+        const enemy=bandit?forestFighter():spawnWolf(i%2?1:-1);
         enemy.position.set(roadX(z)+(i-(count-1)/2)*2.5,0,z);
         wolves.push(enemy);
       }
@@ -232,19 +248,12 @@ function startPrologue(complete,trip=null){
     for(const distance of [150,300]){
       const z=spawnZ-distance;
       const ranger=distance===300;
-      const boss=ranger?spawnSwordsman(0,0):spawnWolf(-1);
+      const boss=ranger?forestFighter(true):spawnWolf(-1);
       boss.bossName=ranger?'Forest Ranger':'Wolf Boss';
       boss.position.set(roadX(z),0,z);
       boss.scale.setScalar(ranger?1.35:1.85);
       if(ranger){
-        scene.remove(boss.marker);
-        world.add(boss);
-        boss.traverse(m=>{
-          if(m.isSkinnedMesh){
-            m.material=m.material.clone();
-            m.material.color.setHex(0x84c977);
-          }
-        });
+        boss.ring.material.color.setHex(0xffaa33);
         boss.arrow=part(world,new T.ConeGeometry(.1,1.4,6),0xffcb59,0,0,0,1,1,1);
         boss.arrow.visible=false;
       }
@@ -359,6 +368,7 @@ function startPrologue(complete,trip=null){
     }
   }
   const fighters=[...units,...wolves];
+  const expeditionArmy=new Set(trip?units:[]);
   for(const actor of [guide,...fighters])actor.traverse(mesh=>{
     if(mesh.isMesh&&mesh.geometry.type!=='RingGeometry'&&(mesh.isSkinnedMesh||wolves.includes(actor)))mesh.castShadow=true;
   });
@@ -429,6 +439,10 @@ function startPrologue(complete,trip=null){
       for(let i=0;i<alive.length;i++){
         for(let j=i+1;j<alive.length;j++){
           const a=alive[i],b=alive[j];
+          // Village formation slots are closer than melee separation. Only
+          // push two allies apart while both are actively engaging enemies.
+          if(expeditionArmy.has(a)&&expeditionArmy.has(b)&&
+            (!a.engaging||!b.engaging))continue;
           const delta=b.position.clone().sub(a.position);
           const distance=delta.length();
           const overlap=(a===horse||b===horse?2.1:1.65)-distance;
@@ -445,6 +459,10 @@ function startPrologue(complete,trip=null){
     }
   }
   const flights=[];
+  function defeatActor(actor){
+    if(actor.forestEnemy)fallForestEnemy(actor,u=>{u.visible=false;});
+    else actor.visible=false;
+  }
   function advanceArrows(dt){
     for(let i=flights.length-1;i>=0;i--){
       const {arrow,target}=flights[i];
@@ -452,7 +470,7 @@ function startPrologue(complete,trip=null){
       dir.y+=target.bossName?2:1;
       if(!target.hp||dir.length()<=dt*26){
         target.hp=Math.max(0,target.hp-17);
-        if(!target.hp)target.visible=false;
+        if(!target.hp)defeatActor(target);
         world.remove(arrow);
         flights.splice(i,1);
       }else{
@@ -510,7 +528,7 @@ function startPrologue(complete,trip=null){
       if(actor===horse)actor.windingUp=false;
       actor.cooldown=beast ? 1.2 : actor===horse ? .63 : .95;
       enemy.hp=Math.max(0,enemy.hp-(actor.serpent?(actor.king?23:18):actor.bossName?13:beast?(serpentPass?12:9):19));
-      if(!enemy.hp)enemy.visible=false;
+      if(!enemy.hp)defeatActor(enemy);
     }
     if(actor.serpent)actor.sway();
     else if(beast&&actor.soldier){
@@ -550,7 +568,7 @@ function startPrologue(complete,trip=null){
               arrow.position.addScaledVector(delta,dt*22);
             }
           }
-          if(near.range>3){
+          if(enemy.archer||near.range>3){
             enemy.cooldown=Math.max(0,enemy.cooldown-dt);
             enemy.route.length=0;
             if(near.range<11){
@@ -577,6 +595,7 @@ function startPrologue(complete,trip=null){
     }
     if(packDefeated)return;
     if(!fighting){
+      for(const enemy of wolves)if(enemy.soldier)animateUnit(enemy,dt);
       if(!units.some(unit=>unit.position.z<=ambushZ+8))return;
       fighting=true;
 
@@ -600,6 +619,13 @@ function startPrologue(complete,trip=null){
       units.forEach((unit,i)=>unit.position.set((i%2-.5)*2.5,0,center+Math.floor(i/2)*3));
       placePack();
       for(const actor of fighters){
+        if(actor.forestEnemy){
+          actor.motion=null;
+          actor.attack=null;
+          actor.ring.visible=true;
+          actor.route.length=0;
+          animateUnit(actor,0);
+        }
         actor.visible=true;
         actor.hp=actor.maxHp;
         actor.cooldown=0;
@@ -608,11 +634,11 @@ function startPrologue(complete,trip=null){
         actor.movingAway=false;
         actor.holdGround=false;
       }
-      objective.textContent='Regroup and defeat the wolves';
+      objective.textContent='Regroup and defeat the ambush';
       return;
     }
     const defeated=wolves.filter(wolf=>!wolf.hp).length;
-    const goal='Defeat the wolf pack · '+defeated+' / '+wolves.length;
+    const goal='Defeat the wolves and raider · '+defeated+' / '+wolves.length;
     if(objective.textContent!==goal)objective.textContent=goal;
     if(defeated===wolves.length){
       fighting=false;
@@ -663,7 +689,7 @@ function startPrologue(complete,trip=null){
   fog.height=(south+48)*10;
   const mask=fog.getContext('2d');
   const screen=mist.getContext('2d');
-  let scale,centerX=0,center=spawnZ-3,step=-1,last=performance.now(),travel=0;
+  let scale,centerX=trip?roadX(spawnZ):0,center=spawnZ-3,step=-1,last=performance.now(),travel=0;
   function reveal(point,radius=115){
     const x=240+point.x*10,y=480+point.z*10;
     const gradient=mask.createRadialGradient(x,y,radius*.65,x,y,radius);
@@ -691,6 +717,15 @@ function startPrologue(complete,trip=null){
   function command(x,z,march=false){
     if(step>=0||!chosen.length)return;
     if(trip)chosen=chosen.filter(u=>u.hp);
+    const offsets=trip?(chosen.length===units.length?chosen.map(u=>slots[units.indexOf(u)]):
+      villageSlots(chosen.length).slice(0,chosen.length)):[];
+    const marchGroup=trip&&march?{z:Math.max(...chosen.map((u,i)=>u.position.z-offsets[i].z)),frame:-1}:null;
+    if(trip&&chosen.length){
+      const front=Math.min(...offsets.map(p=>p.z)),back=Math.max(...offsets.map(p=>p.z));
+      z=T.MathUtils.clamp(z,bridgeZ-front,spawnZ+6-back);
+      const room=Math.min(...offsets.map(p=>bridgeLimit(z+p.z)-Math.abs(p.x)));
+      x=T.MathUtils.clamp(x,-room,room);
+    }
     chosen.forEach((unit,i)=>{
       unit.marching=march;
       unit.attackOrder=null;
@@ -698,6 +733,12 @@ function startPrologue(complete,trip=null){
         disengage(unit);
         unit.movingAway=!march;
         unit.holdGround=!trip;
+      }
+      if(trip){
+        unit.marchGroup=marchGroup;
+        unit.slotOffset=offsets[i];
+        targets.set(unit,new T.Vector3(x+offsets[i].x,0,z+offsets[i].z));
+        return;
       }
       const dx=chosen.length===1 ? 0 : (i%2-.5)*2.5;
       const endZ=T.MathUtils.clamp(z+Math.floor(i/2)*2.5,escorting?entranceZ:bridgeZ,spawnZ+6);
@@ -811,16 +852,15 @@ function startPrologue(complete,trip=null){
   const voiceFolders={
     "Chief Abhaya": "අභය කුමරු (Jack)",
     "Prince MahaNaga": "මහානාග කුමරු (Adam)",
-    "Minister Tissa": "තිස්ස අමාත්‍ය (Benson)",
+    "Minister Tissa": "තිස්ස අමාත්‍ය (Derek)",
     "General Sumitta": "සුමිත්ත සෙන්පති (Alan)"
 };
-  const welcomeClips=[1,2,3,4];
-  // Two consecutive MahaNaga pages precede Abhaya's recording 13.
-  const councilClips=[5,6,7,8,9,10,11,12,null,13,14,15,16,17,18,19,20,21,22,23,24];
+  // The four bridge lines and the council share one continuous recording sequence.
+  const firstCouncilClip=5;
   const voice=new Audio();
   function playArrivalVoice(speaker,number){
     if(!number)return;
-    voice.src='Story/Chapter/Prologue_TheArrival/Voice/'+encodeURIComponent(voiceFolders[speaker])+'/'+number+'.mp3';
+    voice.src='Story/Chapter/Prologue_TheArrival/Voice/'+encodeURIComponent(voiceFolders[speaker])+'/'+number+'.mp3?v=arrival-2';
     voice.play().catch(error=>{
       if(error.name!=='AbortError')console.warn('Arrival voice',number,error);
     });
@@ -893,7 +933,7 @@ function startPrologue(complete,trip=null){
     const [speaker]=lines[step];
     if(council)council.highlight(speaker);
     showChapterLine(...lines[step]);
-    playArrivalVoice(speaker,(council?councilClips:welcomeClips)[step]);
+    playArrivalVoice(speaker,step+(council?firstCouncilClip:1));
     next.textContent=step<lines.length-1?'Continue':council?'Enter village':'Follow Abhaya';
     next.focus();
   }
@@ -920,19 +960,27 @@ function startPrologue(complete,trip=null){
         }
         continue;
       }
+      unit.engaging=false;
       if(fighting&&!unit.movingAway){
         if(!unit.attackOrder?.hp)unit.attackOrder=null;
         const enemy=unit.attackOrder||(unit.opponent?.hp?unit.opponent:nearest(unit,wolves).enemy);
         const engageRange=unit.holdGround ? (unit===horse?2.7:2.2) : 11;
         if(enemy&&(unit.attackOrder||unit.position.distanceTo(enemy.position)<engageRange)){
+          unit.engaging=true;
           fight(unit,enemy,dt);
           continue;
         }
       }
-      if(trip&&unit.marching){
-        const z=Math.max(bridgeZ,unit.position.z-3);
-        const lane=(units.indexOf(unit)%3-1)*1.8*Math.min(1,(z-bridgeZ)/8);
-        targets.set(unit,new T.Vector3(roadX(z)+lane,0,z));
+      if(trip&&unit.marching&&unit.marchGroup){
+        const group=unit.marchGroup,slot=unit.slotOffset;
+        if(group.frame!==now){
+          group.frame=now;
+          const rear=Math.max(...units.filter(u=>u.hp&&u.marching&&u.marchGroup===group)
+            .map(u=>u.position.z-u.slotOffset.z));
+          group.z=Math.max(bridgeZ-4,rear-2,group.z-dt*(serpentPass?3.7:4.6));
+        }
+        const z=Math.max(bridgeZ,group.z+slot.z);
+        targets.set(unit,new T.Vector3(roadX(group.z)+slot.x,0,z));
       }
       const target=targets.get(unit);
       if(target){

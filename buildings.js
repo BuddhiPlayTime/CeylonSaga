@@ -201,6 +201,7 @@ upgradeSite.onclick=()=>{
   if(!canImprove(site))return;
   for(const [resource,amount] of Object.entries(costs[site.kind]))supplies[resource]-=amount;
   site.level=2;
+  earnXP('upgrade');
   const upgraded=buildingModel(site.kind,site.level);
   if(upgraded!==models[site.kind]){
     site.model.clear().add(upgraded.children[0].clone());
@@ -473,6 +474,7 @@ upgradePalace.onclick=()=>{
   if(!canUpgradePalace(site))return;
   for(const [resource,cost] of Object.entries(palaceUpgradeCost))supplies[resource]-=cost;
   site.level=2;
+  earnXP('palace');
   document.querySelector('#buildingName').textContent=site.name+' · Lv. '+site.level;
   updateStock();
   updateBuildingPanel();
@@ -513,6 +515,7 @@ hireButton.onclick=()=>{
   const unit=spawnVillager(spot.x,spot.z);
   unit.rotation.y=site.model.rotation.y;
   villagers.push(unit);
+  earnXP('villager');
   supplies.Food-=hireCost.Food;
   supplies.Gold-=hireCost.Gold;
   updateHireQuest();
@@ -546,6 +549,7 @@ function trainUnit(archer){
     const unit=spawnSwordsman(spot.x,spot.z,archer);
     unit.rotation.y=site.model.rotation.y;
     soldiers.push(unit);
+    earnXP('soldier');
     supplies.Food-=archer?30:25;
     supplies.Gold-=archer?15:10;
     updateArmyQuest();

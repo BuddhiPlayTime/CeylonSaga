@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tales Of Lanka</title>
-  <link rel="stylesheet" href="style.css?v=online-1">
+  <link rel="stylesheet" href="style.css?v=guide-1">
 </head>
 <body>
   <div id="loginGate">
@@ -40,6 +40,12 @@
     </section>
   </div>
   <main hidden>
+    <div id="guideArrow" aria-hidden="true" hidden>
+      <svg viewBox="0 0 40 46" width="40" height="46">
+        <path d="M12 3H28V21H37L20 43 3 21H12Z" fill="#ffc341" stroke="#44280b" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M16 7H24V25H29L20 36 11 25H16Z" fill="#fff2ad"/>
+      </svg>
+    </div>
     <section id="story" hidden>
       <canvas id="mist"></canvas>
       <section class="mission" aria-labelledby="missionTitle">
@@ -131,6 +137,21 @@
     <button id="campaignButton" aria-label="Campaign" aria-haspopup="dialog" aria-controls="campaignBook">
       <svg viewBox="0 0 24 20" width="21" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5Q7 1 1 3v14q6-2 11 1 5-3 11-1V3q-6-2-11 2v13M4 7l5 1M4 11l5 1M20 7l-5 1M20 11l-5 1"/></svg>
     </button>
+    <button id="rankButton" aria-label="Global rankings" aria-haspopup="dialog" aria-controls="rankBoard">
+      <svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 7H3q0 10 10 10M23 7h6q0 10-10 10M16 19v6M10 28h12l-2-3h-8z"/>
+        <path fill="#e5ac48" d="M8 4h16q0 15-8 16Q8 19 8 4Z"/>
+        <path fill="#69441a" stroke="none" d="m16 6 1.4 3 3.3.4-2.4 2.3.6 3.3-2.9-1.6-2.9 1.6.6-3.3-2.4-2.3 3.3-.4Z"/>
+      </svg>
+    </button>
+    <dialog id="rankBoard" aria-labelledby="rankTitle">
+      <form method="dialog"><button aria-label="Close rankings">×</button></form>
+      <div class="chapterLabel">Tales of Lanka</div>
+      <h2 id="rankTitle">Global Rankings</h2>
+      <div id="rankSummary" role="status"></div>
+      <ol id="rankRows"></ol>
+      <footer><button id="rankPrev">Previous</button><button id="rankMine">My rank</button><button id="rankNext">Next</button></footer>
+    </dialog>
     <dialog id="campaignBook" aria-labelledby="bookTitle">
       <form method="dialog"><button aria-label="Close campaign book">×</button></form>
       <div class="chapterLabel">Tales of Lanka</div>
@@ -143,11 +164,16 @@
     </dialog>
     <button id="exitReplay" hidden>Exit replay</button>
     <button id="accountButton" aria-label="Account" title="Account" aria-controls="accountPanel" aria-expanded="false"><span class="royalPortrait"><img src="Story/Chapter/Prologue_TheArrival/MahaNaga_Dialogue_2.png" alt=""></span>
-      <span class="playerDetails"><bdi id="playerDisplayName"></bdi><small>Level 1</small></span>
+      <span class="playerDetails"><bdi id="playerDisplayName"></bdi><small id="playerLevel">Level 1</small></span>
     </button>
     <section id="accountPanel" hidden>
       <h2>Account</h2>
       <bdi id="accountName"></bdi>
+      <div id="xpPanel">
+        <strong id="xpLevel"></strong><span id="xpAmount"></span>
+        <progress id="xpBar" aria-label="Experience toward next level" max="100" value="0"></progress>
+        <small id="xpRemaining"></small>
+      </div>
       <p id="accountEmailDisplay"></p>
       <p id="cloudStatus" role="status" aria-live="polite"></p>
       <div id="accountActions">
@@ -246,7 +272,7 @@
   </main>
   <template id="gameScripts">
   <script src="build/three.min.js"></script>
-  <script src="terrain.js?v=visitor-1"></script>
+  <script src="terrain.js?v=formation-1"></script>
   <script src="build/trees.js"></script>
   <script src="forest.js?v=campaign-4"></script>
   <script src="build/villager.js"></script>
@@ -255,6 +281,8 @@
   <script src="build/sword.js"></script>
   <script src="build/archer.js"></script>
   <script src="build/motion.js"></script>
+  <script src="build/forest-enemy.js?v=1"></script>
+  <script src="build/forest-motion.js?v=1"></script>
   <script src="build/abhaya.js"></script>
   <script src="build/abhaya-textures.js"></script>
   <script src="build/story-motion.js"></script>
@@ -264,9 +292,9 @@
   <script src="build/horse.js"></script>
   <script src="build/mahanaga.js"></script>
   <script src="mounted.js?v=campaign-4"></script>
-  <script src="villagers.js?v=stall-1"></script>
+  <script src="villagers.js?v=formation-1"></script>
   <script src="paddies.js?v=rice-2"></script>
-  <script src="buildings.js?v=growth-1"></script>
+  <script src="buildings.js?v=xp-1"></script>
   <script src="build/granary.js"></script>
   <script src="build/granary2.js"></script>
   <script src="granary.js?v=campaign-4"></script>
@@ -285,15 +313,15 @@
   <script src="build/barrack2.js"></script>
   <script src="build/market2.js?v=1"></script>
   <script src="build/market1.js?v=1"></script>
-  <script src="game.js?v=market-lvl2-1"></script>
+  <script src="game.js?v=guide-1"></script>
   <script src="market.js?v=visitor-1"></script>
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=nanda-1"></script>
-  <script src="crossing.js?v=campaign-4"></script>
-  <script src="prologue.js?v=arrival-voice-1"></script>
-  <script src="tutorial.js?v=battle-2"></script>
-  <script src="saves.js?v=book-tabs-3"></script>
-  <script src="scout.js?v=oxcart-1"></script>
+  <script src="crossing.js?v=formation-1"></script>
+  <script src="prologue.js?v=formation-2"></script>
+  <script src="tutorial.js?v=forest-motion-1"></script>
+  <script src="saves.js?v=xp-1"></script>
+  <script src="scout.js?v=xp-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js?v=campaign-4"></script>
@@ -314,6 +342,6 @@
     })();
   </script>
   <script src="music.js?v=campaign-4"></script>
-  <script src="cloud-save.js?v=online-1"></script>
+  <script src="cloud-save.js?v=local-missions-1"></script>
 </body>
 </html>

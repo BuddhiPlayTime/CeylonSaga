@@ -1,10 +1,37 @@
 const saveKey='TalesOfLanka.save.v1';
+const xpRewards={place:15,upgrade:30,palace:60,villager:5,soldier:10,mission:75,forest:50,pass:90};
+let playerXP=0,expeditionClaims={};
+function savedXP(data){
+  if(Number.isSafeInteger(data?.playerXP)&&data.playerXP>=0)return data.playerXP;
+  return completedMissions.size*xpRewards.mission;
+}
+function xpProgress(total){
+  // Completing n levels costs 100n + 25n(n-1).
+  const n=Math.floor((Math.sqrt(9+total/6.25)-3)/2);
+  return {level:n+1,current:total-25*n*(n+3),needed:100+50*n};
+}
+function displayXP(){
+  const {level,current,needed}=xpProgress(playerXP);
+  document.querySelector('#playerLevel').textContent='Level '+level;
+  document.querySelector('#xpLevel').textContent='Level '+level;
+  document.querySelector('#xpAmount').textContent=current+' / '+needed+' XP';
+  const bar=document.querySelector('#xpBar');
+  bar.max=needed;
+  bar.value=current;
+  document.querySelector('#xpRemaining').textContent=(needed-current)+' XP to level '+(level+1);
+}
+function earnXP(action){
+  if(!savesReady||scouting||raidReplayActive)return;
+  playerXP+=xpRewards[action];
+  displayXP();
+}
 function sources(site){
   return site.fields||(site.resource==='Stone'?stones:trees);
 }
 function snapshot(){
   return {
     renewal:structuredClone(renewal),
+    playerXP,expeditionClaims,
     trader:traderState(),
     version:1,resources:{...supplies},camera:[focus.x,focus.z,span],
     removed:trees.flatMap((tree,i)=>tree.cleared?[i]:[]),
@@ -185,6 +212,7 @@ function completeMission(){
   const mission=nextMission();
   if(!mission?.steps.includes(granaryTutorial))return;
   completedMissions.add(mission.id);
+  earnXP('mission');
   granaryTutorial=resumeMission();
   refreshCampaignNotice();
 }
@@ -194,6 +222,9 @@ function saveGame(){
 async function startGame(data){
 
   loadCampaign(data);
+  playerXP=savedXP(data);
+  expeditionClaims=data?.expeditionClaims??{};
+  displayXP();
   const arrived=completedMissions.has('arrival');
   const url=new URL(location.href);
   const replay=url.searchParams.get('replay');
@@ -224,6 +255,8 @@ async function startGame(data){
   if(arrived)startVillage(data);
   else startPrologue(()=>{
     completedMissions.add('arrival');
+    playerXP+=xpRewards.mission;
+    displayXP();
     startVillage(data);
   });
 }
@@ -493,10 +526,9 @@ function beginExpedition(data,road){
       journeyInfo.textContent='Collecting treasure…';
       try{
         const loot=await bankTreasure(road,claim);
-        const finished=loot&&data.granaryTutorial==='recoverTreasure'&&nextMission()?.id==='firstExpedition'
-          &&await finishExpeditionTutorial();
+        const reward=loot&&await recordExpeditionXP(road,claim);
         journeyInfo.textContent=loot?Object.entries(loot).map(([key,n])=>'+'+n+' '+key).join(' · ')+' · Route cooldown: 1 hour':'This route is already on cooldown.';
-        if(finished)journeyInfo.textContent+=' · Beyond Magama complete';
+        if(reward)journeyInfo.textContent+=' · +'+reward.xp+' XP'+(reward.finished?' · Beyond Magama complete':'');
         leaveJourney.textContent='Return home';
         leaveJourney.onclick=()=>location.reload();
       }catch{
