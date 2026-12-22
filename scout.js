@@ -11,7 +11,7 @@ function scoutNotice(message){
 }
 function setScoutMode(enabled){
   scouting=enabled;
-  cart.visible=!enabled;
+  cart.visible=!enabled&&!trip.bankWait;
   document.querySelector('main').classList.toggle('scouting',enabled);
   scoutBar.hidden=!enabled;
   edgePointer=null;

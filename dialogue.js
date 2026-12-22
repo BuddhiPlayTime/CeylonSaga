@@ -1,5 +1,9 @@
 const chapterSpeech=document.querySelector('#speech');
 const chapterPortraits=new Map([
+  ['Nanda',{
+    image:document.querySelector('#nandaPortrait'),
+    src:'Story/Chapter/Expedition_Tutorial/Nanda_Dialogue.png'
+  }],
   ['Chief Abhaya',{
     image:chapterSpeech.querySelector('img'),
     src:'Story/Chapter/Prologue_TheArrival/Chief_Upper_Dialogue_1.png?v=4'

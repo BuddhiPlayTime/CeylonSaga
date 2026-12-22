@@ -257,9 +257,26 @@ const barrackKind=6;
 const palaceKind=buildings.findIndex(b=>b.startingOnly);
 const models=buildings.map(()=>new T.Group());
 models[0].add(createHouse());
-let upgradedHouse,upgradedCamp,upgradedQuarry;
+let upgradedHouse,upgradedCamp,upgradedQuarry,upgradedBarrack,upgradedGranary,upgradedMarket;
 function buildingModel(kind,level=1){
   if(level!==2)return models[kind];
+  if(kind===marketKind)return upgradedMarket??=new T.Group().add(texturedBuilding(market2Asset,'Marketplace_Lvl2'));
+  if(kind===1){
+    if(!upgradedGranary){
+      const model=texturedBuilding(granary2Asset,'Granary_Lvl2');
+      model.rotation.y+=Math.PI/2;
+      upgradedGranary=new T.Group().add(model);
+    }
+    return upgradedGranary;
+  }
+  if(kind===barrackKind){
+    if(!upgradedBarrack){
+      const model=texturedBuilding(barrack2Asset,'Barrack_Lvl2');
+      model.rotation.y+=Math.PI/2;
+      upgradedBarrack=new T.Group().add(model);
+    }
+    return upgradedBarrack;
+  }
   if(kind===0)return upgradedHouse??=new T.Group().add(createHouse(house2Asset));
   if(kind===4)return upgradedQuarry??=new T.Group().add(createStoneQuarry(2));
   if(kind===3){
@@ -280,7 +297,7 @@ models[2].add(createWatchtower());
 models[3].add(createLumberCamp());
 
 models[4].add(createStoneQuarry());
-models[marketKind].add(texturedBuilding(marketAsset,'Marketplace'));
+models[marketKind].add(texturedBuilding(market1Asset,'Marketplace_Lvl1'));
 models[barrackKind].add(texturedBuilding(barrackAsset,'Barrack'));
 models[palaceKind].add(texturedBuilding(royalPalaceAsset,'RoyalPalace'));
 
@@ -342,7 +359,8 @@ function resourceCounter(name){
   return item;
 }
 const populationDisplay=resourceCounter('Population');
-function populationLimit(){return 5+placed.reduce((n,s)=>n+(s.kind===0&&!s.builder?(s.level===2?8:5):0),0);}
+const palaceCapacity=5,houseCapacity={1:5,2:8};
+function populationLimit(){return palaceCapacity+placed.reduce((n,s)=>n+(s.kind===0&&!s.builder?(houseCapacity[s.level]??houseCapacity[1]):0),0);}
 const counters={};
 for(const name of Object.keys(supplies)){
   counters[name]=resourceCounter(name).querySelector('strong');
@@ -369,6 +387,7 @@ function buildingAllowance(type){
 function affordable(i){
   return Object.entries(costs[i]).every(([name,amount])=>supplies[name]>=amount);
 }
+let onVillageProgress=null;
 function updateStock(){
   populationDisplay.querySelector('strong').textContent=population()+' / '+populationLimit();
   for(const name in supplies)counters[name].textContent=supplies[name];
@@ -388,6 +407,7 @@ function updateStock(){
       return supplies[name]<amount?'<span class="short">'+label+'</span>':label;
     }).join(' · ');
   });
+  onVillageProgress?.();
 }
 updateStock();
 const hint=document.querySelector('#hint');

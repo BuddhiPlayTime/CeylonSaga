@@ -418,7 +418,7 @@ function animateUnit(unit,dt){
   let name=unit.soldier?'idle':null;
   if(unit.route.length){
     unit.attack=null;
-    const jog=unit.soldier?unit.speed>3:unit.messenger||unit.route.length>5;
+    const jog=unit.soldier?unit.speed>3:!unit.shopper&&(unit.messenger||unit.route.length>5);
     name=unit.soldier?(jog?'run':'march'):(jog?'jog':'walk');
   }else if(unit.attack)name=unit.attack;
   else if(unit.job)name=unit.job.planting?'harvest':'saw';

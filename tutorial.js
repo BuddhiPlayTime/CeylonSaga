@@ -1,4 +1,85 @@
 let granaryTutorial='intro';
+
+function battlePreparationGoals(){
+  const houseLimit=buildings[0].limits[2];
+  const houses=placed.filter(site=>site.kind===0&&!site.builder&&site.level>=2);
+  const towers=placed.filter(site=>site.kind===2&&!site.builder);
+  const archers=soldiers.filter(unit=>unit.archer).length;
+  return [
+    ['Build and upgrade houses to Lv. 2',houses.length,houseLimit],
+    ['Fill population capacity',population(),palaceCapacity+houseLimit*houseCapacity[2]],
+    ['Train archers',archers,10],
+    ['Train swordsmen',soldiers.length-archers,10],
+    ['Build watchtowers',towers.length,2],
+    ['Upgrade all towers to Lv. 2',towers.filter(site=>site.level>=2).length,Math.max(2,towers.length)]
+  ];
+}
+
+function startBattlePreparation(checkpoint){
+  const story=document.querySelector('#story');
+  const main=story.parentElement;
+  const next=chapterSpeech.querySelector('button');
+  const objective=story.querySelector('#objective');
+  story.getAnimations().forEach(animation=>animation.cancel());
+  story.className='tutorial';
+  story.hidden=false;
+  story.querySelector('.chapterLabel').textContent='Chapter 2 · Return of a True King';
+  story.querySelector('#missionTitle').textContent='Prepare for Battle';
+  story.querySelector('#granaryTip')?.remove();
+
+  function showGoals(){
+    main.classList.remove('briefing');
+    story.classList.remove('talking');
+    chapterSpeech.hidden=true;
+    next.onclick=null;
+    granaryTutorial='battlePreparation';
+    objective.replaceChildren();
+    objective.classList.add('battleGoals');
+    const rows=battlePreparationGoals().map(([label])=>{
+      const row=document.createElement('span');
+      const count=document.createElement('b');
+      row.append(label,count);
+      objective.append(row);
+      return {row,count};
+    });
+    onVillageProgress=()=>{
+      if(scouting||!missionActive('battlePreparation'))return;
+      const goals=battlePreparationGoals();
+      goals.forEach(([,value,target],i)=>{
+        const done=value>=target;
+        rows[i].row.classList.toggle('met',done);
+        rows[i].count.textContent=(done?'✓ ':'')+value+' / '+target;
+      });
+      if(!goals.every(([,value,target])=>value>=target))return;
+      onVillageProgress=null;
+      completeMission();
+      saveGame();
+      objective.classList.remove('battleGoals');
+      objective.textContent='✓ Mission complete · Magama is ready';
+      setTimeout(()=>{
+        if(!missionActive(granaryTutorial))story.hidden=true;
+      },4000);
+    };
+    onVillageProgress();
+    if(checkpoint==='battleBriefing'&&onVillageProgress)saveGame();
+  }
+
+  if(checkpoint==='battlePreparation')return showGoals();
+  keys.clear();
+  edgePointer=null;
+  main.classList.add('briefing');
+  story.classList.add('talking');
+  chapterSpeech.hidden=false;
+  next.disabled=false;
+  showChapterLine('General Sumitta','මහානාග කුමරුනි, අපගේ ඔත්තුකරුවන් පවසන අන්දමට මිත්ත විශාල සේනාවක් රැගෙන මාගම ආක්‍රමණය කිරීමට සූදානම් වන බව ආරංචියි. ඊට පෙර මාගම ආරක්ෂා කරගැනීමට අප සූදානම් විය යුතුයි.');
+  next.textContent='Continue';
+  next.onclick=()=>{
+    showChapterLine('Prince MahaNaga','එසේ නම් අපි මේ ප්‍රශ්නය දැන්ම විසඳගමු. මාගම ආරක්ෂාව තර කරමු.');
+    next.textContent='Prepare for battle';
+    next.onclick=showGoals;
+  };
+  next.focus();
+}
 function tutorialWorkplace(){
   if(['stone','stoneAssign'].includes(granaryTutorial))return 4;
   if(['wood','woodAssign'].includes(granaryTutorial))return 3;
@@ -8,12 +89,16 @@ function tutorialWorkplace(){
 let tutorialTimer;
 function startGranaryTutorial(){
   clearTimeout(tutorialTimer);
+  const expeditionButton=document.querySelector('#expeditions');
+  expeditionButton.classList.remove('questTarget');
   if(!missionActive(granaryTutorial)){
     document.querySelector('#story').hidden=true;
     document.querySelector('main').classList.remove('granaryQuest','briefing');
     return;
   }
   const checkpoint=granaryTutorial;
+  const growth=['growthIntro','upgradePalace'].includes(checkpoint);
+  const expedition=['nandaIntro','recoverTreasure'].includes(checkpoint);
   const stale=()=>!missionActive(granaryTutorial)||granaryTutorial!==checkpoint;
   if(['towerBuilt','raid','raidLost'].includes(granaryTutorial))return scheduleRaid();
   const tower=['armyReady','watchtower'].includes(granaryTutorial);
@@ -48,6 +133,35 @@ function startGranaryTutorial(){
     chapterSpeech.hidden=true;
     next.onclick=null;
     story.hidden=false;
+    if(expedition){
+      granaryTutorial='recoverTreasure';
+      expeditionButton.classList.add('questTarget');
+      mission.querySelector('.chapterLabel').textContent='Expeditions  •  Part XII';
+      title.textContent='Beyond Magama';
+      objective.textContent='Recover an expedition treasure chest';
+      mission.querySelector('#granaryTip')?.remove();
+      const tip=document.createElement('p');
+      tip.id='granaryTip';
+      tip.textContent='Open Expeditions and choose either route. Defeat the bosses and get at least one soldier to the chest.';
+      mission.append(tip);
+      saveGame();
+      return;
+    }
+    if(growth){
+      granaryTutorial='upgradePalace';
+      main.classList.add('growthQuest');
+      mission.querySelector('.chapterLabel').textContent='Growth  •  Part XI';
+      title.textContent='Upgrade the Royal Palace';
+      objective.textContent='Reach Royal Palace level 2';
+      mission.querySelector('#granaryTip')?.remove();
+      const tip=document.createElement('p');
+      tip.id='granaryTip';
+      tip.textContent='Select the Royal Palace and click Upgrade. You need '+Object.entries(palaceUpgradeCost).map(([name,n])=>n+' '+name).join(' · ')+'.';
+      mission.append(tip);
+      finishPalaceQuest();
+      saveGame();
+      return;
+    }
     main.classList.add('granaryQuest');
     main.classList.toggle('assignQuest',staffing);
     mission.querySelector('.chapterLabel').textContent=hiring?'Tutorial  •  Part V':stone?'Tutorial  •  Part IV':wood?'Tutorial  •  Part III':staffing?'Tutorial  •  Part II':'Tutorial  •  Part I';
@@ -115,6 +229,7 @@ function startGranaryTutorial(){
     story.className='tutorial';
     story.hidden=false;
     chapterSpeech.hidden=true;
+    if(checkpoint==='upgradePalace'||checkpoint==='recoverTreasure')return showQuest();
     if(['watchtower','market','tradeOrder','barrack','train','oneTrained','house','build','assign','wood','woodAssign','stone','stoneAssign','hire'].includes(granaryTutorial))return showQuest();
     keys.clear();
     edgePointer=null;
@@ -122,7 +237,16 @@ function startGranaryTutorial(){
     story.classList.add('talking');
     next.disabled=false;
     chapterSpeech.hidden=false;
-    const lines=commerce?[
+    const lines=expedition?[
+      'මහරජතුමනි, මා නන්ද. ඔබවහන්සේ හමු වී මා සොයාගත් දේ ගැන දැනුම් දෙන්නැයි තිස්ස අමාත්‍යතුමා මට පැවසුවා.',
+      'රාජධානියේ වන මායිම් දිගේත්, මිනිසුන් කලාතුරකින් පා තබන ඈත පළාත්වලත් ගවේෂණයේ යෙදෙන එකයි මගේ කාර්යය. මාගමට අවශ්‍ය සම්පත් රැසක් සොයාගත හැකි මාර්ග කිහිපයක් මට හමු වුණා.',
+      'ඒත් ඒ මංපෙත්වල වෘකයන් හා කොල්ලකරුවන් ගැවසෙනවා. මට තනිවම ඒ මඟ යන්න බැහැ. ඔබවහන්සේගේ සෙබළුන් මා සමඟ එවන්න. අපි මඟ රැක සිටින සතුරන් පරදවා ඒ සම්පත් මාගමට ගෙන එමු.',
+      'අපට විශේෂයෙන්ම වටින්නේ ගල් අඟුරුයි. අපේ කර්මාන්තශාලාවල උදුන් දැල්වීමට ඉන්ධන ලෙස ගල් අඟුරු අවශ්‍ය වෙනවා. ඒ මංපෙත් කෙළවර ඇති නිධන් පෙට්ටිවල රන් හා වෙනත් සම්පත් අතර ගල් අඟුරුත් තිබෙන්න පුළුවන්.'
+    ]:growth?[
+      'මහානාග කුමරුනි, අපි සතුරු ප්‍රහාරයෙන් මාගම රැකගත්තා. දැන් අපේ නගරය තවත් දියුණු කිරීමට කාලයයි. ඒ සඳහා පළමුව අපේ රජ මැදුර වැඩිදියුණු කළ යුතුයි.',
+      'රජ මැදුර දියුණු වන විට අපට තවත් නිවාස හා වැඩබිම් ඉදිකරන්නත්, නිෂ්පාදන ධාරිතාව වැඩි කරන්නත් හැකි වෙනවා. නව ගොඩනැඟිලි ඉදිකිරීමටත් නව පරපුරක සෙබළුන් පුහුණු කිරීමටත් එයින් මඟ පෑදෙනවා.',
+      'සෑම ගොඩනැඟිල්ලක්ම වැඩිදියුණු කළ හැක්කේ රජ මැදුරේ මට්ටම දක්වා පමණයි. රජ මැදුර දෙවන මට්ටමට ගෙන එමු. එවිට අපේ බැරැක්කයත් දියුණු කර දුනුවායන් පුහුණු කළ හැකියි.'
+    ]:commerce?[
       'මහානාග කුමරුනි, ගම්වැසියන් බඳවා ගැනීමටත් සෙබළුන් පුහුණු කිරීමටත් රන් කාසි අවශ්‍යයි. අපේ අතිරික්ත අස්වැන්නත් අමුද්‍රව්‍යත් වෙළෙඳුන්ට විකුණා රාජ භාණ්ඩාගාරයට ආදායමක් ලබාගන්න පුළුවන්.',
       'අපි මාගම වෙළෙඳපොළක් ඉදි කරමු. වෙළෙඳ කරත්තය එහි පැමිණෙන සෑම වාරයකම අලුත් ඇණවුමක් ලැබෙනවා. වෙළෙඳපොළ තෝරා බැලුවොත් අවශ්‍ය භාණ්ඩ ප්‍රමාණයත් ඒ වෙනුවෙන් ලැබෙන රන් කාසි ගණනත් දැකගන්න පුළුවන්.',
       'ඇණවුමක් ඉටු කරන්න ලැබෙන්නේ මිනිත්තු දෙක තුනක් පමණයි. කාලය අවසන් වීමට පෙර “Send” බොත්තම ඔබා භාණ්ඩ යවන්න. එවිට අපට රන් කාසි ලැබෙනවා. සෙබළුන් දෙදෙනකු පුහුණු කරන්න රන් කාසි විස්සක් වෙන් කර තබමු.'
@@ -155,8 +279,10 @@ function startGranaryTutorial(){
     ];
     let line=0;
     function speak(){
-      showChapterLine(tower||defense?'General Sumitta':commerce||housing||hiring?'Chief Abhaya':'Minister Tissa',lines[line]);
+      showChapterLine(expedition?'Nanda':tower||defense?'General Sumitta':growth||commerce||housing||hiring?'Chief Abhaya':'Minister Tissa',lines[line]);
       next.textContent=line<lines.length-1?'Continue':tower?'Build a watchtower':commerce?'Open trade':defense?'Build a barrack':housing?'Build a house':hiring?'Hire villagers':stone?'Build a stone quarry':wood?'Build a lumber camp':staffing?'Assign a worker':'Build a granary';
+      if(growth&&line===lines.length-1)next.textContent=palaceAtLevelTwo()?'Continue':'Upgrade the Royal Palace';
+      if(expedition&&line===lines.length-1)next.textContent='Prepare the expedition';
       next.focus();
     }
     next.onclick=()=>{
@@ -166,7 +292,18 @@ function startGranaryTutorial(){
     };
     speak();
   }
-  tutorialTimer=setTimeout(begin,granaryTutorial==='intro'?5000:['staffIntro','staffed','woodStaffed','stoneStaffed','recruited','housed','traded','armyReady'].includes(granaryTutorial)?1500:0);
+  tutorialTimer=setTimeout(begin,checkpoint==='growthIntro'?10000:['intro','nandaIntro'].includes(checkpoint)?5000:['staffIntro','staffed','woodStaffed','stoneStaffed','recruited','housed','traded','armyReady'].includes(granaryTutorial)?1500:0);
+}
+
+function palaceAtLevelTwo(){
+  return placed.some(site=>site.kind===palaceKind&&site.level>=2);
+}
+function finishPalaceQuest(){
+  if(scouting||granaryTutorial!=='upgradePalace'||!missionActive(granaryTutorial)||!palaceAtLevelTwo())return;
+  completeMission();
+  document.querySelector('main').classList.remove('growthQuest');
+  document.querySelector('#granaryTip')?.remove();
+  startGranaryTutorial();
 }
 
 function updateHireQuest(){
@@ -637,6 +774,7 @@ function advanceRaid(dt){
   main.classList.remove('raiding');
   raid=savedRaid=null;
   saveGame();
+  if(!raidReplayActive&&granaryTutorial==='growthIntro')startGranaryTutorial();
   setTimeout(()=>{
     story.hidden=true;
     story.classList.remove('victorious');

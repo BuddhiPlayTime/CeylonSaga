@@ -228,9 +228,30 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #nextBase:disabled,#findBase:disabled {opacity:.65;cursor:wait}
 main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #findBase {bottom:auto;top:204px}
 
-#marketPanel {background:#0e211a;border:1px solid #847951;border-radius:9px;padding:12px;width:min(330px,88vw)}
+#marketPanel:not([hidden]) {display:flex;align-items:stretch;gap:12px;height:164px}
+#marketPanel .cartOrders,#stall {padding:12px;background:linear-gradient(155deg,#183527,#0e211a);border:1px solid #847951;border-radius:9px}
+.cartOrders {width:min(300px,82vw);font:14px Arial,sans-serif;color:#d5e1bd}
+#stall {width:min(424px,85vw);font:13px Arial,sans-serif;color:#fff1c5}
+#stall h3 {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#stallStock {font:12px Arial,sans-serif;color:#bee5a6}
+.stallFields {display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr auto;align-items:end;gap:6px}
+.stallFields label {min-width:0;color:#e5d3a9;font-size:12px}
+.stallFields :is(input,select) {display:block;box-sizing:border-box;width:100%;margin-top:4px;height:32px;border-radius:5px;border:1px solid #7c8055;padding:3px;background:#0a1c15;color:#fff5ce;font:bold 14px Georgia,serif}
+#stall button {font-size:13px;padding:6px 9px}
+#stallAdd {height:32px;color:#202919;background:linear-gradient(#ffe1a0,#daaa56)}
+#stallAdd:disabled {opacity:.55;cursor:default}
+#stallAdvice {margin:8px 0 4px;color:#c4dfac;font-size:12px;line-height:1.45}
+#stall {overflow:auto}
+#stallAdvice {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stallListings {display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin}
+#stallListings:empty::before {content:"No goods listed";color:#b4c3a7;line-height:30px}
+#stallListings div {display:flex;align-items:center;gap:3px;flex:0 0 95px;height:30px;padding:2px 3px;background:#0a1c15;border:1px solid #84795188;border-radius:6px}
+#stallListings svg {width:23px;height:23px;flex:none}
+#stallListings strong {overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#stallListings button {margin-left:auto;padding:0;width:22px;height:22px;flex:none;font:17px/1 Arial}
+@media(max-width:460px){.stallFields {grid-template-columns:1fr 1fr 1fr}#marketPanel:not([hidden]) {height:238px}}
 #marketPanel h3 {color:#ffe0a1;margin:0 0 6px;font-size:17px}
-#orderList {max-height:25vh;overflow:auto}
+#orderList {max-height:calc(100% - 26px);overflow:auto}
 #orderList div {display:flex;align-items:center;justify-content:space-between;border-top:1px solid #84795188;padding:7px 0;gap:10px;font:14px Arial;color:#fff1c5}
 #orderList small {display:block;color:#bbdb9e;margin-top:4px}
 #orderList button {font-size:14px;padding:7px 12px}
@@ -255,6 +276,11 @@ main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);
 #missionTitle {margin:3px 0 6px;color:#fff0cb;font:bold 26px/30px Georgia,serif;letter-spacing:-.6px}
 .missionGoal {display:flex;align-items:baseline;gap:11px;color:#ffe8b4;font:bold 15px/19px Georgia,serif}
 .missionGoal::before {content:"";flex:none;width:7px;height:7px;background:#ffc454;transform:translate(2px,-1px) rotate(45deg)}
+.missionGoal:has(.battleGoals)::before {display:none}
+.battleGoals {width:100%;font:14px/1.35 Arial,sans-serif}
+.battleGoals>span {display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-top:1px solid #edcb812e}
+.battleGoals b {white-space:nowrap;font-variant-numeric:tabular-nums}
+.battleGoals .met {color:#b7df96}
 @media(max-width:540px){
   #story .mission {left:8px;top:8px;width:calc(100% - 119px);padding:9px 10px}
   #missionTitle {font-size:22px;line-height:25px}
@@ -331,6 +357,7 @@ main.hireQuest #hireVillager:enabled,
 main.stoneQuest #build [data-kind="4"]:enabled,
 main.woodQuest #build [data-kind="3"]:enabled,
 main.granaryQuest:not(.towerQuest):not(.marketQuest):not(.orderQuest):not(.barrackQuest):not(.trainingQuest):not(.houseQuest):not(.hireQuest):not(.assignQuest):not(.woodQuest):not(.stoneQuest):has(#granaryTip) #build [data-kind="1"]:enabled,
+main.growthQuest #upgradePalace:enabled,
 main.assignQuest #crew .tutorialAssign:enabled {border-color:#ffd475;box-shadow:inset 0 0 0 2px #ffc65699}
 #granaryTip {margin-top:7px;line-height:1.4;color:#ded8bc}
 @media(max-width:850px){#story.tutorial .mission{top:92px;width:min(300px,65vw)}}
@@ -404,7 +431,7 @@ main:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {
 }
 main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:140px;right:2%}
 #campaignBook {
-  width:min(590px,94vw);max-height:90dvh;padding:22px 24px;
+  width:min(590px,94vw);height:min(700px,90dvh);max-height:90dvh;padding:22px 24px;
   background:radial-gradient(ellipse at top,#294838,#10241d 67%);
   color:#fff0cd;border:1px solid #d2ab64;border-radius:12px;
   box-shadow:inset 0 0 0 5px #0a191480,0 18px 70px #0009;text-align:center;
@@ -416,8 +443,31 @@ main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:
 #campaignBook form button {font-size:19px;line-height:20px}
 #bookTitle {font-size:clamp(22px,5vw,32px);margin:5px 0}
 #bookProgress {color:#edc77b;font-size:14px}
+#campaignBook #bookFeatured {
+  margin-top:12px;padding:9px;background:#344529;color:#ffdf94;
+  border:1px solid #bb9349;text-align:left;
+}
+#bookTabs {display:flex;gap:6px;margin-top:12px;overflow-x:auto;flex:none}
+#bookTabs button {flex:1;min-width:120px;color:#dfd4b7;background:#10251e;line-height:1.4}
+#bookTabs button[aria-pressed=true] {color:#ffdf94;background:#304938;border-color:#d9af61;box-shadow:inset 0 -2px #efbe62}
+#bookMissions li:has(.bookName) {cursor:pointer}
+#bookMissions .bookName {
+  padding:4px 0;text-align:left;background:transparent;color:inherit;
+  border:none;box-shadow:none;font:bold 16px Georgia,serif;
+}
+#bookMissions .bookName:hover,#bookMissions .bookName[aria-expanded=true] {color:#ffdc8c;background:transparent}
+#bookMissions .bookName::after {content:" ▸";font-size:12px;color:#d9af61}
+#bookMissions .bookName[aria-expanded=true]::after {content:" ▾"}
+#bookMissions li.bookConditions {display:block;padding:10px 14px 12px 42px;background:#091d17;color:#dcdfc6;font:14px/1.6 Arial,sans-serif}
+#bookMissions li.bookConditions[hidden] {display:none}
+#bookMissions .bookConditions strong {display:block;color:#ecc883;margin-bottom:4px}
+#bookNote {font:13px/1.4 Arial,sans-serif}
+@media(max-height:540px){
+  #campaignBook[open] {display:block;overflow:auto;padding-block:10px}
+  #campaignBook #bookFeatured {position:sticky;top:0;z-index:1;width:100%}
+}
 #bookMissions {
-  list-style:none;margin:16px 0;padding:0;overflow:auto;text-align:left;
+  flex:1;min-height:0;list-style:none;margin:16px 0;padding:0;overflow:auto;text-align:left;
   border-block:1px solid #bf9b5e;scrollbar-color:#bc9a5e #12261f;
 }
 #bookMissions li {
@@ -435,7 +485,7 @@ main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:
   #campaignBook {padding:18px 10px}
   #bookMissions li {grid-template-columns:24px 1fr auto;gap:3px;font-size:14px}
   #bookMissions span {grid-column:2}
-  #bookMissions button {grid-column:3;grid-row:1/3}
+  #bookMissions button:not(.bookName) {grid-column:3;grid-row:1/3}
 }
 
 #bookMissions .bookChapter,#bookMissions .bookSection{display:block;border-bottom:0}#bookMissions .bookChapter{padding:15px 9px 8px;color:#ffd37a;font:bold 15px Georgia,serif;letter-spacing:.09em}#bookMissions .bookSection{margin:9px 0 3px;padding:8px 10px;background:#d2ab641c;border-left:2px solid #d2ab64;color:#fff0cd;font:bold 17px Georgia,serif}
@@ -467,6 +517,22 @@ main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:
 }
 #campaignButton {right:calc(2% + 47px)}
 #campaignButton svg {margin:0;vertical-align:middle}
+#campaignButton.missionAvailable {border-color:#ffd779;box-shadow:0 0 9px #ffc451a6}
+#campaignButton.missionAvailable::before {
+  content:"!";position:absolute;right:-6px;top:-7px;pointer-events:none;
+  width:17px;height:17px;border-radius:50%;border:1px solid #ffdf91;
+  background:#a6361c;color:#fff3bf;font:bold 15px/17px Georgia,serif;
+  text-align:center;box-shadow:0 2px 5px #0008;
+}
+#campaignButton.missionAvailable::after {white-space:nowrap}
+#bookMissions .available {border-left:3px solid #ffc451;background:#ffbd4526}
+@media (prefers-reduced-motion:no-preference) {
+  #campaignButton.missionAvailable::before {animation:bookNotice 2.2s ease-in-out infinite}
+  @keyframes bookNotice {
+    0%,55%,100% {transform:scale(1)}
+    25% {transform:scale(1.16);box-shadow:0 0 10px #ffc451}
+  }
+}
 :is(#settingsButton,#campaignButton):is(:hover,:focus-visible)::after {
   content:attr(aria-label);position:absolute;right:0;top:calc(100% + 6px);
   padding:6px 10px;background:#10251e;border:1px solid #cfaf70;border-radius:5px;
@@ -514,6 +580,22 @@ main.scouting #scoutNotice:not(:empty) {bottom:138px}
 #musicMute {accent-color:#edcb81}
 #graphicsPanel {max-height:calc(100dvh - 145px);overflow:auto}
 #expeditions {bottom:76px}
+#expeditions.questTarget {
+  border-color:#fff1b2;
+  box-shadow:0 0 0 2px #e7ac43,0 0 14px #ffc44ba6,0 4px 16px #0005;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #expeditions.questTarget::before {
+    content:"";position:absolute;inset:-4px;pointer-events:none;
+    border:2px solid #ffe297;border-radius:50%;
+    animation:expeditionPulse 1.9s ease-out infinite;
+  }
+  @keyframes expeditionPulse {
+    0% {transform:scale(1);opacity:0}
+    15% {opacity:.95}
+    85%,100% {transform:scale(1.34);opacity:0}
+  }
+}
 #findBase:is(:hover,:focus-visible) {z-index:4}
 main:is(.scouting,.raiding,.raidReplay) #expeditions {display:none}
 main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #expeditions {top:146px;bottom:auto}
@@ -528,19 +610,24 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #build .buildCount {position:absolute;right:4px;top:4px;padding:2px 4px;border-radius:4px;background:#102219e6;font:bold 12px Georgia,serif;color:#ffe099}
 #build [data-kind]:disabled {cursor:default}
 
-#upgradePalace:not([hidden]) {display:flex;align-items:center;gap:10px;width:100%;margin-top:6px;text-align:left;padding:9px;background:linear-gradient(#57482b,#372f20);border-color:#c59b54}
-#upgradePalace span:first-child {font-size:26px;color:#f8d78a}
-#upgradeCost {display:block;margin-top:4px;font:12px/1.4 Arial,sans-serif;color:#ffe3aa}
-#upgradePalace:disabled {opacity:.62;cursor:default}
 #palaceMax {margin-top:8px;color:#f0ce87;text-align:center}
 
 #buildingUpgrades {width:258px}
 #buildingUpgrades:not(:has(button:not([hidden]))) {display:none}
-#buildingUpgrades button {margin:0;min-height:68px;line-height:1.35}
+#buildingUpgrades {padding:5px;background:#10241c}
+#buildingUpgrades button:not([hidden]) {display:grid;grid-template-columns:38px 1fr;gap:6px 8px;align-items:center;width:100%;padding:10px 8px;background:linear-gradient(120deg,#466449,#203c2e);border:1px solid #d6ae60;box-shadow:inset 0 1px #fff3;color:#fff2cf}
+.upgradeBadge {grid-row:1/3;width:38px;padding:4px;color:#ffe496;background:#14291f;border:1px solid #cba056;border-radius:50%;filter:drop-shadow(0 2px 2px #0005)}
+.upgradeLabel,.upgradePrice,.upgradePrice span {display:flex;align-items:center;justify-content:center;gap:5px}
+.upgradeLabel {font:bold 15px Georgia,serif}
+.upgradeLabel b {background:#172d21;color:#ffda8a;border-radius:4px;padding:3px 5px;font: bold 12px Arial,sans-serif}
+.upgradePrice {font:bold 13px Arial,sans-serif;gap:7px;flex-wrap:wrap}
+.upgradePrice span {gap:2px}
+.upgradePrice svg {width:20px;height:20px}
+#buildingUpgrades button:enabled:hover {border-color:#ffe5a0;filter:brightness(1.18);box-shadow:0 0 10px #efbd5040}
+#buildingUpgrades button:disabled {cursor:default;background:#293e34;border-color:#786d50;color:#e1d6b9}
 
 #palaceCommands[hidden],#upgradeSite[hidden],#trainArcher[hidden]{display:none}
-#upgradeSite{margin-top:6px;background:#4b4026;color:#ffe2a0;font-size:14px;white-space:pre-line;width:100%;padding:7px}
-#upgradeSite:disabled,#trainArcher:disabled{opacity:.65;cursor:default}
+#trainArcher:disabled{opacity:.65;cursor:default}
 
 
 #armyCommands:not([hidden]) {display:grid;width:max-content;grid-template-rows:auto auto auto;grid-auto-flow:column;column-gap:10px}

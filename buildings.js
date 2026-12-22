@@ -142,7 +142,7 @@ document.querySelector('#demolish').onclick=()=>{
   selectBuilding(null);
   for(const unit of villagers){
     if(unit.work?.camp===site){
-      if(unit.work.carrying)supplies[site.resource]+=site.level===2?15:10;
+      if(unit.work.carrying)depositHarvest(site);
       unit.work.carrying=false;
       unit.cargo.visible=false;
       releaseWorker(unit);
@@ -162,6 +162,7 @@ document.querySelector('#demolish').onclick=()=>{
   paintFoundation(null);
   for(const remaining of placed)paintFoundation(remaining);
   for(const [resource,n] of refund)supplies[resource]+=n;
+  for(const listing of site.listings||[])supplies[listing.good]+=listing.size*listing.lots;
   demolitionDust(site);
   if(site.kind===marketKind)updateMarketQuest();
   if(site.kind===barrackKind)updateArmyQuest();
@@ -178,6 +179,19 @@ function free(unit){
 const upgradeSite=document.querySelector('#upgradeSite');
 const levelBenefits=['8 population','15 Food per delivery','18 m range · 20 damage','15 Wood per delivery','15 Stone per delivery','','Unlock archers','50% more gold on new orders'];
 function buildingHealth(site){return Math.round(maxHealth[site.kind]*(site.kind!==palaceKind&&site.level===2?1.5:1));}
+function renderUpgrade(button,kind,price,locked){
+  const entries=Object.entries(price);
+  const state=kind+'-'+locked+'-'+entries.map(([k,n])=>Number(supplies[k]<n)).join('');
+  if(button.dataset.state===state)return;
+  button.dataset.state=state;
+  const benefit=kind===palaceKind?'4 houses and 2 of each production building and watchtower. Barrack and Marketplace stay at 1.':'+50% maximum health · '+levelBenefits[kind];
+  const cost=entries.map(([k,n])=>n+' '+k).join(' · ');
+  button.title=benefit+' — '+cost;
+  button.setAttribute('aria-label',(locked?'Requires Palace level 2':'Upgrade to level 2')+'. '+button.title);
+  const badge=locked?'<path d="M12 19v-5a8 8 0 0 1 16 0v5" fill="none" stroke="currentColor" stroke-width="4"/><rect x="8" y="18" width="24" height="17" rx="3"/><path d="M20 24v5" stroke="#263222" stroke-width="4"/>':'<path d="M5 17 20 4l15 13v7L20 12 5 24Z"/><path d="M5 29 20 16l15 13v7L20 24 5 36Z" fill="#d59838"/>';
+  const icons=entries.map(([k,n])=>'<span class="'+(supplies[k]<n?'short':'')+'"><svg aria-hidden="true" viewBox="0 0 40 40" stroke="#251e16" stroke-width="1.4" stroke-linejoin="round">'+resourceIcons[k]+'</svg>'+n+'</span>').join('');
+  button.innerHTML='<svg class="upgradeBadge" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">'+badge+'</svg><span class="upgradeLabel">'+(locked?'Requires Palace':'Upgrade')+' <b>Lv. 2</b></span><span class="upgradePrice">'+icons+'</span>';
+}
 function canImprove(site){
   return site&&site.kind!==palaceKind&&!scouting&&!relocating&&!site.builder&&site.level===1&&
     placed.some(b=>b.kind===palaceKind&&b.level>=2)&&affordable(site.kind);
@@ -208,12 +222,8 @@ function updateBuildingPanel(){
   upgradeSite.hidden=site.kind===palaceKind||!!job||site.level!==1;
   if(!upgradeSite.hidden){
     const locked=!placed.some(b=>b.kind===palaceKind&&b.level>=2);
-    const caption=locked?'Requires Palace Lv. 2':'Upgrade to Lv. 2';
-    const price=Object.entries(costs[site.kind]).map(([k,n])=>n+' '+k).join(' · ');
-    const label=caption+'\n'+levelBenefits[site.kind]+(locked?'':'\n'+price);
-    if(upgradeSite.textContent!==label)upgradeSite.textContent=label;
+    renderUpgrade(upgradeSite,site.kind,costs[site.kind],locked);
     upgradeSite.disabled=!canImprove(site);
-    upgradeSite.title='+50% maximum health · '+levelBenefits[site.kind];
   }
   bar.value=site.health;
   document.querySelector('#buildingHP').textContent=site.health+' / '+bar.max;
@@ -241,6 +251,7 @@ function updateBuildingPanel(){
     if(site.kind===palaceKind){
       palaceCommands.hidden=false;
       palaceMax.hidden=site.level<2;
+      if(!upgradePalace.hidden)renderUpgrade(upgradePalace,site.kind,palaceUpgradeCost,false);
       upgradePalace.disabled=!canUpgradePalace(site);
       hireButton.disabled=!canHire()||population()>=populationLimit();
       if(population()>=populationLimit())hireStatus.textContent='Population limit reached · Build a house';
@@ -313,6 +324,11 @@ function harvestSpots(node,mining,visit){
 
 function seekResource(unit){
   const work=unit.work;
+  if(supplies.Food<1){
+    work.state='Waiting for food';
+    work.timer=0;
+    return;
+  }
   const targets=new Map();
   const mining=work.camp.resource==='Stone';
   for(const node of mining?stones:trees){
@@ -330,16 +346,24 @@ function seekResource(unit){
   work.node.worker=unit;
   work.state=mining?'Walking to deposit':'Walking to tree';
   work.timer=0;
+  // A reserved node marks a paid trip, including after a save and reload.
+  supplies.Food--;
   assignRoute(unit,route);
+  updateStock();
+}
+
+function depositHarvest(camp){
+  const amount=camp.level===2?15:10;
+  supplies[camp.resource]+=amount;
+  camp.delivered+=amount;
+  if(camp.resource==='Food')supplies.Food-=2;
 }
 
 function advanceHarvest(unit,dt){
   const work=unit.work;
   if(work.state==='Workplace unreachable')return;
   if(work.carrying){
-    const yieldAmount=work.camp.level===2?15:10;
-    supplies[work.camp.resource]+=yieldAmount;
-    work.camp.delivered+=yieldAmount;
+    depositHarvest(work.camp);
     unit.cargo.visible=false;
     work.carrying=false;
     updateStock();
@@ -439,8 +463,7 @@ const hireStatus=document.querySelector('#hireStatus');
 const palaceUpgradeCost={Wood:150,Stone:100,Gold:25};
 const upgradePalace=document.querySelector('#upgradePalace');
 const palaceMax=document.querySelector('#palaceMax');
-document.querySelector('#upgradeCost').textContent=Object.entries(palaceUpgradeCost)
-  .map(([resource,cost])=>cost+' '+resource).join(' · ');
+
 function canUpgradePalace(site){
   return site?.kind===palaceKind&&site.level===1&&!scouting&&!relocating&&!site.builder&&
     Object.entries(palaceUpgradeCost).every(([resource,cost])=>supplies[resource]>=cost);
@@ -453,6 +476,7 @@ upgradePalace.onclick=()=>{
   document.querySelector('#buildingName').textContent=site.name+' · Lv. '+site.level;
   updateStock();
   updateBuildingPanel();
+  finishPalaceQuest();
   saveGame();
 };
 const hireCost={Food:20,Gold:5};

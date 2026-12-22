@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tales Of Lanka</title>
-  <link rel="stylesheet" href="style.css?v=resources-2">
+  <link rel="stylesheet" href="style.css?v=book-tabs-2">
 </head>
 <body>
   <div id="loginGate">
@@ -63,6 +63,7 @@
         <img class="chapterFigure" alt="" draggable="false">
         <img id="sumittaPortrait" class="chapterFigure" alt="" draggable="false" hidden>
         <img id="tissaPortrait" class="chapterFigure" alt="" draggable="false" hidden>
+        <img id="nandaPortrait" class="chapterFigure" alt="" draggable="false" hidden>
         <img id="princePortrait" class="chapterFigure" alt="" draggable="false" hidden>
         <div><strong id="speaker"></strong><blockquote id="line" aria-live="polite"></blockquote><button></button></div>
       </div>
@@ -130,6 +131,8 @@
       <div class="chapterLabel">Tales of Lanka</div>
       <h2 id="bookTitle">Campaign Book</h2>
       <div id="bookProgress"></div>
+      <button id="bookFeatured" hidden></button>
+      <nav id="bookTabs" aria-label="Campaign chapters"></nav>
       <ol id="bookMissions"></ol>
       <p id="bookNote" role="status">Only marked missions can be replayed. Replay changes are discarded.</p>
     </dialog>
@@ -143,7 +146,6 @@
       <p id="accountEmailDisplay"></p>
       <p id="cloudStatus" role="status" aria-live="polite"></p>
       <div id="accountActions">
-        <button id="replayArrival">Replay The Arrival</button>
         <button id="signOutButton">Sign out</button>
       </div>
     </section>
@@ -174,9 +176,8 @@
         <p id="buildingInfo"></p>
       </div>
       <section id="buildingUpgrades" aria-label="Building upgrades">
-        <h3>Upgrades</h3>
         <button id="upgradeSite" hidden></button>
-        <button id="upgradePalace" hidden title="Allows 4 houses and 2 of each other building except Barrack and Marketplace"><span aria-hidden="true">⇧</span><span>Upgrade to Lv. 2<small id="upgradeCost"></small></span></button>
+        <button id="upgradePalace" hidden></button>
       </section>
       <section id="palaceCommands" hidden aria-label="Royal Palace commands">
         <h3>Palace commands</h3>
@@ -194,9 +195,23 @@
         <button id="trainArcher" hidden><canvas class="trainingPortrait" id="archerTrainingPortrait" width="88" height="96" aria-label="Archer portrait"></canvas><span>Train Archer<small>30 Food · 15 Gold</small></span></button>
         <p id="armyStatus" role="status"></p>
       </section>
-      <section id="marketPanel" hidden aria-label="Market orders">
+      <section id="marketPanel" hidden aria-label="Marketplace">
+        <div class="cartOrders">
         <h3>Market orders</h3>
         <div id="orderList"></div>
+        </div>
+        <form id="stall">
+          <h3>Sell to visitors <small id="stallStock"></small></h3>
+          <div class="stallFields">
+            <label>Goods<select id="stallGood"><option>Food</option><option>Stone</option><option>Wood</option><option>Coal</option></select></label>
+            <label>Per sale<input id="stallSize" type="number" min="1" required value="10"></label>
+            <label>Gold<input id="stallGold" type="number" min="1" max="10000" required value="1"></label>
+            <label>Batches<input id="stallLots" type="number" min="1" required value="1"></label>
+            <button id="stallAdd">List</button>
+          </div>
+          <div id="stallAdvice"></div>
+          <div id="stallListings"></div>
+        </form>
       </section>
       <div id="crew"></div>
     </section>
@@ -226,7 +241,7 @@
   </main>
   <template id="gameScripts">
   <script src="build/three.min.js"></script>
-  <script src="terrain.js?v=campaign-4"></script>
+  <script src="terrain.js?v=visitor-1"></script>
   <script src="build/trees.js"></script>
   <script src="forest.js?v=campaign-4"></script>
   <script src="build/villager.js"></script>
@@ -244,10 +259,11 @@
   <script src="build/horse.js"></script>
   <script src="build/mahanaga.js"></script>
   <script src="mounted.js?v=campaign-4"></script>
-  <script src="villagers.js?v=camp-2"></script>
-  <script src="paddies.js?v=campaign-4"></script>
-  <script src="buildings.js?v=camp-2"></script>
+  <script src="villagers.js?v=stall-1"></script>
+  <script src="paddies.js?v=rice-2"></script>
+  <script src="buildings.js?v=growth-1"></script>
   <script src="build/granary.js"></script>
+  <script src="build/granary2.js"></script>
   <script src="granary.js?v=campaign-4"></script>
   <script src="build/house.js"></script>
   <script src="build/house2.js?v=2"></script>
@@ -261,16 +277,18 @@
   <script src="stonequarry.js?v=quarry-3"></script>
   <script src="build/royalpalace.js?v=3"></script>
   <script src="build/barrack.js"></script>
-  <script src="build/market.js"></script>
-  <script src="game.js?v=resources-2"></script>
-  <script src="market.js?v=campaign-4"></script>
+  <script src="build/barrack2.js"></script>
+  <script src="build/market2.js?v=1"></script>
+  <script src="build/market1.js?v=1"></script>
+  <script src="game.js?v=market-lvl2-1"></script>
+  <script src="market.js?v=visitor-1"></script>
   <script src="council.js?v=campaign-4"></script>
-  <script src="dialogue.js?v=campaign-4"></script>
+  <script src="dialogue.js?v=nanda-1"></script>
   <script src="crossing.js?v=campaign-4"></script>
   <script src="prologue.js?v=arrival-voice-1"></script>
-  <script src="tutorial.js?v=campaign-4"></script>
-  <script src="saves.js?v=campaign-4"></script>
-  <script src="scout.js?v=campaign-4"></script>
+  <script src="tutorial.js?v=battle-2"></script>
+  <script src="saves.js?v=book-tabs-3"></script>
+  <script src="scout.js?v=oxcart-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js?v=campaign-4"></script>
@@ -291,6 +309,6 @@
     })();
   </script>
   <script src="music.js?v=campaign-4"></script>
-  <script src="cloud-save.js?v=save-5"></script>
+  <script src="cloud-save.js?v=book-tabs-2"></script>
 </body>
 </html>

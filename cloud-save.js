@@ -258,6 +258,20 @@
     if(error)throw error;
     return data;
   };
+  // The reward RPC changes the village on the server. Preserve that new inventory.
+  window.finishExpeditionTutorial=async()=>{
+    const {data:row,error}=await table().select('save_data,updated_at').eq('user_id',owner).single();
+    if(error)throw error;
+    const village=row.save_data;
+    if(village.completedMissions?.includes('firstExpedition'))return true;
+    if(village.granaryTutorial!=='recoverTreasure')return false;
+    const save_data={...village,completedMissions:[...village.completedMissions,'firstExpedition'],granaryTutorial:'raidWon'};
+    const updated_at=new Date(Math.max(Date.now(),Date.parse(row.updated_at)+1)).toISOString();
+    const result=await table().update({save_data,updated_at}).eq('user_id',owner)
+      .eq('updated_at',row.updated_at).select('updated_at').single();
+    if(result.error)throw result.error;
+    return true;
+  };
   window.replayMission=async mission=>{
     if(conflict)return 'Another session saved changes. Reload to continue.';
     if(!active||scouting||!savesReady)return 'Return home before starting a replay.';
@@ -265,10 +279,6 @@
     await writing;
     if(pending)return 'Waiting for your village to sync. Try again shortly.';
     location.assign(location.pathname+'?replay='+mission);
-  };
-  el('replayArrival').onclick=async()=>{
-    const error=await replayMission('arrival');
-    if(error)notice(error);
   };
   logout.onclick=el('signOutButton').onclick=async()=>{
     if(active&&!conflict){
