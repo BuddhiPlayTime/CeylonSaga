@@ -161,7 +161,7 @@ let expeditionReadyAt={};
 function remainingExpeditionTime(road){
   return Math.max(0,Math.ceil(((expeditionReadyAt[road]||0)-performance.now())/1000));
 }
-let savesReady=false,raidReplayActive=false;
+let savesReady=false,raidReplayActive=null;
 const completedMissions=new Set();
 function loadCampaign(data){
   completedMissions.clear();
@@ -196,15 +196,15 @@ function refreshCampaignNotice(){
   campaignButton.setAttribute('aria-label',available?'Campaign · New mission':'Campaign');
 }
 function startCampaignMission(){
-  const mission=nextMission();
-  if(!raidReplayActive&&mission&&!mission.automatic){
+  const mission=raidReplayActive||nextMission();
+  if(mission&&!mission.automatic){
     if(missionActive(granaryTutorial))mission.start(granaryTutorial);
     return;
   }
   startGranaryTutorial();
 }
 function missionActive(stage){
-  if(raidReplayActive)return campaignChapters.find(m=>m.id==='raid').steps.includes(stage);
+  if(raidReplayActive)return raidReplayActive.steps.includes(stage);
   return nextMission()?.steps.includes(stage)===true;
 }
 function completeMission(){
@@ -241,7 +241,8 @@ async function startGame(data){
     document.querySelector('#expeditions').click();
     return;
   }
-  if(arrived&&(replay==='arrival'||(replay==='raid'&&completedMissions.has('raid')))){
+  const replayMissionEntry=replay&&campaignChapters.find(m=>m.replay===replay&&completedMissions.has(m.id));
+  if(arrived&&replayMissionEntry){
     const exit=document.querySelector('#exitReplay');
     exit.hidden=false;
     exit.onclick=()=>location.reload();
@@ -250,7 +251,7 @@ async function startGame(data){
       startVillage(data);
     });
     document.querySelector('main').classList.add('raidReplay');
-    return startVillage({...data,granaryTutorial:'towerBuilt',raidState:null},true);
+    return startVillage({...data,raidState:null},replayMissionEntry);
   }
   if(arrived)startVillage(data);
   else startPrologue(()=>{
@@ -260,10 +261,10 @@ async function startGame(data){
     startVillage(data);
   });
 }
-function startVillage(data,replaying=false){
+function startVillage(data,replaying=null){
   mapMusic('village');
   raidReplayActive=replaying;
-  granaryTutorial=replaying?'towerBuilt':resumeMission(data?.granaryTutorial);
+  granaryTutorial=replaying?replaying.steps[0]:resumeMission(data?.granaryTutorial);
   savedRaid=data?.raidState;
   if(data)restoreGame(data);
   ensurePalace();
@@ -305,7 +306,7 @@ const laterMissions=[{
   id:'prepareBattle',chapter:'CHAPTER 2 · Return of a True King',title:'Prepare for Battle',
   steps:['battleBriefing','battlePreparation'],start:startBattlePreparation
 },{
-  id:'battleSouth',chapter:'CHAPTER 2 · Return of a True King',title:'Battle of South',
+  id:'battleSouth',chapter:'CHAPTER 2 · Return of a True King',title:'Battle of South',replay:'battleSouth',
   steps:['southChallenge','southBattle','southLost','southSurrender'],start:startSouthBattle
 }];
 const campaignChapters=[...beginningMissions,...laterMissions];
@@ -368,8 +369,9 @@ campaignButton.onclick=()=>{
   tabs.replaceChildren();
   for(const chapter of chapters){
     const tab=document.createElement('button');
-    const finished=campaignChapters.filter(m=>m.chapter===chapter).every(m=>completedMissions.has(m.id));
-    tab.textContent=chapter+(finished?' ✓':'');
+    const missions=visibleMissions.filter(m=>m.chapter===chapter);
+    const finished=missions.filter(m=>completedMissions.has(m.id)).length;
+    tab.textContent=chapter+' · '+finished+'/'+missions.length+(finished===missions.length?' ✓':'');
     tab.setAttribute('aria-controls','bookMissions');
     tab.onclick=()=>showPage(chapter,current?.chapter===chapter?current:null);
     tabs.append(tab);
