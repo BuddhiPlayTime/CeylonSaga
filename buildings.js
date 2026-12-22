@@ -228,6 +228,12 @@ function updateBuildingPanel(){
   }
   bar.value=site.health;
   document.querySelector('#buildingHP').textContent=site.health+' / '+bar.max;
+  repairButton.hidden=!fallenPalace||site!==fallenPalace;
+  if(fallenPalace){
+    info.textContent=site===fallenPalace?repairStatus():'Paused until the Royal Palace is repaired';
+    repairButton.disabled=!!palaceRepair;
+    return;
+  }
   crew.hidden=!!job;
   if(job){
     if(job.planting){

@@ -108,7 +108,8 @@ function villageSlots(count,x=0,z=0){
   return slots.sort((a,b)=>a.d-b.d);
 }
 function orderGroup(e){
-  const units=selection.filter(u=>!u.job&&!u.work);
+  const units=selection.filter(u=>!u.job&&!u.work&&(!fallenPalace||u.soldier));
+  if(!units.length)return;
   if(units.length===1)return orderMove(units[0],e);
   const x=Math.round(focus.x+(e.clientX-innerWidth/2)*span/innerHeight);
   const z=Math.round(focus.z+(e.clientY-innerHeight/2)*span/innerHeight/.8);
@@ -351,6 +352,8 @@ function updatePanel(){
   const status=job?.planting?'Planting paddy '+job.planting+'/4':job?(route.length?'Going to site':'Building '+job.name+' '+percent+'%'):route.length?'Moving':'Idle';
   document.querySelector('#unitName').textContent=selected.soldier?(selected.archer?'Archer ':'Swordsman ')+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
   document.querySelector('#activity').textContent=selected.work?.state||status;
+  if(fallenPalace&&!selected.soldier)document.querySelector('#activity').textContent=
+    villagers[palaceRepair?.index]===selected?repairStatus():'Work suspended';
   document.querySelector('#built').textContent=built;
   const progress=document.querySelector('#progress');
   progress.hidden=!job;
@@ -467,7 +470,9 @@ function animateUnit(unit,dt){
   const clips=unit.forestEnemy?forestMotions(unit):unit.archer?archerMotions:motions;
   const work=unit.work;
   let name=unit.soldier?'idle':null;
-  if(unit.route.length){
+  if(!unit.soldier&&typeof fallenPalace!=='undefined'&&fallenPalace){
+    if(villagers[palaceRepair?.index]===unit)name=palaceRepair.route.length?'walk':'saw';
+  }else if(unit.route.length){
     unit.attack=null;
     const jog=unit.soldier?unit.speed>3:!unit.shopper&&(unit.messenger||unit.route.length>5);
     name=unit.soldier?(jog?'run':'march'):(jog?'jog':'walk');

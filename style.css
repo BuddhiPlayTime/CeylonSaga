@@ -394,6 +394,12 @@ main.raidWarning #story.tutorial{pointer-events:auto}
 
 /* Palace defense completion */
 .raidVictory, #story.victorious .mission {display:none}
+main.palaceDown :is(#buildingUpgrades,#palaceCommands,#armyCommands,#marketPanel,#crew,#demolish,#relocate,#build .choices) {display:none!important}
+#repairPalace {padding:12px 18px;background:#743327;color:#fff0ce;border:1px solid #f3bf72;border-radius:6px;font:bold 16px Georgia;cursor:pointer}
+#repairPalace:disabled {opacity:.65;cursor:wait}
+#story.defeated .raidVictory::before {background:radial-gradient(ellipse at top,#a43228,#510e13fa 50%,#240609ec);border-color:#ff7664}
+#story.defeated .raidVictory strong,#story.defeated .raidVictory span {color:#ffb09b}
+#story.defeated .raidVictory svg {filter:hue-rotate(-42deg) saturate(1.8)}
 #story.victorious .raidVictory {
   position:absolute;inset:clamp(18px,6vh,68px) 0 auto;margin:auto;
   width:min(640px,96vw);display:grid;justify-items:center;

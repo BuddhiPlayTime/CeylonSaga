@@ -132,7 +132,8 @@ function enemyUnderPointer(e,enemies,viewCamera,pixels){
   return nearest;
 }
 function frame(now){
-  const dt=Math.min(.05,(now-previous)/1000);
+  const frameStart=previous;
+  const dt=Math.min(.05,(now-frameStart)/1000);
   previous=now;
   if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('#rankBoard').open||document.querySelector('main').classList.contains('briefing')){
     requestAnimationFrame(frame);
@@ -150,10 +151,21 @@ function frame(now){
     const step=dt*span*.52/Math.hypot(x,z);
     move(x*step,z*step);
   }
-  const growing=!scouting&&growPaddies(dt);
+  if(!scouting&&!fallenPalace&&!raidInCombat()){
+    const palace=placed.find(b=>b.kind===palaceKind);
+    if(palace?.health<=0)palaceDefeat(palace);
+  }
+  const growing=!scouting&&!fallenPalace&&growPaddies(dt);
   updateGuide(dt,x||z||edgePointer&&(edgePointer.clientX<22||edgePointer.clientY<22||
     edgePointer.clientX>innerWidth-22||edgePointer.clientY>innerHeight-22));
-  if(!scouting){advanceVillagers(dt);advanceTrader(dt);advanceRenewal(dt);advanceRaid(dt);}
+  if(!scouting){
+    if(fallenPalace){
+      advanceVillagers(dt,soldiers);
+      advanceRepair(palaceRepair?.route.length?dt:Math.min(.25,(now-frameStart)/1000));
+    }else{
+      advanceVillagers(dt);advanceTrader(dt);advanceRenewal(dt);advanceRaid(dt);
+    }
+  }
   for(const unit of allUnits())animateUnit(unit,dt);
   if(dirty||villagers.length||growing){
     if(selected)updatePanel();
@@ -438,6 +450,7 @@ relocateButton.onclick=()=>{
   buildingInfo.textContent='Click clear ground · R rotates · Esc cancels';
 };
 function choose(next){
+  if(next!==null&&fallenPalace)return;
   const previousModel=kind===null?null:buildingModel(kind,relocating?.level);
   if(next===null&&relocating){
     relocating=null;
@@ -471,7 +484,7 @@ function blocked(x,z,w,d){
 function preview(){
   pad.visible=false;
   if(kind===null){
-    hint.textContent=selected?.job?'Assigned to '+selected.job.name+' · Select another villager':'Right-click to move · Click or drag a building to place it';
+    hint.textContent=fallenPalace?'Select the Royal Palace to repair it':selected?.job?'Assigned to '+selected.job.name+' · Select another villager':'Right-click to move · Click or drag a building to place it';
     if(selected?.soldier)hint.textContent='Right-click to move';
     if(selected?.unreachable)hint.textContent='No clear route · Right-click open ground';
     if(selected?.work)hint.textContent='Assigned to '+selected.work.camp.name+' · Select the building to manage workers';

@@ -1,5 +1,9 @@
 const chapterSpeech=document.querySelector('#speech');
 const chapterPortraits=new Map([
+  ['Miththa',{
+    image:document.querySelector('#miththaPortrait'),
+    src:'Story/Chapter/Return_Of_TrueKing/Miththa_Dialogue_1.png'
+  }],
   ['Nanda',{
     image:document.querySelector('#nandaPortrait'),
     src:'Story/Chapter/Expedition_Tutorial/Nanda_Dialogue.png'

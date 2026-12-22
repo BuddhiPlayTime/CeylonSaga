@@ -217,7 +217,7 @@ function completeMission(){
   refreshCampaignNotice();
 }
 function saveGame(){
-  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,campaignVersion:2,completedMissions:[...completedMissions],granaryTutorial,raidState:raidSnapshot()});
+  if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,campaignVersion:2,completedMissions:[...completedMissions],granaryTutorial,raidState:raidSnapshot(),palaceRepair:palaceRepair&&structuredClone(palaceRepair)});
 }
 async function startGame(data){
 
@@ -267,6 +267,8 @@ function startVillage(data,replaying=false){
   savedRaid=data?.raidState;
   if(data)restoreGame(data);
   ensurePalace();
+  if(!replaying&&placed.some(b=>b.kind===palaceKind&&b.health<=0)&&villagers[data?.palaceRepair?.index])
+    palaceRepair=data.palaceRepair;
   savesReady=!replaying;
   refreshCampaignNotice();
   if(replaying)placed.find(b=>b.kind===palaceKind).health=maxHealth[palaceKind];
@@ -302,11 +304,15 @@ const beginningMissions=[
 const laterMissions=[{
   id:'prepareBattle',chapter:'CHAPTER 2 · Return of a True King',title:'Prepare for Battle',
   steps:['battleBriefing','battlePreparation'],start:startBattlePreparation
+},{
+  id:'battleSouth',chapter:'CHAPTER 2 · Return of a True King',title:'Battle of South',
+  steps:['southChallenge','southBattle','southLost','southSurrender'],start:startSouthBattle
 }];
 const campaignChapters=[...beginningMissions,...laterMissions];
 const campaignBook=document.querySelector('#campaignBook');
 const campaignButton=document.querySelector('#campaignButton');
 const bookGoals={
+  battleSouth:'Defend the Royal Palace and defeat every soldier in Miththa’s army.',
   arrival:'Reach the bridge, follow Abhaya and attend the council at the palace.',
   food:'Build a granary.',
   staffGranary:'Assign a villager to the granary.',

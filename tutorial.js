@@ -524,10 +524,147 @@ function finishGranaryTutorial(){
 
 // Part X. Visitors never enter the village population or its worker lists.
 let raid=null,savedRaid=null;
+let fallenPalace=null, palaceRepair=null;
+const repairButton=document.querySelector('#repairPalace');
+function palaceDefeat(palace){
+  if(palace.health>0)return raidBriefing(true);
+  if(fallenPalace)return;
+  fallenPalace=palace;
+  const story=document.querySelector('#story');
+  story.parentElement.classList.add('palaceDown');
+  choose(null);
+  selectVillager(null);
+  selectBuilding(palace);
+  focus.set(palace.x,0,palace.z);
+  dirty=true;
+  const hidden=story.hidden,originalClass=story.className;
+  if(hidden)story.classList.add('tutorial');
+  story.hidden=false;
+  story.querySelector('.raidVictory strong').textContent='Defeated';
+  story.querySelector('.raidVictory span').textContent='Royal Palace fallen · Village work halted';
+  story.classList.add('defeated','victorious');
+  setTimeout(()=>{
+    story.classList.remove('defeated','victorious');
+    story.querySelector('.raidVictory strong').textContent='Victory';
+    story.querySelector('.raidVictory span').textContent='Royal Palace defended';
+    story.hidden=hidden;
+    if(hidden)story.className=originalClass;
+  },4000);
+  if(raid)story.querySelector('#objective').textContent='Select the Royal Palace to repair it';
+  saveGame();
+}
+repairButton.onclick=()=>{
+  if(!fallenPalace||palaceRepair)return;
+  const distance=u=>Math.hypot(u.position.x-fallenPalace.x,u.position.z-fallenPalace.z);
+  for(const u of [...villagers].sort((a,b)=>distance(a)-distance(b))){
+    const route=findRoute(u,null,fallenPalace);
+    if(!route)continue;
+    const {x,z}=u.position;
+    // Routes are stacks. Retrace the detour before continuing the suspended job.
+    palaceRepair={index:villagers.indexOf(u),route,elapsed:0,
+      back:[{x,z},...route.slice(1).reverse()]};
+    saveGame();
+    return;
+  }
+  // A ring of buildings can isolate the entrance. Dispatch a villager inside
+  // the perimeter and return them to their original position after repair.
+  const u=villagers[0];
+  const {x,z}=u.position;
+  u.position.set(fallenPalace.x,0,fallenPalace.z+fallenPalace.d+.5);
+  palaceRepair={index:0,route:[],elapsed:0,returnSpot:{x,z}};
+  saveGame();
+};
+function repairStatus(){
+  if(!palaceRepair)return 'Village work suspended';
+  return 'Villager '+(palaceRepair.index+1)+(palaceRepair.route.length?
+    ' · Going to palace':' · Repairing · '+Math.ceil(30-palaceRepair.elapsed)+'s');
+}
+function advanceRepair(dt){
+  if(!palaceRepair)return;
+  const u=villagers[palaceRepair.index];
+  if(palaceRepair.route.length){
+    const paused=u.route;
+    u.route=palaceRepair.route;
+    advanceVillagers(dt,[u]);
+    u.route=paused;
+  }else{
+    u.rotation.y=Math.atan2(fallenPalace.x-u.position.x,fallenPalace.z-u.position.z);
+    palaceRepair.elapsed+=dt;
+  }
+  if(raid)raid.story.querySelector('#objective').textContent=repairStatus();
+  if(palaceRepair.elapsed<30)return;
+  if(palaceRepair.returnSpot)u.position.set(palaceRepair.returnSpot.x,0,palaceRepair.returnSpot.z);
+  else if(u.job||u.work||u.route.length)u.route.push(...palaceRepair.back);
+  fallenPalace.health=buildingHealth(fallenPalace);
+  fallenPalace=palaceRepair=null;
+  document.querySelector('main').classList.remove('palaceDown');
+  selectVillager(null);
+  saveGame();
+  if(raid)raidBriefing(true);
+}
+const southSwordsmen=20,southRangers=5;
+const southArmySize=southSwordsmen+southRangers;
+function raidInCombat(){
+  return granaryTutorial==='raid'||granaryTutorial==='southBattle';
+}
+function startSouthBattle(stage){
+  const story=document.querySelector('#story'),main=story.parentElement;
+  const palace=placed.find(b=>b.kind===palaceKind);
+  const {route}=raidApproach(hireSpot(palace)||palace,palace);
+  // The approach starts at the far end of the path. Keep archers behind the infantry.
+  const entries=Array.from({length:southArmySize},(_,i)=>({
+    ...route[Math.floor(i*(route.length-1)*.48/(southArmySize-1))],
+    archer:i<southRangers
+  }));
+  raid={story,main,palace,entries,south:true,foes:[],shots:[],cooldowns:new Map(),zoom:span};
+  main.classList.add('raiding');
+  story.getAnimations().forEach(a=>a.cancel());
+  story.className='tutorial';
+  story.hidden=false;
+  chapterSpeech.hidden=true;
+  story.querySelector('.chapterLabel').textContent='Chapter 2 · Return of a True King';
+  story.querySelector('#missionTitle').textContent='Battle of South';
+  story.querySelector('#objective').textContent='Defend the Royal Palace';
+  if(stage==='southBattle')return launchRaid(savedRaid);
+  if(stage==='southLost')return palaceDefeat(palace);
+  southDialogue(stage==='southSurrender');
+}
+function southDialogue(surrender){
+  const {main,story}=raid;
+  const lines=surrender?[
+    ['Miththa','මහානාග යුවරජුනි, මා හට සමාවන්න. මාගේ අහංකාරය නිසා රුහුණේ ජනතාවට බොහෝ දුක් විඳින්නට සිදු වුණා. මම පරාජය පිළිගන්නවා. අදින් පසු යළි කිසිදා මාගමට එරෙහිව අවි නොඔසවන බවට ඔබතුමා ඉදිරියේ දිවුරනවා.']
+  ]:[
+    ['Miththa','මාගමට පැමිණ නගරය මෙහෙයවන්නට නුඹ කවුරුන්ද? මෙහි අයිතිය ඇත්තේ මා හටයි. මම මිත්ත මහ රජුයි! රුහුණ මාගේ භූමියයි. මෙහි පැවතිය හැක්කේ මාගේ අණ පමණයි!'],
+    ['Prince MahaNaga','රුහුණේ ජනතාව පීඩාවට පත් කරන්නට නුඹට ඇති අයිතිය කුමක්ද? මම මහානාග. රුහුණත් රජරටත් මා කවුරුන්දැයි නොබෝ දිනකින් දැනගනීවි.'],
+    ['Miththa','මොනවා! දෙවනපෑතිස් මහ රජුගේ සොයුරු මහානාග නුඹද? කම් නැත. අපි අද මේකේ ඉවරයක් කරගමු. සෙබළුනි! මුළු මාගම දේශයම ගිනිබත් කර දමනු!']
+  ];
+  keys.clear();
+  edgePointer=null;
+  main.classList.add('briefing');
+  story.classList.add('talking');
+  chapterSpeech.hidden=false;
+  const next=chapterSpeech.querySelector('button');
+  next.disabled=false;
+  function speak(){
+    showChapterLine(...lines.shift());
+    next.textContent=surrender||lines.length?'Continue':'Defend the Royal Palace';
+    next.focus();
+  }
+  next.onclick=()=>{
+    if(lines.length)return speak();
+    next.onclick=null;
+    chapterSpeech.hidden=true;
+    main.classList.remove('briefing');
+    story.classList.remove('talking');
+    if(surrender)finishRaidVictory();
+    else launchRaid();
+  };
+  speak();
+}
 function raidSnapshot(){
-  if(granaryTutorial!=='raid')return null;
+  if(!raidInCombat())return null;
   if(!raid)return savedRaid;
-  return raid.foes.map(({position,hp})=>({x:position.x,z:position.z,hp}));
+  return raid.foes.map(({position,hp,archer})=>({x:position.x,z:position.z,hp,archer:!!archer}));
 }
 function raidApproach(start,palace){
   // Use one reachable approach for all three arrivals, even after palace relocation.
@@ -536,7 +673,7 @@ function raidApproach(start,palace){
   const route=findRoute(origin,null,null,(x,z)=>distance(x,z)>=120&&Math.abs(x)<=48&&Math.abs(z)<=120)
     ||findRoute(origin,null,null,(x,z)=>distance(x,z)>=60)||[start];
   const atDistance=d=>route.findLast(p=>distance(p.x,p.z)>=d)||route[0];
-  return {messenger:atDistance(20*5),entry:atDistance(20*6),second:atDistance(17*6)};
+  return {route,messenger:atDistance(20*5),entry:atDistance(20*6),second:atDistance(17*6)};
 }
 function scheduleRaid(){
   setTimeout(function begin(){
@@ -556,7 +693,7 @@ function scheduleRaid(){
     story.querySelector('.chapterLabel').textContent='Tutorial  •  Part X';
     story.querySelector('#missionTitle').textContent='Defend the Royal Palace';
     if(granaryTutorial==='raid')return launchRaid(savedRaid);
-    if(granaryTutorial==='raidLost')return raidBriefing(true);
+    if(granaryTutorial==='raidLost')return palaceDefeat(palace);
     story.querySelector('#objective').textContent='A messenger approaches';
     main.classList.add('raidWarning');
     keys.clear();
@@ -597,16 +734,15 @@ function raidBriefing(lost){
     chapterSpeech.hidden=true;
     main.classList.remove('briefing');
     story.classList.remove('talking');
-    if(lost)raid.palace.health=maxHealth[palaceKind];
     launchRaid();
   };
   speak();
 }
 function launchRaid(saved){
   const {entry,second,foes,story,palace}=raid;
-  granaryTutorial='raid';
-  for(const p of saved?.length?saved:[entry,second]){
-    const foe=spawnForestEnemy(p.x,p.z);
+  granaryTutorial=raid.south?'southBattle':'raid';
+  for(const p of saved?.length?saved:(raid.entries??[entry,second])){
+    const foe=spawnForestEnemy(p.x,p.z,!!p.archer);
     foe.raidVisitor=true;
     foe.hp=p.hp??120;
     foe.ring.material.color.setHex(0xff3020);
@@ -656,11 +792,11 @@ function removeVisitor(u){
   }
 }
 function raidTargetAt(e){
-  if(!raid||granaryTutorial!=='raid'||!selection.some(u=>u.soldier))return null;
+  if(!raid||!raidInCombat()||!selection.some(u=>u.soldier))return null;
   return enemyUnderPointer(e,raid.foes,camera,innerHeight/span);
 }
 function raidOrder(e){
-  if(!raid||granaryTutorial!=='raid')return false;
+  if(!raid||!raidInCombat())return false;
   const target=raidTargetAt(e);
   let ordered=false;
   for(const u of selection.filter(u=>u.soldier)){
@@ -678,7 +814,8 @@ function raidDistance(u,v){
 function raidMelee(u,target,dt){
   const p=u.position,q=target.position||target;
   const palace=target===raid.palace;
-  const inReach=(x,z)=>palace?
+  const inReach=(x,z)=>palace&&u.archer?
+    Math.hypot(Math.max(0,Math.abs(x-q.x)-target.w),Math.max(0,Math.abs(z-q.z)-target.d))<=10:palace?
     Math.abs(x-q.x)<=(target.core??target.w)+1.5&&Math.abs(z-q.z)<=(target.core??target.d)+1.5:
     Math.hypot(x-q.x,z-q.z)<=(u.archer?10:1.8);
   const allies=raid.foes.includes(u)?raid.foes:soldiers;
@@ -729,10 +866,13 @@ function advanceArchers(dt){
     raid.cooldowns.set(tower,1.35);
   }
   raid.shots=raid.shots.filter(({arrow,target,damage})=>{
-    const dir=target.position.clone().sub(arrow.position);
-    dir.y+=1;
+    const palace=target===raid.palace;
+    const dir=(palace?new T.Vector3(target.x,2,target.z):target.position.clone()).sub(arrow.position);
+    if(!palace)dir.y+=1;
     if(dir.length()<=dt*24||target.hp<=0){
-      target.hp-=damage;
+      if(palace)target.health=Math.max(0,target.health-damage);
+      else if(target.forestEnemy)target.hp-=damage;
+      else target.stagger=.35;
       scene.remove(arrow);
       arrow.geometry.dispose();
       arrow.material.dispose();
@@ -763,7 +903,7 @@ function advanceRaid(dt){
     }
     return;
   }
-  if(granaryTutorial!=='raid')return;
+  if(!raidInCombat())return;
   for(const [u,time] of cooldowns){
     if(time<=dt)cooldowns.delete(u);
     else cooldowns.set(u,time-dt);
@@ -793,7 +933,7 @@ function advanceRaid(dt){
       continue;
     }
     if(!f.chase||raidDistance(f,f.chase)>10)
-      f.chase=soldiers.find(s=>raidDistance(f,s)<6);
+      f.chase=soldiers.find(s=>raidDistance(f,s)<(f.archer?10:6));
     raidMelee(f,f.chase||palace,dt);
   }
   advanceVillagers(dt*.64,foes);
@@ -813,13 +953,19 @@ function advanceRaid(dt){
     b.position.addScaledVector(delta,push*(1-share));
   }
   for(const f of foes)animateUnit(f,dt);
-  const status='Raiders defeated · '+(2-foes.length)+' / 2 · Palace '+palace.health+' HP';
+  const total=raid.south?southArmySize:2;
+  const status=(raid.south?'Defend the Royal Palace · '+palace.health+' HP · Enemies defeated ':'Raiders defeated · ')+
+    (total-foes.length)+' / '+total+(raid.south?'':' · Palace '+palace.health+' HP');
   if(objective.textContent!==status)objective.textContent=status;
   if(foes.length&&palace.health>0)return;
   for(const f of foes)removeVisitor(f);
   foes.length=0;
-  for(const shot of raid.shots)shot.target.hp=0;
-  advanceArchers(0);
+  for(const {arrow} of raid.shots){
+    scene.remove(arrow);
+    arrow.geometry.dispose();
+    arrow.material.dispose();
+  }
+  raid.shots.length=0;
   raid.indicator.remove();
   cooldowns.clear();
   for(const u of soldiers){
@@ -827,10 +973,18 @@ function advanceRaid(dt){
     u.stagger=0;
   }
   if(!palace.health){
-    granaryTutorial='raidLost';
-    saveGame();
-    return raidBriefing(true);
+    granaryTutorial=raid.south?'southLost':'raidLost';
+    return palaceDefeat(palace);
   }
+  if(raid.south){
+    granaryTutorial='southSurrender';
+    saveGame();
+    return southDialogue(true);
+  }
+  finishRaidVictory();
+}
+function finishRaidVictory(){
+  const {story,main}=raid;
   clearTimeout(tutorialTimer);
   completeMission();
   story.classList.add('victorious');
