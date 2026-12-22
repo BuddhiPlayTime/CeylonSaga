@@ -972,7 +972,25 @@ function advanceRaid(dt){
     u.raidTarget=u.pursuing=null;
     u.stagger=0;
   }
-  if(!palace.health){
+  const defeated=palace.health<=0;
+  if(raidReplayActive?.id==='battleSouth'){
+    palace.health=buildingHealth(palace);
+    if(defeated){
+      granaryTutorial='southLost';
+      const subtitle=story.querySelector('.raidVictory span');
+      const heading=story.querySelector('.raidVictory strong');
+      heading.textContent='Defeated';
+      subtitle.textContent='Replay · Royal Palace restored to full health';
+      story.classList.add('defeated','victorious');
+      return setTimeout(()=>{
+        story.classList.remove('defeated','victorious');
+        heading.textContent='Victory';
+        subtitle.textContent='Royal Palace defended';
+        raidBriefing(true);
+      },4000);
+    }
+  }
+  if(defeated){
     granaryTutorial=raid.south?'southLost':'raidLost';
     return palaceDefeat(palace);
   }
