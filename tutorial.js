@@ -771,12 +771,14 @@ function prepareDefender(unit){
   unit.label.style.accentColor='#8dda49';
   unit.label.max=defenderHealth;
   unit.label.value=unit.hp;
+  unit.label.hidden=unit.hp>=defenderHealth;
   raid.story.append(unit.label);
 }
 function hitDefender(unit,damage){
   if(unit.hp===0)return;
   unit.hp=Math.max(0,unit.hp-damage);
   unit.label.value=unit.hp;
+  unit.label.hidden=unit.hp>=defenderHealth;
   if(unit.hp>0){
     unit.stagger=.35;
     return;
