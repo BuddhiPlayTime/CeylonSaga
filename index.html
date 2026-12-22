@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tales Of Lanka</title>
-  <link rel="stylesheet" href="style.css?v=book-tabs-2">
+  <link rel="stylesheet" href="style.css?v=online-1">
 </head>
 <body>
   <div id="loginGate">
@@ -17,6 +17,10 @@
         <path d="M50 39Q28 24 50 2Q72 24 50 39ZM50 39Q24 39 20 12Q44 16 50 39Q56 16 80 12Q76 39 50 39ZM50 39Q20 46 4 24L24 26M50 39Q80 46 96 24L76 26"/>
       </svg>
       <h2 id="entryTitle">Enter the realm</h2>
+      <div id="villageLoading" hidden>
+        <progress id="villageProgress" max="100" value="0" aria-label="Village loading progress"></progress>
+        <strong id="villagePercent" aria-hidden="true">0%</strong>
+      </div>
       <p id="loginStatus" role="status">Checking your session…</p>
       <form id="accountForm" hidden>
         <button id="googleLogin" type="button">Continue with Google</button>
@@ -91,6 +95,7 @@
       </div>
       <button id="leaveJourney">Cancel</button>
     </dialog>
+    <span id="onlinePlayers" hidden><b id="onlineCount"></b> online</span>
     <button id="findBase" aria-label="Scout someone's village">
       <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
         <defs>
@@ -309,6 +314,6 @@
     })();
   </script>
   <script src="music.js?v=campaign-4"></script>
-  <script src="cloud-save.js?v=book-tabs-2"></script>
+  <script src="cloud-save.js?v=online-1"></script>
 </body>
 </html>

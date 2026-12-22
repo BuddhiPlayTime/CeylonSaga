@@ -2,6 +2,12 @@
   const el=id=>document.getElementById(id);
   const form=el('accountForm'),gate=el('loginGate'),main=document.querySelector('main');
   const status=message=>el('loginStatus').textContent=message;
+  const loading=el('villageLoading');
+  function progress(percent,message){
+    el('villageProgress').value=percent;
+    el('villagePercent').textContent=percent+'%';
+    if(el('loginStatus').textContent!==message)status(message);
+  }
   const notice=message=>el('cloudStatus').textContent=message;
   const retry=el('retryLogin'),logout=el('switchUser');
   retry.onclick=()=>location.reload();
@@ -14,6 +20,30 @@
     return;
   }
   let owner=null,active=false,pending=null,writing=null,lastSave=null;
+  let onlineChannel=null;
+  const onlineBadge=el('onlinePlayers');
+  async function showOnlinePlayers(userId){
+    // Use a stable presence key across tabs without publishing account details.
+    const bytes=new TextEncoder().encode('TalesOfLanka/online/'+userId);
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    if(owner!==userId||!active)return;
+    const key=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+    const channel=client.channel('lanka-online',{config:{presence:{key}}});
+    onlineChannel=channel;
+    function refresh(){
+      if(onlineChannel!==channel)return;
+      const state=channel.presenceState();
+      onlineBadge.hidden=!state[key]?.length;
+      el('onlineCount').textContent=Object.keys(state).length;
+    }
+    channel.on('presence',{event:'sync'},refresh).subscribe(async status=>{
+      if(onlineChannel!==channel)return;
+      if(status!=='SUBSCRIBED'){onlineBadge.hidden=true;return;}
+      try{
+        if(await channel.track({playing:true})==='ok')refresh();
+      }catch{onlineBadge.hidden=true;}
+    });
+  }
   window.fetchScoutBase=async token=>{
     const {data,error}=await client.rpc('scout_base',{after_base:token});
     if(error)throw error;
@@ -160,36 +190,67 @@
       const name=await chooseName(user);
       if(owner!==user.id)return;
       el('playerDisplayName').textContent=el('accountName').textContent=name;
-      status('Loading your village…');
+      el('entryTitle').textContent='Loading your village';
+      loading.hidden=false;
+      progress(0,'Checking your cloud save…');
       const {data,error}=await table().select('save_data,updated_at').eq('user_id',owner).maybeSingle();
       if(error)throw error;
       if(data&&!data.save_data?.version)throw Error('The cloud save is invalid.');
       const scripts=el('gameScripts').content.querySelectorAll('script');
+      let loaded=0;
+      let description='Preparing the landscape…';
+      const stages={
+        'build/villager.js':'Loading villagers and soldiers…',
+        'build/granary.js':'Loading village buildings…',
+        'game.js':'Preparing the village map…',
+        'council.js':'Preparing stories and missions…'
+      };
+      progress(5,description);
       await Promise.all(Array.from(scripts,source=>new Promise((resolve,reject)=>{
         const script=document.createElement('script');
         script.async=false;
-        script.onload=resolve;
+        script.onload=()=>{
+          loaded++;
+          if(!loading.hidden){
+            const next=scripts[loaded]?.getAttribute('src').split('?')[0];
+            description=stages[next]||description;
+            progress(5+Math.floor(85*loaded/scripts.length),description);
+          }
+          resolve();
+        };
         script.onerror=()=>reject(Error('Game files could not load. Please retry.'));
         script.src=source.getAttribute('src');
         document.body.append(script);
       })));
       if(!owner)return;
+      progress(92,data?'Restoring your village…':'Creating your village…');
       active=true;
       notice(data?'Cloud village loaded.':'Creating your village…');
       const village=resumeCloudSave(data);
       if(pending){
+        progress(94,'Syncing your latest changes…');
         writing=flush().finally(()=>{writing=null});
         await writing;
         if(conflict)throw Error('Village changed during recovery. Reload to load the latest save.');
         if(pending)throw Error('Your recent village changes are stored on this device. Reconnect and retry to sync them.');
       }
+      progress(97,'Preparing the map…');
       await startGame(village);
       el('accountEmailDisplay').textContent=user.email;
       el('accountButton').title='Account · '+name;
+      progress(100,'Ready to play');
+      await new Promise(resolve=>setTimeout(resolve,200));
+      if(!owner)return;
       gate.hidden=true;
       main.hidden=false;
       resize();
-    }catch(error){active=false;fail(error)}
+      showOnlinePlayers(owner).catch(()=>{onlineBadge.hidden=true;});
+    }catch(error){
+      active=false;
+      loading.hidden=true;
+      el('entryTitle').textContent='Enter the realm';
+      fail(error);
+    }
   }
   const resend=el('resendEmail');
   const options=location.protocol.startsWith('http')?
@@ -293,6 +354,9 @@
     if(owner&&(event==='SIGNED_OUT'||(session&&session.user.id!==owner))){
       active=false;
       owner=null;
+      onlineBadge.hidden=true;
+      if(onlineChannel)client.removeChannel(onlineChannel);
+      onlineChannel=null;
       main.hidden=true;
       location.reload();
     }

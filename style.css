@@ -192,6 +192,13 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 .lotus {color:#efc475;width:68px}
 #entryTitle {font:normal 31px Georgia;color:#ffdf9f;margin:6px 0 9px}
 #loginStatus {font:14px/1.45 Arial;color:#e1dcc8;overflow-wrap:anywhere}
+#villageLoading:not([hidden]) {display:flex;gap:10px;align-items:center;margin:17px 0 6px}
+#villagePercent {min-width:4ch;text-align:right;color:#ffdf95;font:bold 15px Arial;font-variant-numeric:tabular-nums}
+#villageProgress {appearance:none;flex:1;min-width:0;height:10px;border:1px solid #ac884d;border-radius:6px;overflow:hidden;background:#071916;accent-color:#efbf64}
+#villageProgress::-webkit-progress-bar {background:#071916}
+#villageProgress::-webkit-progress-value {background:linear-gradient(90deg,#bb8032,#ffe39c);border-radius:5px}
+#villageProgress::-moz-progress-bar {background:linear-gradient(90deg,#bb8032,#ffe39c);border-radius:5px}
+#villageLoading:not([hidden]) + #loginStatus {font-size:13px;color:#c5d5c1}
 #loginCard label {display:block;text-align:left;margin:14px 0;font:14px Arial;color:#ebdfc1}
 #loginCard input {display:block;width:100%;margin-top:6px;padding:12px;background:#061814;color:#fff6dc;border:1px solid #8e805e;border-radius:5px;font-size:16px}
 #loginCard button {width:100%;margin:6px 0 0;padding:12px;font-size:16px;border-radius:5px}
@@ -580,6 +587,21 @@ main.scouting #scoutNotice:not(:empty) {bottom:138px}
 #musicMute {accent-color:#edcb81}
 #graphicsPanel {max-height:calc(100dvh - 145px);overflow:auto}
 #expeditions {bottom:76px}
+#onlinePlayers:not([hidden]) {
+  position:absolute;bottom:28px;right:calc(2% + 58px);z-index:3;
+  display:flex;align-items:center;gap:4px;pointer-events:none;
+  padding:5px 10px;border:1px solid #b79a5e;border-radius:16px;
+  background:#10251eea;color:#f7e9c4;font:12px/16px Arial,sans-serif;
+  box-shadow:0 2px 7px #0004;font-variant-numeric:tabular-nums;
+}
+#onlinePlayers::before {
+  content:"";width:7px;height:7px;margin-right:3px;border-radius:50%;
+  background:#a4e783;box-shadow:0 0 5px #85dd6599;
+}
+main.scouting #onlinePlayers:not([hidden]) {display:none}
+main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #onlinePlayers {
+  bottom:auto;top:262px;right:2%;
+}
 #expeditions.questTarget {
   border-color:#fff1b2;
   box-shadow:0 0 0 2px #e7ac43,0 0 14px #ffc44ba6,0 4px 16px #0005;
