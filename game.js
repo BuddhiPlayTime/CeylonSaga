@@ -348,7 +348,7 @@ function ensurePalace(){
 const placed=[];
 const villagerMaterial=loadVillagerTexture();
 const soldiers=[];
-const allUnits=()=>villagers.concat(soldiers);
+const allUnits=()=>villagers.concat(soldiers.filter(u=>u.hp!==0));
 const population=()=>villagers.length+soldiers.length;
 const villagers=[spawnVillager(-3,2),spawnVillager(0,3),spawnVillager(3,2)];
 let selected=null;

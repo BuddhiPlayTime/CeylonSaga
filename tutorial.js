@@ -762,9 +762,35 @@ function launchRaid(saved){
   dirty=true;
   saveGame();
 }
+const defenderHealth=120;
+function prepareDefender(unit){
+  if(unit.label||unit.hp===0)return;
+  unit.hp??=defenderHealth;
+  unit.label=document.createElement('progress');
+  unit.label.className='raidHealth';
+  unit.label.style.accentColor='#8dda49';
+  unit.label.max=defenderHealth;
+  unit.label.value=unit.hp;
+  raid.story.append(unit.label);
+}
+function hitDefender(unit,damage){
+  if(unit.hp===0)return;
+  unit.hp=Math.max(0,unit.hp-damage);
+  unit.label.value=unit.hp;
+  if(unit.hp>0){
+    unit.stagger=.35;
+    return;
+  }
+  unit.label.remove();
+  unit.label=null;
+  unit.visible=unit.marker.visible=unit.ring.visible=false;
+  unit.raidTarget=unit.pursuing=null;
+  assignRoute(unit,[]);
+  if(selection.includes(unit))selectGroup(selection.filter(other=>other!==unit));
+}
 function projectRaidLabels(){
   if(!raid)return;
-  for(const u of raid.runner?[raid.runner]:raid.foes){
+  for(const u of raid.runner?[raid.runner]:raid.foes.concat(soldiers.filter(s=>s.label))){
     const p=u.position.clone();
     p.y+=3;
     p.project(camera);
@@ -820,7 +846,7 @@ function raidMelee(u,target,dt){
     Math.hypot(x-q.x,z-q.z)<=(u.archer?10:1.8);
   const allies=raid.foes.includes(u)?raid.foes:soldiers;
   const free=(x,z)=>!allies.some(other=>{
-    if(other===u)return false;
+    if(other===u||other.hp===0)return false;
     const spot=other.route[0]||other.position;
     return Math.hypot(spot.x-x,spot.z-z)<1.32;
   });
@@ -849,7 +875,7 @@ function raidMelee(u,target,dt){
   }
   if(palace)target.health=Math.max(0,target.health-65);
   else if(raid.foes.includes(target))target.hp-=20;
-  else target.stagger=.35;
+  else hitDefender(target,20);
 }
 function shootRaidArrow(x,y,z,target,damage){
   const arrow=new T.Mesh(new T.ConeGeometry(.085,1.2,5),new T.MeshBasicMaterial({color:0xffda64}));
@@ -872,7 +898,7 @@ function advanceArchers(dt){
     if(dir.length()<=dt*24||target.hp<=0){
       if(palace)target.health=Math.max(0,target.health-damage);
       else if(target.forestEnemy)target.hp-=damage;
-      else target.stagger=.35;
+      else hitDefender(target,damage);
       scene.remove(arrow);
       arrow.geometry.dispose();
       arrow.material.dispose();
@@ -909,6 +935,8 @@ function advanceRaid(dt){
     else cooldowns.set(u,time-dt);
   }
   for(const u of soldiers){
+    if(u.hp===0)continue;
+    prepareDefender(u);
     if(u.stagger>0){u.stagger-=dt;continue;}
     if(u.raidTarget&&!foes.includes(u.raidTarget)){u.raidTarget=null;assignRoute(u,[]);}
     if(!u.raidTarget&&!u.pursuing&&u.route.length)continue;
@@ -932,13 +960,13 @@ function advanceRaid(dt){
       if(foes.length)saveGame();
       continue;
     }
-    if(!f.chase||raidDistance(f,f.chase)>10)
-      f.chase=soldiers.find(s=>raidDistance(f,s)<(f.archer?10:6));
+    if(!f.chase||f.chase.hp===0||raidDistance(f,f.chase)>10)
+      f.chase=soldiers.find(s=>s.hp>0&&raidDistance(f,s)<(f.archer?10:6));
     raidMelee(f,f.chase||palace,dt);
   }
   advanceVillagers(dt*.64,foes);
   // Give stationary fighters priority while others approach their slots.
-  const fighters=[...foes,...soldiers];
+  const fighters=[...foes,...soldiers.filter(u=>u.hp>0)];
   for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
     const a=fighters[i],b=fighters[j];
     if(!a.pursuing&&!b.pursuing)continue;
@@ -969,6 +997,10 @@ function advanceRaid(dt){
   raid.indicator.remove();
   cooldowns.clear();
   for(const u of soldiers){
+    u.label?.remove();
+    u.label=null;
+    u.visible=true;
+    delete u.hp;
     u.raidTarget=u.pursuing=null;
     u.stagger=0;
   }

@@ -40,7 +40,7 @@ function snapshot(){
       kind,level,x,z,w,d,core,delivered,health,orders,visited,listings,angle:model.rotation.y,height:model.scale.y,
       fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible}))
     })),
-    soldiers:soldiers.map(({position,rotation,route,archer})=>({archer:!!archer,
+    soldiers:soldiers.map(({position,rotation,route,archer,hp})=>({archer:!!archer,hp,
       x:position.x,z:position.z,angle:rotation.y,route:route.map(({x,z})=>({x,z}))
     })),
     units:villagers.map(({position,rotation,route,built,job,work})=>({
@@ -138,6 +138,10 @@ function restoreGame(data){
   soldiers.length=0;
   for(const saved of data.soldiers||[]){
     const unit=spawnSwordsman(saved.x,saved.z,saved.archer===true);
+    if(raidInCombat()&&Number.isFinite(saved.hp)){
+      unit.hp=Math.max(0,Math.min(defenderHealth,saved.hp));
+      unit.visible=unit.hp>0;
+    }
     unit.rotation.y=saved.angle;
     assignRoute(unit,saved.route.map(p=>({...p})));
     soldiers.push(unit);
