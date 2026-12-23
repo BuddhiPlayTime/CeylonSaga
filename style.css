@@ -53,6 +53,14 @@ p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
   overflow-wrap:anywhere;
 }
 #build .choices button:focus-visible {outline-offset:-4px}
+#fortMenu:not([hidden]){display:flex;gap:6px;justify-content:safe center;overflow-x:auto;scrollbar-color:#d5b36c #0b1913}
+#build .orders:has(#fortMenu:not([hidden])) .choices{display:none}
+#fortMenu button{flex:0 1 128px;min-width:94px;height:112px;padding:3px;font-size:14px}
+#fortMenu button:last-child{background:#56372b;border-color:#bd7755}
+#fortMenu button:hover,#fortButton:hover{border-color:#ffe098;box-shadow:inset 0 0 12px #ffdc8033}
+#fortMenu button[aria-pressed=true]{background:#edc77b;color:#17261d;box-shadow:inset 0 0 0 2px #ffe5a7}
+#fortMenu canvas,.fortHammer{display:block;width:88px;height:56px;margin:auto;pointer-events:none}
+#build .fortCost{display:flex;align-items:center;justify-content:center;gap:4px;height:22px;margin-top:3px;font:bold 12px Arial,sans-serif}
 @media(max-width:960px){
   #build:not(.military) .orders {flex-basis:100%}
 }
@@ -102,6 +110,14 @@ canvas.building { cursor:crosshair; }
 #demolish[hidden] {display:none}
 #closeBuilding {font-size:22px}
 #buildingInfo {line-height:1.6}
+#fortPanel:not([hidden]){position:absolute;bottom:16px;left:2%;display:flex;align-items:center;gap:clamp(6px,1vw,16px);max-width:96vw;padding:10px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
+#fortPortrait{width:clamp(64px,10vw,110px);height:auto;cursor:default;border:1px solid #bc995d;border-radius:7px;background:radial-gradient(#888759,#263d32)}
+#fortName{font:bold 19px Georgia;color:#ffdf99}
+#fortHealth,#fortStatus{margin-top:6px;font:13px Arial;color:#ede3c9}
+#fortHP{width:100%;height:12px;accent-color:#91ce60}
+#destroyFort{background:#673627;border:1px solid #bf8451;color:#ffedbc;padding:10px;border-radius:6px;font:bold 16px Georgia}
+#fortRefund{display:block;font:12px Arial;margin-top:5px;white-space:nowrap}
+#closeFort{align-self:flex-start}
 #crew div {display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid #84795188;margin-top:10px;padding-top:9px;font:14px/1.5 Arial,sans-serif}
 #crew div span {min-width:0;flex:1}
 #crew div button {flex:none;min-width:78px}

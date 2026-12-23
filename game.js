@@ -1,5 +1,69 @@
 const T = THREE, canvas = document.querySelector('#game');
 const renderer = new T.WebGLRenderer({canvas, antialias:true});
+const drawUnitOutlines=(()=>{
+  if(!renderer.capabilities.isWebGL2)return ()=>{};
+  const renderPass=renderer.render.bind(renderer);
+  const size=new T.Vector2(),mask=new T.Scene(),overlay=new T.Scene();
+  const target=new T.WebGLRenderTarget(1,1);
+  target.depthTexture=new T.DepthTexture(1,1);
+  mask.matrixWorldAutoUpdate=false;
+  mask.overrideMaterial=new T.MeshBasicMaterial({colorWrite:false});
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{depthMap:{value:target.depthTexture},stepUV:{value:new T.Vector2()},bias:{value:0}},
+    depthFunc:T.GreaterDepth,depthWrite:false,transparent:true,
+    vertexShader:`varying vec2 p;
+      void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`uniform sampler2D depthMap;
+      uniform vec2 stepUV;
+      uniform float bias;
+      varying vec2 p;
+      void main(){
+        float d=texture2D(depthMap,p).r;
+        if(d>=1.)discard;
+        vec2 x=vec2(stepUV.x,0.),y=vec2(0.,stepUV.y);
+        float edge=max(max(texture2D(depthMap,p+x).r,texture2D(depthMap,p-x).r),
+                       max(texture2D(depthMap,p+y).r,texture2D(depthMap,p-y).r));
+        if(edge<1.)discard;
+        gl_FragDepth=d-bias;
+        gl_FragColor=vec4(1.,.86,.36,.94);
+      }`
+  }));
+  quad.frustumCulled=false;
+  overlay.add(quad);
+  return (view,actors)=>{
+    // Borrow the animated meshes with their current world transforms, excluding rings and labels.
+    for(const actor of actors){
+      if(!actor.visible||actor.hp===0)continue;
+      (actor.bodyGroup||actor).traverseVisible(m=>{
+        if(m.isMesh&&(actor.bodyGroup||m.isSkinnedMesh))mask.children.push(m);
+      });
+    }
+    if(!mask.children.length)return;
+    renderer.getDrawingBufferSize(size);
+    target.setSize(size.x,size.y);
+    const uniforms=quad.material.uniforms;
+    const width=Math.max(1,1.6*renderer.getPixelRatio());
+    uniforms.stepUV.value.set(width/size.x,width/size.y);
+    uniforms.bias.value=.035/(view.far-view.near);
+    const reset=renderer.info.autoReset,clear=renderer.autoClear,shadows=renderer.shadowMap.enabled;
+    try{
+      renderer.info.autoReset=false;
+      renderer.shadowMap.enabled=false;
+      renderer.setRenderTarget(target);
+      renderPass(mask,view);
+      renderer.setRenderTarget(null);
+      // Compare each silhouette pixel against the depth left by the world render.
+      renderer.autoClear=false;
+      renderPass(overlay,view);
+    }finally{
+      mask.children.length=0;
+      renderer.setRenderTarget(null);
+      renderer.shadowMap.enabled=shadows;
+      renderer.autoClear=clear;
+      renderer.info.autoReset=reset;
+    }
+  };
+})();
 
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -91,6 +155,13 @@ for(const [x,z] of [[-16,-12],[17,-12],[14,14],[-24,23],[32,-6],[37,25],[-39,-27
 for(let i=trees.length-1;i>=0;i--){
   if(stones.some(s=>Math.hypot(s.x-trees[i].x,s.z-trees[i].z)<4.6))trees.splice(i,1);
 }
+spaceTreeTrunks(trees,(x,z,tree)=>{
+  const extent=Math.max(Math.abs(tree.x),Math.abs(tree.z))<=60?60:80;
+  return Math.max(Math.abs(x),Math.abs(z))<=extent&&
+    Math.hypot(x-31,z+7)>=13&&!(x>-55&&x<-15&&z>13&&z<42)&&
+    Math.hypot(x,z)>26&&Math.abs(x+z*.6)>5&&Math.abs(z-x*.48-3)>4&&
+    !touchesRiver(x,z,2.8,0)&&!stones.some(s=>Math.hypot(s.x-x,s.z-z)<4.6);
+});
 const forest=plantForest(scene,trees);
 createRivers(scene);
 flush(scene);
@@ -166,6 +237,7 @@ function frame(now){
       advanceVillagers(dt);advanceTrader(dt);advanceRenewal(dt);advanceRaid(dt);
     }
   }
+  advanceGates(dt);
   for(const unit of allUnits())animateUnit(unit,dt);
   if(dirty||villagers.length||growing){
     if(selected)updatePanel();
@@ -191,6 +263,7 @@ function frame(now){
     soldiers.forEach(updateBody);
     raid?.foes.forEach(updateBody);
     renderer.render(scene,camera);
+    if(!scouting)drawUnitOutlines(camera,allUnits());
     projectRaidLabels();
     canvas.classList.toggle('attackCursor',!!(!drag&&raidTargetAt(edgePointer)));
     dirty=false;
@@ -458,6 +531,7 @@ relocateButton.onclick=()=>{
   buildingInfo.textContent='Click clear ground · R rotates · Esc cancels';
 };
 function choose(next){
+  if(typeof stopFort==='function'&&fortMode)stopFort();
   if(next!==null&&fallenPalace)return;
   const previousModel=kind===null?null:buildingModel(kind,relocating?.level);
   if(next===null&&relocating){
@@ -483,6 +557,7 @@ function choose(next){
   dirty=true;
 }
 function blocked(x,z,w,d){
+  if(wallOverlap(x,z,w,d))return true;
   if(stones.some(s=>!s.cleared&&Math.abs(s.x-x)<w+2.2&&Math.abs(s.z-z)<d+2.2))return true;
   if(allUnits().some(({position:p})=>Math.abs(p.x-x)<w+.45&&Math.abs(p.z-z)<d+.45))return true;
   if(Math.abs(x)+w>60||Math.abs(z)+d>60)return true;
@@ -491,6 +566,10 @@ function blocked(x,z,w,d){
 }
 function preview(){
   pad.visible=false;
+  if(fortMode){
+    if(pointer&&!drag)fortPreview(pointer);
+    return;
+  }
   if(kind===null){
     hint.textContent=fallenPalace?'Select the Royal Palace to repair it':selected?.job?'Assigned to '+selected.job.name+' · Select another villager':'Right-click to move · Click or drag a building to place it';
     if(selected?.soldier)hint.textContent='Right-click to move';
@@ -568,8 +647,9 @@ canvas.onpointerup=e=>{
     const click=e.button===2&&!drag.moved&&!isRightDrag(drag.start,e);
     release();
     if(click&&!scouting){
-      if(kind!==null)choose(null);
-      else if(selection.length&&!raidOrder(e))orderGroup(e);
+      if(fortMode)stopFort();
+      else if(kind!==null)choose(null);
+      else if(selection.length&&!raidOrder(e)&&!fortOrder(e))orderGroup(e);
     }
     return;
   }
@@ -580,7 +660,7 @@ canvas.onpointerup=e=>{
       const start=drag.start;
       selectGroup(allUnits().filter(unit=>{
         const p=unit.position.clone();
-        p.y=1;
+        p.y+=1;
         p.project(camera);
         const x=(1+p.x)*innerWidth/2,z=(1-p.y)*innerHeight/2;
         return (x-start.clientX)*(x-e.clientX)<=0&&(z-start.clientY)*(z-e.clientY)<=0;
@@ -603,7 +683,11 @@ canvas.onpointerup=e=>{
   }
   const unit=pickVillager(e);
   selectVillager(unit);
-  if(!unit)selectBuilding(pickBuilding(e));
+  if(!unit){
+    const piece=pickFort(e);
+    if(piece)selectFort(piece);
+    else selectBuilding(pickBuilding(e));
+  }
 };
 function placeBuilding(){
   if(kind===null||!buildingAllowance(kind).available)return;
@@ -613,6 +697,7 @@ function placeBuilding(){
   placed.push(site);
   const routes=new Map();
   for(const unit of allUnits()){
+    if(unit.position.y>0||unit.route.some(p=>p.y>0))continue;
     if(unit!==selected&&!unit.route.length)continue;
     const goal=unit===selected?null:unit.route[0];
     const route=findRoute(unit,goal,site);
@@ -654,12 +739,16 @@ function moveBuilding(site,target){
   Object.assign(site,target);
   const routes=new Map();
   for(const unit of allUnits()){
+    if(unit.position.y>0||unit.route.some(p=>p.y>0))continue;
     const {job,work}=unit;
     let goal=unit.route[0];
     if(job?.site===site){
       goal=job.planting?shifted(site.fields[job.planting-1]):null;
     }else if(work?.camp===site&&site.fields){
-      goal=work.node?shifted(work.node):door;
+      // The riverbank stays put when the granary moves.
+      if(work.irrigation==='fetch'){
+        if(!goal)continue;
+      }else goal=work.node?shifted(work.node):door;
     }else if(work?.camp===site&&!work.node){
       goal=null;
     }else if(!goal)continue;
@@ -767,7 +856,7 @@ function advanceRenewal(dt){
         Math.abs(node.x-site.x)<site.w+2.2&&Math.abs(node.z-site.z)<site.d+2.2;
       const radius=isTree?1.5:3;
       const near=p=>Math.hypot(node.x-p.x,node.z-p.z)<radius;
-      if(placed.some(overlaps)||near(cart.position)||
+      if(placed.some(overlaps)||wallOverlap(node.x,node.z,radius,radius)||near(cart.position)||
          units.some(u=>near(u.position)||u.route.some(near))||
          (isTree&&!canRegrowTree(node))){
         entry.remaining=2;

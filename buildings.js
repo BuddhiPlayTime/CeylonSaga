@@ -1,9 +1,9 @@
 let selectedBuilding=null,outline=null;
 const maxHealth=[500,700,1000,600,800,2500,1200,900];
 let buildingRenderer;
-function drawBuildingPortrait(site,retries=10,thumbnail=null){
+function drawBuildingPortrait(site,retries=10,thumbnail=null,customModel=null){
   if(!thumbnail&&selectedBuilding!==site)return;
-  const model=buildingModel(site.kind,site.level).clone();
+  const model=(customModel||buildingModel(site.kind,site.level)).clone();
   model.visible=true;
   model.position.set(0,0,0);
   model.rotation.set(0,0,0);
@@ -36,9 +36,10 @@ function drawBuildingPortrait(site,retries=10,thumbnail=null){
   const ctx=canvas.getContext('2d');
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.drawImage(buildingRenderer.domElement,0,0);
-  if(waiting&&retries)setTimeout(()=>drawBuildingPortrait(site,retries-1,thumbnail),300);
+  if(waiting&&retries)setTimeout(()=>drawBuildingPortrait(site,retries-1,thumbnail,customModel),300);
 }
 function showBuildPortraits(){
+  showFortPortraits();
   for(const button of buttons){
     if(button.querySelector('canvas'))continue;
     const portrait=document.createElement('canvas');
@@ -144,7 +145,7 @@ document.querySelector('#demolish').onclick=()=>{
     if(unit.work?.camp===site){
       if(unit.work.carrying)depositHarvest(site);
       unit.work.carrying=false;
-      unit.cargo.visible=false;
+      if(unit.cargo)unit.cargo.visible=false;
       releaseWorker(unit);
     }
     if(unit.job?.site===site){
@@ -272,7 +273,7 @@ function updateBuildingPanel(){
   }
   const count=villagers.filter(v=>v.work?.camp===site).length;
   info.textContent=count+'/2 workers assigned · '+site.delivered+' '+site.resource.toLowerCase()+' delivered';
-  if(site.fields)info.textContent+=' · '+site.fields.filter(f=>f.growth>=1).length+'/4 ripe';
+  if(site.fields)info.textContent+=' · '+site.fields.filter(f=>f.growth>=1).length+'/4 ripe · '+site.fields.filter(f=>f.crop.visible&&!f.watered).length+' dry';
   const assigned=villagers.filter(v=>v.work?.camp===site);
   const available=villagers.filter(free);
   while(crew.children.length<2){
@@ -315,6 +316,7 @@ function releaseWorker(unit){
   const work=unit.work;
   if(!work||work.carrying)return;
   if(work.node)work.node.worker=null;
+  if(unit.bucket)unit.bucket.visible=false;
   if(unit.axe)unit.axe.visible=false;
   unit.work=null;
   assignRoute(unit,[]);
@@ -360,7 +362,7 @@ function seekResource(unit){
 }
 
 function depositHarvest(camp){
-  const amount=camp.level===2?15:10;
+  const amount=camp.level===2?10:5;
   supplies[camp.resource]+=amount;
   camp.delivered+=amount;
   if(camp.resource==='Food')supplies.Food-=2;
@@ -410,7 +412,7 @@ function advanceHarvest(unit,dt){
   }
   unit.axe.children[1].scale.set(1,mining?.5:1,mining?2.2:1);
   unit.axe.visible=true;
-  if(work.timer<3)return;
+  if(work.timer<10)return;
   unit.axe.visible=false;
   const route=findRoute(unit,null,work.camp);
   if(!route){
@@ -436,7 +438,7 @@ function advanceHarvest(unit,dt){
   work.node=null;
   work.timer=0;
   work.carrying=true;
-  work.state='Delivering 10 '+work.camp.resource.toLowerCase();
+  work.state='Delivering 5 '+work.camp.resource.toLowerCase();
   showLoad(unit,mining);
   assignRoute(unit,route);
 }

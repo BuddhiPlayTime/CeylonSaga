@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tales Of Lanka</title>
-  <link rel="stylesheet" href="style.css?v=raid-bars-1">
+  <link rel="stylesheet" href="style.css?v=fort-cards-1">
 </head>
 <body>
   <div id="loginGate">
@@ -194,6 +194,16 @@
       <label class="muteMusic"><input type="checkbox" id="musicMute"> Mute music</label>
       <button id="settingsDone">Done</button>
     </section>
+    <section id="fortPanel" hidden aria-label="Selected fortification">
+      <canvas id="fortPortrait" width="220" height="240" aria-label="Selected wall piece"></canvas>
+      <div><strong id="fortName"></strong>
+        <div id="fortHealth"></div>
+        <progress id="fortHP" aria-label="Health"></progress>
+        <div id="fortStatus"></div>
+      </div>
+      <button id="destroyFort">Destroy<small id="fortRefund"></small></button>
+      <button id="closeFort" aria-label="Deselect fortification">×</button>
+    </section>
     <section id="buildingPanel" hidden aria-label="Selected building">
       <canvas id="buildingPortrait" width="220" height="240" aria-label="Building portrait"></canvas>
       <div class="buildingStats">
@@ -268,20 +278,20 @@
         <button data-kind="4">⛏ Stone Quarry</button>
         <button data-kind="6">⚔ Barrack</button>
         <button data-kind="7">🛒 Marketplace</button>
+        <button id="fortButton" hidden aria-controls="fortMenu" title="Walls, gates, stairs and towers"><canvas width="176" height="112" aria-hidden="true"></canvas>Timber Walls <span aria-hidden="true">›</span><small class="fortCost"></small></button>
       </div>
+      <div id="fortMenu" hidden></div>
       </div>
     </section>
   </main>
   <template id="gameScripts">
   <script src="build/three.min.js"></script>
-  <script src="terrain.js?v=formation-1"></script>
-  <script src="forest.js?v=regional-trees-1"></script>
+  <script src="terrain.js?v=foundation-2"></script>
+  <script src="forest.js?v=spacing-1"></script>
   <script src="build/villager.js"></script>
   <script src="build/villager-textures.js"></script>
-  <script src="build/swordsman.js"></script>
+  <script src="build/army-v2.js?v=sword-root-2"></script>
   <script src="build/sword.js"></script>
-  <script src="build/archer.js"></script>
-  <script src="build/motion.js"></script>
   <script src="build/forest-enemy.js?v=2"></script>
   <script src="build/forest-motion.js?v=2"></script>
   <script src="build/abhaya.js"></script>
@@ -293,9 +303,9 @@
   <script src="build/horse.js"></script>
   <script src="build/mahanaga.js"></script>
   <script src="mounted.js?v=campaign-4"></script>
-  <script src="villagers.js?v=unit-culling-1"></script>
-  <script src="paddies.js?v=rice-2"></script>
-  <script src="buildings.js?v=respawn-1"></script>
+  <script src="villagers.js?v=army-v2"></script>
+  <script src="paddies.js?v=irrigation-2"></script>
+  <script src="buildings.js?v=irrigation-1"></script>
   <script src="build/granary.js"></script>
   <script src="build/granary2.js"></script>
   <script src="granary.js?v=campaign-4"></script>
@@ -314,14 +324,15 @@
   <script src="build/barrack2.js"></script>
   <script src="build/market2.js?v=1"></script>
   <script src="build/market1.js?v=1"></script>
-  <script src="game.js?v=respawn-2"></script>
+  <script src="game.js?v=unit-outline-1"></script>
+  <script src="walls.js?v=fort-unlock-1"></script>
   <script src="market.js?v=visitor-1"></script>
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=south-1"></script>
   <script src="crossing.js?v=formation-1"></script>
-  <script src="prologue.js?v=formation-2"></script>
-  <script src="tutorial.js?v=raid-bars-1"></script>
-  <script src="saves.js?v=respawn-2"></script>
+  <script src="prologue.js?v=unit-outline-1"></script>
+  <script src="tutorial.js?v=fort-1"></script>
+  <script src="saves.js?v=irrigation-1"></script>
   <script src="scout.js?v=xp-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

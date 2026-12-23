@@ -845,7 +845,10 @@ function raidOrder(e){
     u.pursuing=null;
     u.raidTarget=target;
     u.repath=0;
-    if(target){assignRoute(u,[]);ordered=true;}
+    if(target){
+      if(!u.route.some(p=>p.y>0))assignRoute(u,[]);
+      ordered=true;
+    }
   }
   return ordered;
 }
@@ -858,6 +861,7 @@ function separateRaidFighters(foes,dt){
   const fighters=[...foes,...soldiers.filter(u=>u.hp>0)];
   for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
     const a=fighters[i],b=fighters[j];
+    if(a.position.y>0||b.position.y>0)continue;
     if(!a.pursuing&&!b.pursuing)continue;
     const dx=b.position.x-a.position.x,dz=b.position.z-a.position.z;
     if(dx*dx+dz*dz>=1.25*1.25)continue;
@@ -894,7 +898,8 @@ function raidMelee(u,target,dt,grids){
   if(!close){
     if(u.pursuing!==target||(u.repath<=0&&(!palace||!u.route.length))){
       // Reserve a reachable flank or wait outside melee until a place opens.
-      const path=raidPath(u,target,palace,inReach,free,grids);
+      const path=raidPath(u,target,palace,inReach,free,grids)||
+        (u.forestEnemy&&walls.size?breachRoute(u):null);
       assignRoute(u,path||[]);
       u.pursuing=target;
       u.repath=palace ? .6 : .25;
@@ -936,7 +941,7 @@ function advanceArchers(dt){
     if(dir.length()<=dt*24||target.hp<=0){
       if(palace)target.health=Math.max(0,target.health-damage);
       else if(target.forestEnemy)target.hp-=damage;
-      else hitDefender(target,damage);
+      else hitDefender(target,target.position.y>0?Math.ceil(damage*.6):damage);
       scene.remove(arrow);
       arrow.geometry.dispose();
       arrow.material.dispose();
@@ -977,6 +982,10 @@ function advanceRaid(dt){
     if(u.hp===0)continue;
     u.hp??=defenderHealth;
     if(u.stagger>0){u.stagger-=dt;continue;}
+    if(u.archer&&(u.position.y>0||u.route.some(p=>p.y>0))){
+      defendFromWall(u,foes);
+      continue;
+    }
     if(u.raidTarget&&!foes.includes(u.raidTarget)){u.raidTarget=null;assignRoute(u,[]);}
     if(!u.raidTarget&&!u.pursuing&&u.route.length)continue;
     const target=u.raidTarget||foes.filter(f=>f.hp>0&&raidDistance(u,f)<(u.archer?10:4))
@@ -997,8 +1006,9 @@ function advanceRaid(dt){
       if(foes.length)saveGame();
       continue;
     }
-    if(!f.chase||f.chase.hp===0||raidDistance(f,f.chase)>10)
-      f.chase=soldiers.find(s=>s.hp>0&&raidDistance(f,s)<(f.archer?10:6));
+    if(siegeTick(f))continue;
+    if(!f.chase||f.chase.hp===0||(!f.archer&&f.chase.position.y>0)||raidDistance(f,f.chase)>10)
+      f.chase=soldiers.find(s=>s.hp>0&&(f.archer||s.position.y===0)&&raidDistance(f,s)<(f.archer?10:6));
     raidMelee(f,f.chase||palace,dt,grids);
   }
   advanceVillagers(dt*.64,foes);

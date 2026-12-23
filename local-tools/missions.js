@@ -55,13 +55,14 @@
       status.textContent='Temporary village · Cloud saves disabled';
       card.append(picker);
       button(card,'Start mission',()=>play(picker.value));
+      button(card,'Try fortifications',()=>location.search='?dev=true&mission=food&walls=1');
       button(card,'Return to normal login',()=>location.assign(location.pathname));
       return;
     }
     const tools=document.createElement('aside');
     tools.style.cssText='position:fixed;bottom:4px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:5px';
     button(tools,'Dev · Missions',()=>location.search='?dev=true');
-    button(tools,'Restart',()=>play(mission.id));
+    button(tools,'Restart',()=>params.has('walls')?location.reload():play(mission.id));
     document.body.append(tools);
     // Sample only the shared world renderer, excluding UI portrait renders.
     const stats=document.createElement('aside');
@@ -87,7 +88,7 @@
       return input;
     }
     const master=toggle('All foliage');
-    for(const title of ['Coconut palms','Palmyra palms','Broadleaf trees','Jackfruit trees','Rubber trees','Teak trees','Grass tufts']){
+    for(const title of ['Coconut palms','Palmyra palms','Broadleaf trees','Banana plants','Jackfruit trees','Rubber trees','Teak trees','Grass tufts']){
       const input=toggle(title);
       filters.set(title,input);
       input.onchange=()=>{
@@ -115,7 +116,7 @@
           const title=mesh.name.startsWith('Coconut palm ')?'Coconut palms':
             mesh.name==='Palmyra palm'?'Palmyra palms':mesh.name.startsWith('Jackfruit ')?'Jackfruit trees':
             mesh.name.startsWith('Rubber ')?'Rubber trees':mesh.name.startsWith('Teak ')?'Teak trees':
-            mesh.name.startsWith('Broadleaf ')?'Broadleaf trees':null;
+            mesh.name.startsWith('Banana ')?'Banana plants':mesh.name.startsWith('Broadleaf ')?'Broadleaf trees':null;
           if(title)mesh.visible=filters.get(title).checked;
         });
       }
@@ -320,10 +321,20 @@
         }
       }
     }
+    if(data&&params.has('walls')){
+      data.completedMissions=campaignChapters.map(m=>m.id);
+      data.granaryTutorial='raidWon';
+      data.camera=[0,10,28];
+      data.walls=[[-8,8,'Tower'],[-4,8,'Wall'],[0,8,'Gate'],[4,8,'Wall'],[8,8,'Tower'],
+        [-4,12,'Stairs'],[8,4,'Wall'],[8,0,'Wall']].map(([x,z,type])=>({x,z,type,dir:0,hp:type==='Tower'?900:600}));
+      data.soldiers=Array.from({length:6},(_,i)=>({x:i*1.6-7,z:17,angle:Math.PI,archer:true,route:[]}));
+      data.removed=trees.flatMap((t,i)=>data.removed.includes(i)||data.walls.some(w=>overlapsTree(t,{...w,w:2,d:2}))?[i]:[]);
+    }
     el('loginGate').hidden=true;
     document.querySelector('main').hidden=false;
     resize();
     await startGame(data);
+    if(params.has('walls'))selectGroup(soldiers);
   }catch(error){
     console.error(error);
     el('loginGate').hidden=false;

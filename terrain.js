@@ -190,7 +190,7 @@ function createTerrain(scene,missionRoad=null,roadRadius=2.5){
     // Convert the rotated footprint to texture coordinates, including a soft apron.
     const cx=size/2+x*scale,cy=size/2-z*scale;
     const rx=(w+2)*scale,ry=(d+2)*scale;
-    const earth=[167,116,64];
+    const earth=[167,116,64].map((channel,c)=>mix(channel,sand[c],.3));
     for(let v=Math.floor(cy-ry);v<=cy+ry;v++){
       for(let u=Math.floor(cx-rx);u<=cx+rx;u++){
         const dx=Math.max(0,Math.abs(u-cx)/scale-w);

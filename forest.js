@@ -317,6 +317,144 @@ function palmyraPalm(detail){
   return mesh;
 }
 
+// Curved blades share a painted vein texture. Reserve the corner for solid stems and fruit.
+function bananaMap(){
+  const sheet=document.createElement('canvas');
+  sheet.width=256;
+  sheet.height=512;
+  const ctx=sheet.getContext('2d');
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,256,512);
+  for(const side of [-1,1]){
+    for(let i=0;i<76;i++){
+      const y=500-i*6.3;
+      ctx.strokeStyle=i%3?'#356a392d':'#295b3944';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(128,y);
+      ctx.quadraticCurveTo(128+side*70,y-9,128+side*128,y-42);
+      ctx.stroke();
+      if(i>6&&i<68&&(i+(side>0?3:0))%9===0){
+        ctx.globalCompositeOperation='destination-out';
+        ctx.beginPath();
+        ctx.moveTo(128+side*130,y-46);
+        ctx.lineTo(128+side*(32+29*Math.sin(i)),y-5);
+        ctx.lineTo(128+side*130,y-32);
+        ctx.fill();
+        ctx.globalCompositeOperation='source-over';
+      }
+    }
+  }
+  ctx.fillStyle='#ffffb0';
+  ctx.fillRect(124,0,8,512);
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,24,24);
+  const map=new T.CanvasTexture(sheet);
+  map.colorSpace=T.SRGBColorSpace;
+  return map;
+}
+function bananaTree(detail){
+  const xyz=[],rgb=[],uv=[];
+  const v=(x,y,z)=>new T.Vector3(x,y,z);
+  function point(p,c,x=.04,y=.98){
+    xyz.push(p.x,p.y,p.z);
+    rgb.push(c.r,c.g,c.b);
+    uv.push(x,y);
+  }
+  function stem(a,b,r,s,tint,n=4){
+    const axis=b.clone().sub(a);
+    const shape=new T.CylinderGeometry(s,r,axis.length(),n,1,true).toNonIndexed();
+    shape.applyQuaternion(new T.Quaternion().setFromUnitVectors(v(0,1,0),axis.normalize()));
+    const center=a.clone().lerp(b,.5);
+    for(let i=0;i<n*6;i++)point(v(0,0,0).fromBufferAttribute(shape.attributes.position,i).add(center),
+      new T.Color(tint).multiplyScalar(.85+.15*Math.cos(Math.floor(i/6)*4)));
+  }
+  const heart=v(.018,.46,0);
+  stem(v(0,0,0),heart,.065,.038,0x96ac46,7);
+  if(!detail)for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    stem(v(.056*Math.cos(a),0,.056*Math.sin(a)),v(.018+.04*Math.cos(a),.21+.09*Math.sin(4*i),.04*Math.sin(a)),.016,.004,i%2?0xb8954d:0x738b36,3);
+  }
+  const count=[11,9,7][detail],steps=[8,6,4][detail];
+  for(let i=0;i<count;i++){
+    const age=i/(count-1),angle=i*2.39996;
+    const out=v(Math.cos(angle),0,Math.sin(angle)),side=v(-out.z,0,out.x);
+    const color=new T.Color().setHSL(.225+.095*age,.65,.5-.26*age);
+    function row(t,sign){
+      const mid=heart.clone().addScaledVector(out,t*(.12+.35*Math.sin(age*2.1)));
+      mid.y+=(.53-.22*age)*t-(.08+.47*age)*t*t;
+      const width=.006+(.065+.035*age)*Math.sin(Math.PI*t)**.68;
+      const edge=mid.clone().addScaledVector(side,sign*width).addScaledVector(out,-.018*Math.sin(Math.PI*t));
+      edge.y+=width*(.28-.73*age+sign*.26*Math.sin(t*6+i));
+      return [[mid,color.clone().multiplyScalar(1.2),.5,t],
+        [edge,color.clone().multiplyScalar((sign>0?.92:.72)*(.8+.4*t)),sign>0?1:0,t]];
+    }
+    for(const sign of [-1,1]){
+      let [a,b]=row(0,sign);
+      for(let j=1;j<=steps;j++){
+        const [c,d]=row(j/steps,sign);
+        for(const vertex of [a,c,b,b,c,d])point(...vertex);
+        a=c;b=d;
+      }
+    }
+  }
+  const hook=v(.115,.445,.102);
+  stem(heart,hook,.014,.01,0x798b32);
+  stem(hook,v(.115,.205,.102),.01,.005,0x829838);
+  if(detail<2)for(let i=0;i<(detail?8:15);i++){
+    const a=i*2.4,dir=v(Math.cos(a),0,Math.sin(a));
+    const root=v(.115,.327+.032*Math.floor(i/5),.102);
+    const bend=root.clone().addScaledVector(dir,.042);
+    bend.y-=.013;
+    const tip=bend.clone().addScaledVector(dir,.019);
+    tip.y+=.043;
+    const skin=i%3?0xeac631:0xb9cf37;
+    stem(root,bend,.009,.016,skin,3);
+    stem(bend,tip,.016,.004,skin,3);
+  }
+  stem(v(.115,.21,.102),v(.115,.27,.102),.003,.03,0xa22b52,6);
+  stem(v(.115,.27,.102),v(.115,.295,.102),.03,.005,0x711d42,6);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();
+  return g;
+}
+
+// Reserve trunk positions independently of canopy size and harvest state.
+function spaceTreeTrunks(trees,allowed){
+  const gap=2.6,cells=new Map();
+  function reserve(x,z){
+    const a=Math.floor(x/gap),b=Math.floor(z/gap);
+    for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
+      const nearby=cells.get(i+','+j);
+      if(nearby?.some(t=>(t.x-x)**2+(t.z-z)**2<gap*gap))return false;
+    }
+    const key=a+','+b;
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push({x,z});
+    return true;
+  }
+  const crowded=[];
+  for(const tree of trees)if(!reserve(tree.x,tree.z))crowded.push(tree);
+  // Mission groves have no saved IDs. Village trees must retain their array order.
+  if(!allowed){
+    const rejected=new Set(crowded);
+    return trees.filter(tree=>!rejected.has(tree));
+  }
+  for(const tree of crowded){
+    for(let i=1;i<=4096;i++){
+      const a=tree.angle+i*2.39996323,r=.52*Math.sqrt(i);
+      const x=tree.x+r*Math.cos(a),z=tree.z+r*Math.sin(a);
+      if(!allowed(x,z,tree)||!reserve(x,z))continue;
+      Object.assign(tree,{x,z,shifted:true});
+      break;
+    }
+  }
+  return trees;
+}
+
 const lockTreesToLOD0=true; // Set false to restore zoom-based switching.
 function plantForest(scene,trees){
   const canopies=new Map();
@@ -326,13 +464,13 @@ function plantForest(scene,trees){
   const detailChanges=[];
   Array.from({length:13},(_,variant)=>variant).forEach(variant=>{
     const palm=variant<3;
-    const species=variant>=9?'Jackfruit':variant>=7?'Teak':variant>=5?'Rubber':'Broadleaf';
-    const geometryAt=i=>variant===2?palmyraPalm(i):palm?coconutPalm(variant,i):broadleafTree(variant,i,species);
+    const species=variant>=9?'Jackfruit':variant>=7?'Teak':variant>=5?'Rubber':variant===4?'Banana':'Broadleaf';
+    const geometryAt=i=>variant===2?palmyraPalm(i):palm?coconutPalm(variant,i):variant===4?bananaTree(i):broadleafTree(variant,i,species);
     const meshes=lockTreesToLOD0?[geometryAt(0)]:[0,1,2].map(geometryAt);
     const instances=trees.filter(t=>t.variant===variant);
     const leaves=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x080c02});
     if(!palm){
-      if(!canopies.has(species))canopies.set(species,broadleafMap(species));
+      if(!canopies.has(species))canopies.set(species,variant===4?bananaMap():broadleafMap(species));
       leaves.map=canopies.get(species);
       leaves.alphaTest=.38;
     }

@@ -31,6 +31,7 @@ function sources(site){
 function snapshot(){
   return {
     renewal:structuredClone(renewal),
+    walls:Array.from(walls.values(),({x,z,type,dir,hp,pending,progress})=>({x,z,type,dir,hp,pending,progress})),
     playerXP,expeditionClaims,
     trader:traderState(),
     version:1,resources:{...supplies},camera:[focus.x,focus.z,span],
@@ -38,16 +39,16 @@ function snapshot(){
     deposits:stones.map(s=>s.loads),
     sites:placed.map(({kind,level,x,z,w,d,core,delivered,model,fields,health,orders,visited,listings})=>({
       kind,level,x,z,w,d,core,delivered,health,orders,visited,listings,angle:model.rotation.y,height:model.scale.y,
-      fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible}))
+      fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible,watered:f.watered}))
     })),
     soldiers:soldiers.map(({position,rotation,route,archer,hp})=>({archer:!!archer,hp,
-      x:position.x,z:position.z,angle:rotation.y,route:route.map(({x,z})=>({x,z}))
+      x:position.x,y:wallAt(position.x,position.z)?position.y:0,z:position.z,angle:rotation.y,route:route.map(({x,y,z})=>({x,y,z}))
     })),
     units:villagers.map(({position,rotation,route,built,job,work})=>({
       x:position.x,z:position.z,angle:rotation.y,built,route:route.map(({x,z})=>({x,z})),
-      job:job&&{site:placed.indexOf(job.site),elapsed:job.elapsed,duration:job.duration,planting:job.planting},
+      job:job?.fortQueue?{...job,fortQueue:[...job.fortQueue]}:job&&{site:placed.indexOf(job.site),elapsed:job.elapsed,duration:job.duration,planting:job.planting},
       work:work&&{camp:placed.indexOf(work.camp),node:sources(work.camp).indexOf(work.node),
-        state:work.state,timer:work.timer,carrying:work.carrying}
+        state:work.state,timer:work.timer,carrying:work.carrying,irrigation:work.irrigation}
     }))
   };
 }
@@ -70,8 +71,14 @@ function restoreGame(data){
     }
   }
   placed.length=0;
+  restoreWalls(data.walls);
   paintFoundation(null);
-  forest.restore(new Set(data.removed));
+  const removedTrees=new Set(data.removed);
+  // A tree shifted away from a neighbour may now intersect an older building.
+  trees.forEach((tree,i)=>{
+    if(tree.shifted&&data.sites.some(site=>overlapsTree({bounds:tree.bounds},site)))removedTrees.add(i);
+  });
+  forest.restore(removedTrees);
   stones.forEach((s,i)=>{
     s.loads=data.deposits[i];
     s.cleared=!s.loads;
@@ -95,9 +102,10 @@ function restoreGame(data){
     paintFoundation(site);
     if(fields){
       beginPlanting(null,{site,model});
-      fields.forEach(({growth,visible},i)=>{
+      fields.forEach(({growth,visible,watered},i)=>{
         const field=site.fields[i];
         field.growth=growth;
+        field.watered=watered??(growth>0);
         field.crop.visible=visible;
         updateCrop(field);
       });
@@ -118,7 +126,9 @@ function restoreGame(data){
     if(unit.axe)unit.axe.visible=false;
     if(unit.cargo)unit.cargo.visible=false;
     assignRoute(unit,saved.route.map(p=>({...p})));
-    if(saved.job){
+    if(saved.job?.fortQueue){
+      unit.job={...saved.job,fortQueue:[...saved.job.fortQueue]};
+    }else if(saved.job){
       const site=placed[saved.job.site];
       site.builder=unit;
       unit.job={...saved.job,site,name:site.name,model:site.model};
@@ -128,6 +138,7 @@ function restoreGame(data){
       const node=sources(camp)[saved.work.node];
       unit.work={...saved.work,camp,node};
       if(node)node.worker=unit;
+      if(unit.work.irrigation)showBucket(unit);
       if(unit.work.carrying){
         if(camp.fields)showRice(unit);
         else showLoad(unit,camp.resource==='Stone');
@@ -138,6 +149,7 @@ function restoreGame(data){
   soldiers.length=0;
   for(const saved of data.soldiers||[]){
     const unit=spawnSwordsman(saved.x,saved.z,saved.archer===true);
+    unit.position.y=saved.y||0;
     if(raidInCombat()&&Number.isFinite(saved.hp)){
       unit.hp=Math.max(0,Math.min(defenderHealth,saved.hp));
       unit.visible=unit.hp>0;
@@ -202,6 +214,7 @@ function availableMission(){
   return mission&&!mission.automatic&&!mission.steps.includes(granaryTutorial)?mission:null;
 }
 function refreshCampaignNotice(){
+  syncFortUnlock();
   const available=savesReady&&availableMission();
   campaignButton.classList.toggle('missionAvailable',!!available);
   campaignButton.setAttribute('aria-label',available?'Campaign · New mission':'Campaign');

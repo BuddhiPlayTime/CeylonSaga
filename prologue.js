@@ -73,7 +73,7 @@ function startPrologue(complete,trip=null){
       height:(slender?6.2:4.7)+Math.random()*2.3,angle:Math.random()*Math.PI*2
     });
   }
-  const missionForest=plantForest(foliage,missionTrees);
+  const missionForest=plantForest(foliage,spaceTreeTrunks(missionTrees));
   const groves=[foliage];
   for(let i=1;i<(serpentPass?6:forestTrail?5:4);i++){
     const grove=foliage.clone();
@@ -1084,6 +1084,7 @@ function startPrologue(complete,trip=null){
     daylight.target.position.z=focus;
     if(daylight.castShadow)renderer.shadowMap.needsUpdate=true;
     renderer.render(world,view);
+    drawUnitOutlines(view,units);
     mist.classList.toggle('attackCursor',!!(!start&&wolfAt(hoverPoint)));
     if(mist.width!==innerWidth||mist.height!==innerHeight){
       mist.width=innerWidth;

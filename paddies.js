@@ -114,7 +114,7 @@ function beginPlanting(unit,job){
     const crop=riceBed(433+i*137);
     bed.add(crop);
     scene.add(bed);
-    site.fields.push({x:site.x+2*a+4*b,z:site.z+4*a-2*b,crop,growth:0});
+    site.fields.push({x:site.x+2*a+4*b,z:site.z+4*a-2*b,crop,growth:0,watered:false});
   }
   renderer.shadowMap.needsUpdate=true;
   job.planting=1;
@@ -165,9 +165,9 @@ function growPaddies(dt){
   for(const site of placed){
     if(!site.fields)continue;
     for(const field of site.fields){
-      if(!field.crop.visible||field.growth>=1)continue;
+      if(!field.crop.visible||!field.watered||field.growth>=1)continue;
       const stage=Math.floor(field.growth*24);
-      field.growth=Math.min(1,field.growth+dt/16);
+      field.growth=Math.min(1,field.growth+dt/20);
       if(Math.floor(field.growth*24)!==stage){
         updateCrop(field);
         changed=true;
@@ -177,37 +177,154 @@ function growPaddies(dt){
   return changed;
 }
 
+function showBucket(unit){
+  if(!unit.bucket){
+    const bucket=unit.bucket=new T.Group();
+    const part=(geometry,color,y)=>{
+      const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({color,side:T.DoubleSide}));
+      mesh.position.y=y;
+      bucket.add(mesh);
+      return mesh;
+    };
+    part(new T.CylinderGeometry(.25,.19,.42,12,1,true),0xad642f,0);
+    for(const y of [-.14,.15])part(new T.CylinderGeometry(.23+y*.14,.224+y*.14,.045,12,1,true),0x45392b,y);
+    part(new T.TorusGeometry(.24,.019,5,12,Math.PI),0x514435,.18);
+    unit.waterSurface=part(new T.CircleGeometry(.24,12),0x40c6ef,.17);
+    unit.waterSurface.rotation.x=-Math.PI/2;
+    bucket.position.set(-.53,.68,.24);
+    unit.add(bucket);
+  }
+  unit.cargo=unit.bucket;
+  unit.bucket.visible=true;
+  unit.waterSurface.visible=unit.work.irrigation==='return';
+  unit.bucket.rotation.z=0;
+}
+
+function fetchWater(unit){
+  const work=unit.work;
+  // Search both banks in walking order, stopping on clear ground within bucket reach.
+  const route=findRoute(unit,null,null,(x,z)=>touchesRiver(x,z,2,0));
+  if(!route){
+    work.node.worker=null;
+    work.node=null;
+    work.state='No reachable water';
+    work.timer=3;
+    return;
+  }
+  work.irrigation='fetch';
+  work.state='Fetching water';
+  work.timer=0;
+  showBucket(unit);
+  assignRoute(unit,route);
+}
+
+function walkToPaddy(unit,field){
+  const work=unit.work;
+  const route=findRoute(unit,field);
+  if(!route){work.state='Paddy unreachable';work.timer=3;return false;}
+  if(work.node)work.node.worker=null;
+  work.node=field;
+  field.worker=unit;
+  work.state=work.irrigation==='return'?'Carrying water':'Walking to paddy';
+  work.timer=0;
+  assignRoute(unit,route);
+  return true;
+}
+
 function harvestRice(unit,dt){
   const work=unit.work;
+  const fields=work.camp.fields;
   if(!work.node){
-    const field=work.camp.fields.find(f=>f.growth>=1&&!f.worker);
-    if(!field){
+    work.timer-=dt;
+    if(work.timer>0)return;
+    const ripe=fields.find(f=>!f.worker&&f.growth>=1);
+    if(ripe)return walkToPaddy(unit,ripe);
+    // Harvest together, then let one worker own the entire planting and watering round.
+    if(fields.some(f=>f.worker||f.watered)){
       work.state='Waiting for rice';
+      work.timer=.5;
       return;
     }
+    const empty=fields.find(f=>!f.crop.visible);
+    if(empty)return walkToPaddy(unit,empty);
+    work.node=fields[0];
+    work.node.worker=unit;
+    return fetchWater(unit);
+  }
+  const field=work.node;
+  unit.rotation.y=Math.atan2(field.crop.parent.position.x-field.x,field.crop.parent.position.z-field.z);
+  work.timer+=dt;
+  if(!field.crop.visible){
+    work.state='Planting rice';
+    if(work.timer<1.6)return;
+    field.crop.visible=true;
+    updateCrop(field);
+    const next=fields.find(f=>!f.crop.visible&&!f.worker);
+    if(next){
+      if(!walkToPaddy(unit,next)){
+        field.worker=null;
+        work.node=null;
+      }
+      return;
+    }
+    return fetchWater(unit);
+  }
+  if(work.irrigation==='fetch'){
+    unit.rotation.y=Math.sign(unit.position.x)*Math.PI/2;
+    work.state='Filling bucket';
+    if(work.timer<1)return;
     const route=findRoute(unit,field);
-    if(!route)return;
-    work.node=field;
-    field.worker=unit;
-    work.state='Walking to paddy';
+    if(!route){
+      work.state='Paddy unreachable';
+      unit.bucket.visible=false;
+      field.worker=null;
+      work.node=null;
+      work.irrigation=null;
+      work.timer=3;
+      return;
+    }
+    work.irrigation='return';
+    work.state='Carrying water';
     work.timer=0;
+    showBucket(unit);
     assignRoute(unit,route);
     return;
   }
-  const field=work.node;
+  if(work.irrigation==='return'){
+    if(!field.watered){
+      work.state='Watering rice';
+      unit.bucket.rotation.z=-1.2*Math.sin(Math.PI*Math.min(1,work.timer/2));
+      if(work.timer<2)return;
+      field.watered=true;
+    }else if(work.timer<0)return;
+    const next=fields.find(f=>f.crop.visible&&!f.watered&&!f.worker);
+    if(next){
+      unit.bucket.rotation.z=0;
+      if(!walkToPaddy(unit,next))work.timer=-1;
+      return;
+    }
+    unit.bucket.visible=false;
+    field.worker=null;
+    work.node=null;
+    work.irrigation=null;
+    work.timer=0;
+    work.state='Waiting for rice';
+    return;
+  }
   work.state='Harvesting rice';
-  unit.rotation.y=Math.atan2(field.crop.parent.position.x-field.x,field.crop.parent.position.z-field.z);
-  work.timer+=dt;
   if(work.timer<3)return;
   // Return to the granary door, not the outer edge of the field.
   const route=findRoute(unit,work.camp.door);
   if(!route)return;
   field.growth=0;
+  field.watered=false;
+  field.crop.visible=false;
   updateCrop(field);
   field.worker=null;
   work.node=null;
+  work.timer=0;
   work.carrying=true;
-  work.state='Delivering 10 food';
+  work.state='Delivering '+(work.camp.level===2?10:5)+' food';
   showRice(unit);
   assignRoute(unit,route);
 }

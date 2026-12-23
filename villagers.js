@@ -51,6 +51,8 @@ function selectGroup(units){
   panel.innerHTML=units.length+' units selected<p>Right-click to move available units</p>';
 }
 function selectVillager(unit){
+  if(typeof selectFort==='function'&&selectedFort)selectFort(null);
+  if(typeof stopFort==='function'&&fortMode)stopFort();
   selection=unit?[unit]:[];
   document.querySelector('#groupPanel').hidden=true;
   selectBuilding(null);
@@ -92,7 +94,7 @@ function pickVillager(e){
   let best=null,limit=Math.max(13,.96*innerHeight/span);
   for(const unit of allUnits()){
     const p=unit.position.clone();
-    p.y=1;
+    p.y+=1;
     p.project(camera);
     const distance=Math.hypot(e.clientX-(1+p.x)*innerWidth/2,e.clientY-(1-p.y)*innerHeight/2);
     if(distance<limit){best=unit;limit=distance;}
@@ -142,9 +144,10 @@ function routeTo(unit,goal){
   assignRoute(unit,route||[]);
 }
 function assignRoute(unit,route){
+  unit.fortDelay=0;
   unit.route=route;
   unit.marker.visible=selection.includes(unit)&&route.length>0;
-  if(route.length)unit.marker.position.set(route[0].x,.07,route[0].z);
+  if(route.length)unit.marker.position.set(route[0].x,(route[0].y||0)+.07,route[0].z);
   dirty=true;
 }
 const villageWalkRadius=60;
@@ -183,7 +186,7 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
     const i=index(x,z);
     if(parent[i]===-2)return false;
     if(grid.open?.[i])return grid.open[i]>0;
-    const clear=!touchesRiver(x,z,.45,.45)&&
+    const clear=!wallBlocks(x,z,unit.forestEnemy)&&!touchesRiver(x,z,.45,.45)&&
       !placed.some(b=>Math.abs(x-b.x)<(b.core??b.w)+.5&&Math.abs(z-b.z)<(b.core??b.d)+.5);
     if(grid.open)grid.open[i]=clear?1:-1;
     return clear;
@@ -219,6 +222,13 @@ function advanceVillagers(dt,actors=allUnits()){
   let moving=false;
   for(const unit of actors){
     unit.speed=0;
+    if(unit.fallSpeed!==undefined){
+      unit.fallSpeed+=22*dt;
+      unit.position.y=Math.max(0,unit.position.y-unit.fallSpeed*dt);
+      if(!unit.position.y)delete unit.fallSpeed;
+      continue;
+    }
+    if(unit.fortDelay>0){unit.fortDelay-=dt;continue;}
     if(!unit.route.length){
       unit.travelSpeed=0;
       if(unit.job){advanceBuild(unit,dt);moving=true;}
@@ -237,10 +247,12 @@ function advanceVillagers(dt,actors=allUnits()){
     while(budget>0&&unit.route.length){
       const target=unit.route.at(-1);
       const dx=target.x-unit.position.x,dz=target.z-unit.position.z;
-      const distance=Math.hypot(dx,dz),step=Math.min(distance,budget);
+      const dy=(target.y||0)-unit.position.y;
+      const distance=Math.hypot(dx,dz,dy),step=Math.min(distance,budget);
       if(distance){
         unit.rotation.y=Math.atan2(dx,dz);
         unit.position.x+=dx*step/distance;
+        unit.position.y+=dy*step/distance;
         unit.position.z+=dz*step/distance;
       }
       budget-=step;
@@ -295,8 +307,9 @@ function attachVillager(unit,soldier=false){
       bow.rotation.set(2.31,0,.44,'ZXY');
       const grip=new T.Vector3(0,0,-2.8).applyQuaternion(bow.quaternion);
       bow.position.set(.1,5.55,-1.75).sub(grip);
-      if(unit.forestEnemy)bow.applyQuaternion(new T.Quaternion().fromArray(forestMotionData.bow));
-      if(unit.forestEnemy)bow.position.applyQuaternion(new T.Quaternion().fromArray(forestMotionData.bow));
+      const alignment=new T.Quaternion().fromArray(unit.forestEnemy?forestMotionData.bow:archerGrip);
+      bow.applyQuaternion(alignment);
+      bow.position.applyQuaternion(alignment);
       model.getObjectByName('hand_l').add(bow);
     }else{
     weapon??=importedMesh(swordAsset);
@@ -306,11 +319,9 @@ function attachVillager(unit,soldier=false){
     const axis=new T.Vector3(1,.12,.24).normalize();
     blade.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),axis);
     blade.position.set(-.85,4.6,1.8).addScaledVector(axis,.875/.0235);
-    if(unit.forestEnemy){
-      const alignment=new T.Quaternion().fromArray(forestMotionData.sword);
-      blade.applyQuaternion(alignment);
-      blade.position.applyQuaternion(alignment);
-    }
+    const alignment=new T.Quaternion().fromArray(unit.forestEnemy?forestMotionData.sword:soldierGrip);
+    blade.applyQuaternion(alignment);
+    blade.position.applyQuaternion(alignment);
     unit.hand.add(blade);
     }
   }
@@ -381,6 +392,7 @@ function updatePanel(){
 }
 
 function advanceBuild(unit,dt){
+  if(unit.job.fortQueue)return advanceFortBuild(unit,unit.job,dt);
   const job=unit.job;
   if(job.planting){
     if(!plantPaddy(unit,job,dt))return;
@@ -499,7 +511,7 @@ function animateUnit(unit,dt){
     if(unit.forestEnemy&&!unit.archer&&unit.speed>=4.8)name='sprint';
   }else if(unit.attack)name=unit.attack;
   else if(unit.job)name=unit.job.planting?'harvest':'saw';
-  else if(work?.state==='Harvesting rice')name='harvest';
+  else if(work&&(work.state==='Harvesting rice'||work.state==='Planting rice'||work.state==='Filling bucket'||work.state==='Watering rice'))name='harvest';
   else if(work?.state==='Chopping'||work?.state==='Mining')name='chop';
   if(unit.motion!==name){
     if(!name){
