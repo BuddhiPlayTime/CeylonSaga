@@ -186,7 +186,7 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #loginGate[hidden],main[hidden]{display:none}
 .lankaTitle {align-self:flex-end;text-align:center;margin-bottom:3vh;color:#ffd78b}
 .lankaTitle h1 {
-  font: bold clamp(36px,5.65vw,115px)/1.1 Georgia,serif;
+  font: bold clamp(32px,4.65vw,96px)/1.1 Georgia,serif;
   letter-spacing:.025em;white-space:nowrap;
   color:#ffdf96;background:linear-gradient(#fff9dc 15%,#ffd980 55%,#ce872f 90%);
   background-clip:text;-webkit-text-fill-color:transparent;
