@@ -182,6 +182,14 @@ function frame(now){
     camera.updateProjectionMatrix();
     camera.position.copy(focus).add(new T.Vector3(0,120,90));
     camera.lookAt(focus);
+    // Cull the rig and its weapons together. Keep combat and orders running offscreen.
+    const viewX=half*innerWidth/innerHeight+4,viewZ=half/.8+5;
+    function updateBody(unit){
+      unit.bodyGroup.visible=Math.abs(unit.position.x-focus.x)<=viewX&&
+        Math.abs(unit.position.z-focus.z)<=viewZ;
+    }
+    soldiers.forEach(updateBody);
+    raid?.foes.forEach(updateBody);
     renderer.render(scene,camera);
     projectRaidLabels();
     canvas.classList.toggle('attackCursor',!!(!drag&&raidTargetAt(edgePointer)));
@@ -720,70 +728,60 @@ let preference;
 try{preference=localStorage.getItem('TalesOfLanka.graphics')}catch{}
 applyQuality(['low','medium'].includes(preference)?preference:'high');
 
-let renewal={tree:{queue:[],elapsed:0},stone:{queue:[],elapsed:0}};
-function treeAccess(){
+const respawnSeconds={tree:300,stone:120};
+let renewal={tree:{queue:[]},stone:{queue:[]}};
+function queueRespawn(kind,id){
+  renewal[kind].queue.push({id,remaining:respawnSeconds[kind]});
+}
+function canRegrowTree(node){
+  const inside=(x,z)=>Math.max(Math.abs(x),Math.abs(z))<=villageWalkRadius;
+  if(!inside(node.x,node.z)||touchesRiver(node.x,node.z,.45,.45))return false;
   const cutters=villagers.filter(v=>v.work?.camp.resource==='Wood'&&v.work.state!=='Workplace unreachable');
   const starts=cutters.length?cutters:villagers;
-  const reachable=new Set(),width=villageWalkRadius*2+1;
-  const key=(x,z)=>x+z*width;
-  const inside=(x,z)=>Math.max(Math.abs(x),Math.abs(z))<=villageWalkRadius;
-  for(const unit of starts){
-    if(reachable.has(key(Math.round(unit.position.x),Math.round(unit.position.z))))continue;
-    // Visit the entire connected area once, using the same obstacles as workers.
-    findRoute(unit,null,null,(x,z)=>{reachable.add(key(x,z));return false;});
-  }
-  const accessible=node=>inside(node.x,node.z)&&!touchesRiver(node.x,node.z,.45,.45)&&
-    harvestSpots(node,false,(x,z)=>inside(x,z)&&reachable.has(key(x,z))&&Math.hypot(x-node.x,z-node.z)>=.92);
-  function canRegrow(node){
-    if(!accessible(node))return false;
-    const spots=new Set();
-    harvestSpots(node,false,(x,z)=>{if(inside(x,z))spots.add(key(x,z));});
-    return starts.some(unit=>findRoute(unit,null,null,(x,z)=>spots.has(key(x,z)),node));
-  }
-  return {accessible,canRegrow};
+  const spots=new Set(),width=villageWalkRadius*2+1;
+  harvestSpots(node,false,(x,z)=>{
+    if(inside(x,z)&&Math.hypot(x-node.x,z-node.z)>=.92)spots.add(x+z*width);
+  });
+  return spots.size>0&&starts.some(unit=>findRoute(unit,null,null,(x,z)=>spots.has(x+z*width),node));
 }
 function advanceRenewal(dt){
-  replenish(trees,renewal.tree,10,30,true);
-  replenish(stones,renewal.stone,2,60,false);
-
-  function replenish(nodes,state,threshold,delay,isTree){
-    if(!state.queue.length)return;
-    const previousElapsed=state.elapsed;
-    state.elapsed+=dt;
-    if(isTree&&state.elapsed<delay&&Math.floor(previousElapsed/5)===Math.floor(state.elapsed/5))return;
-    if(state.elapsed<1)return;
-    const access=isTree?treeAccess():null;
-    let remaining=0;
-    for(const node of nodes){
-      if(!node.cleared&&(!isTree||access.accessible(node))&&++remaining>threshold){state.elapsed=0;return;}
-    }
-    if(state.elapsed<delay)return;
-    state.elapsed=0;
-    const units=allUnits();
-    const index=state.queue.findIndex(id=>{
-      const node=nodes[id];
-      if(!node?.cleared)return false;
+  let changed=false,units;
+  replenish(trees,renewal.tree.queue,true);
+  replenish(stones,renewal.stone.queue,false);
+  if(changed){
+    renderer.shadowMap.needsUpdate=true;
+    dirty=true;
+    saveGame();
+  }
+  function replenish(nodes,queue,isTree){
+    for(let i=queue.length-1;i>=0;i--){
+      const entry=queue[i];
+      entry.remaining-=dt;
+      if(entry.remaining>0)continue;
+      const node=nodes[entry.id];
+      if(!node?.cleared){queue.splice(i,1);continue;}
+      units??=allUnits();
       const overlaps=site=>isTree?
         node.bounds.min.x<site.x+site.w&&node.bounds.max.x>site.x-site.w&&
         node.bounds.min.z<site.z+site.d&&node.bounds.max.z>site.z-site.d:
         Math.abs(node.x-site.x)<site.w+2.2&&Math.abs(node.z-site.z)<site.d+2.2;
       const radius=isTree?1.5:3;
       const near=p=>Math.hypot(node.x-p.x,node.z-p.z)<radius;
-      return !placed.some(overlaps)&&!near(cart.position)&&
-        !units.some(u=>near(u.position)||u.route.some(near))&&
-        (!isTree||access.canRegrow(node));
-    });
-    if(index<0)return;
-    const node=nodes[state.queue.splice(index,1)[0]];
-    if(isTree)forest.regrow(node);
-    else{
-      node.loads=6;
-      node.cleared=false;
-      node.model.scale.setScalar(1);
-      scene.add(node.model);
+      if(placed.some(overlaps)||near(cart.position)||
+         units.some(u=>near(u.position)||u.route.some(near))||
+         (isTree&&!canRegrowTree(node))){
+        entry.remaining=2;
+        continue;
+      }
+      queue.splice(i,1);
+      changed=true;
+      if(isTree)forest.regrow(node);
+      else{
+        node.loads=6;
+        node.cleared=false;
+        node.model.scale.setScalar(1);
+        scene.add(node.model);
+      }
     }
-    renderer.shadowMap.needsUpdate=true;
-    dirty=true;
-    saveGame();
   }
 }

@@ -115,11 +115,12 @@ function orderGroup(e){
   const z=Math.round(focus.z+(e.clientY-innerHeight/2)*span/innerHeight/.8);
   const taken=new Set();
   const slots=villageSlots(units.length,x,z);
+  const grids=new Map();
   for(const unit of units){
     let path;
     for(const goal of slots){
       if(taken.has(goal.x+','+goal.z))continue;
-      path=findRoute(unit,goal);
+      path=findRoute(unit,goal,null,null,null,grids);
       if(path)break;
     }
     if(!path)continue;
@@ -147,9 +148,7 @@ function assignRoute(unit,route){
   dirty=true;
 }
 const villageWalkRadius=60;
-function findRoute(unit,goal,site=null,accept=null,regrowing=null){
-  const radius=unit.raidVisitor?124:villageWalkRadius,width=radius*2+1;
-  const index=(x,z)=>(z+radius)*width+x+radius;
+function routeObstacles(radius,width,index,site,regrowing){
   const parent=new Int32Array(width*width).fill(-1);
   for(const s of stones){
     if(s.cleared)continue;
@@ -163,12 +162,32 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null){
         if(Math.abs(x)<=radius&&Math.abs(z)<=radius&&Math.hypot(x-tree.x,z-tree.z)<.92)
           parent[index(x,z)]=-2;
   }
+  return parent;
+}
+function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
+  const radius=unit.raidVisitor?124:villageWalkRadius,width=radius*2+1;
+  const index=(x,z)=>(z+radius)*width+x+radius;
+  // Share only within a single order or combat tick. Each search owns its visited cells.
+  const key=radius+(site?':site':'');
+  let grid=grids?.get(key);
+  if(!grid){
+    grid={base:routeObstacles(radius,width,index,site,regrowing),open:grids&&new Int8Array(width*width)};
+    grids?.set(key,grid);
+  }
+  const parent=grids?grid.base.slice():grid.base;
   const start=index(Math.round(unit.position.x),Math.round(unit.position.z));
   const queue=[start];
   parent[start]=start;
-  const open=(x,z)=>Math.abs(x)<=radius&&Math.abs(z)<=radius&&
-    parent[index(x,z)]!==-2&&!touchesRiver(x,z,.45,.45)&&
-    !placed.some(b=>Math.abs(x-b.x)<(b.core??b.w)+.5&&Math.abs(z-b.z)<(b.core??b.d)+.5);
+  function open(x,z){
+    if(Math.abs(x)>radius||Math.abs(z)>radius)return false;
+    const i=index(x,z);
+    if(parent[i]===-2)return false;
+    if(grid.open?.[i])return grid.open[i]>0;
+    const clear=!touchesRiver(x,z,.45,.45)&&
+      !placed.some(b=>Math.abs(x-b.x)<(b.core??b.w)+.5&&Math.abs(z-b.z)<(b.core??b.d)+.5);
+    if(grid.open)grid.open[i]=clear?1:-1;
+    return clear;
+  }
   if(goal&&!open(goal.x,goal.z))return;
   let end=goal?index(goal.x,goal.z):-1;
   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
@@ -262,6 +281,7 @@ function attachVillager(unit,soldier=false){
     unit.archer?(archerMaterial??=importedMesh(archerAsset,true)):soldier?(knightMaterial??=importedMesh(swordsmanAsset,true)):villagerMaterial;
   mesh.frustumCulled=false;
   const wrapper=new T.Group();
+  unit.bodyGroup=wrapper;
   wrapper.rotation.x=-Math.PI/2;
   wrapper.scale.setScalar(soldier?.0235:.022);
   wrapper.add(model);

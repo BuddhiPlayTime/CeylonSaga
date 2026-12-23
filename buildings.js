@@ -425,11 +425,11 @@ function advanceHarvest(unit,dt){
     if(!node.loads){
       scene.remove(node.model);
       node.cleared=true;
-      renewal.stone.queue.push(stones.indexOf(node));
+      queueRespawn('stone',stones.indexOf(node));
     }
   }else{
     forest.fell(node);
-    renewal.tree.queue.push(trees.indexOf(node));
+    queueRespawn('tree',trees.indexOf(node));
   }
   renderer.shadowMap.needsUpdate=true;
   node.worker=null;

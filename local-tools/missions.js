@@ -1,0 +1,333 @@
+(async()=>{
+  if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname))return;
+  const params=new URLSearchParams(location.search);
+  if(params.get('dev')!=='true')return;
+  const el=id=>document.getElementById(id);
+  const card=el('loginCard');
+  const status=el('loginStatus');
+  el('entryTitle').textContent='Developer Mode';
+  status.textContent='Loading local missions…';
+  // Never create a Supabase client or use the cloud save journal.
+  window.queueCloudSave=()=>{};
+  window.expeditionStatus=async()=>({forest:0,pass:0});
+  window.bankTreasure=async()=>({Gold:20,Coal:10});
+  window.recordExpeditionXP=async road=>{
+    const home=new URL(location.href);
+    home.searchParams.delete('replay');
+    home.searchParams.delete('mission');
+    history.replaceState(null,'',home);
+    return {xp:xpRewards[road],finished:true};
+  };
+  window.replayMission=async id=>{
+    location.search='?dev=true&mission='+(['forest','pass'].includes(id)?'firstExpedition&replay='+id:id);
+  };
+  try{
+    await Promise.all([...el('gameScripts').content.querySelectorAll('script')].map(source=>
+      new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.async=false;
+        script.onload=resolve;
+        script.onerror=()=>reject(Error('Cannot load '+source.src));
+        script.src=source.src;
+        document.body.append(script);
+      })));
+    const mission=campaignChapters.find(m=>m.id===params.get('mission'));
+    const picker=document.createElement('select');
+    picker.setAttribute('aria-label','Choose a mission');
+    picker.style.cssText='width:100%;padding:10px;background:#10251e;color:#ffe7af;border:1px solid #bf9955;border-radius:6px';
+    let group;
+    for(const item of campaignChapters){
+      if(group?.label!==item.chapter){
+        group=document.createElement('optgroup');
+        group.label=item.chapter;
+        picker.append(group);
+      }
+      group.append(new Option(item.title,item.id));
+    }
+    function button(parent,label,action){
+      const b=document.createElement('button');
+      b.textContent=label;
+      b.onclick=action;
+      parent.append(b);
+    }
+    const play=id=>location.search='?dev=true&mission='+encodeURIComponent(id);
+    if(!mission){
+      status.textContent='Temporary village · Cloud saves disabled';
+      card.append(picker);
+      button(card,'Start mission',()=>play(picker.value));
+      button(card,'Return to normal login',()=>location.assign(location.pathname));
+      return;
+    }
+    const tools=document.createElement('aside');
+    tools.style.cssText='position:fixed;bottom:4px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:5px';
+    button(tools,'Dev · Missions',()=>location.search='?dev=true');
+    button(tools,'Restart',()=>play(mission.id));
+    document.body.append(tools);
+    // Sample only the shared world renderer, excluding UI portrait renders.
+    const stats=document.createElement('aside');
+    stats.style.cssText='position:fixed;top:50%;right:10px;transform:translateY(-50%);z-index:9999;pointer-events:none;background:#0b211def;border:1px solid #bc9959;border-radius:7px;padding:8px 12px;color:#ffe7af;font:600 13px/1.6 monospace;text-align:right;white-space:pre';
+    stats.textContent='FPS  —\nTriangles  —';
+    const panel=document.createElement('aside');
+    panel.style.cssText=stats.style.cssText;
+    panel.style.pointerEvents='auto';
+    stats.style.cssText='white-space:pre;text-align:right';
+    panel.append(stats);
+    document.body.append(panel);
+    const filters=new Map();
+    let lastWorld=null;
+    function toggle(title){
+      const row=document.createElement('label');
+      row.style.cssText='display:flex;align-items:center;gap:6px;cursor:pointer;text-align:left;padding:2px 0';
+      const input=document.createElement('input');
+      input.type='checkbox';
+      input.checked=true;
+      input.style.accentColor='#dbb361';
+      row.append(input,title);
+      panel.append(row);
+      return input;
+    }
+    const master=toggle('All foliage');
+    for(const title of ['Coconut palms','Palmyra palms','Broadleaf trees','Jackfruit trees','Rubber trees','Teak trees','Grass tufts']){
+      const input=toggle(title);
+      filters.set(title,input);
+      input.onchange=()=>{
+        const count=[...filters.values()].filter(box=>box.checked).length;
+        master.checked=count===filters.size;
+        master.indeterminate=count>0&&count<filters.size;
+        lastWorld=null;
+      };
+    }
+    master.onchange=()=>{
+      for(const input of filters.values())input.checked=master.checked;
+      lastWorld=null;
+    };
+    // Apply only on scene changes or clicks, including cloned expedition groves.
+    const renderWorld=renderer.render.bind(renderer);
+    renderer.render=(world,camera)=>{
+      if(lastWorld!==world){
+        lastWorld=world;
+        world.traverse(mesh=>{
+          if(mesh.name==='Grass tufts'&&mesh.isMesh){
+            // Graphics quality also controls this mesh's visibility.
+            mesh.material.visible=filters.get('Grass tufts').checked;
+          }
+          if(!mesh.isInstancedMesh)return;
+          const title=mesh.name.startsWith('Coconut palm ')?'Coconut palms':
+            mesh.name==='Palmyra palm'?'Palmyra palms':mesh.name.startsWith('Jackfruit ')?'Jackfruit trees':
+            mesh.name.startsWith('Rubber ')?'Rubber trees':mesh.name.startsWith('Teak ')?'Teak trees':
+            mesh.name.startsWith('Broadleaf ')?'Broadleaf trees':null;
+          if(title)mesh.visible=filters.get(title).checked;
+        });
+      }
+      if(world===scene&&!showTroops.checked){
+        for(const unit of soldiers)unit.bodyGroup.visible=false;
+        for(const unit of raid?.foes??[])unit.bodyGroup.visible=false;
+      }
+      if(world!==scene)return renderWorld(world,camera);
+      if(!drawWorld.checked)return;
+      const start=performance.now();
+      renderWorld(world,camera);
+      renderMs+=performance.now()-start;
+    };
+    const counters=renderer.info.render;
+    const drawWorld=toggle('Draw village (off freezes view)');
+    const fullSize=toggle('Full resolution');
+    const bars=toggle('Raid health bars');
+    const projectLabels=projectRaidLabels;
+    projectRaidLabels=function(){
+      if(raid?.bars&&raid.bars.canvas.hidden===bars.checked)raid.bars.canvas.hidden=!bars.checked;
+      projectLabels();
+    };
+    bars.onchange=resetSample;
+    let normalRatio=renderer.getPixelRatio();
+    fullSize.onchange=()=>{
+      renderer.setPixelRatio(normalRatio*(fullSize.checked?1:.5));
+      resetSample();
+    };
+    quality.addEventListener('change',()=>{
+      normalRatio=renderer.getPixelRatio();
+      fullSize.checked=true;
+    });
+    drawWorld.onchange=resetSample;
+    let ticks=0,frameMs=0,renderMs=0,raidMs=0;
+    const villageFrame=frame,runRaid=advanceRaid;
+    frame=function(now){
+      const start=performance.now();
+      villageFrame(now);
+      frameMs+=performance.now()-start;
+      ticks++;
+    };
+    advanceRaid=function(dt){
+      const start=performance.now();
+      runRaid(dt);
+      raidMs+=performance.now()-start;
+    };
+    const showTroops=toggle('Soldier models');
+    showTroops.onchange=resetSample;
+    const animateSwords=toggle('Enemy swordsman gait');
+    panel.style.maxHeight='90vh';
+    panel.style.lineHeight='1.32';
+    panel.style.overflowY='auto';
+    const paths=toggle('Army pathfinding');
+    const collisions=toggle('Unit collisions');
+    const shadows=toggle('Village shadows');
+    shadows.checked=renderer.shadowMap.enabled;
+    quality.addEventListener('change',()=>{shadows.checked=renderer.shadowMap.enabled;});
+    shadows.onchange=()=>{
+      sun.castShadow=renderer.shadowMap.enabled=shadows.checked;
+      renderer.shadowMap.needsUpdate=true;
+      dirty=true;
+      resetSample();
+    };
+    let pathTime=0,collisionTime=0,searches=0;
+    const search=findRoute,combatPath=raidPath,separate=separateRaidFighters;
+    findRoute=function(unit,goal,...args){
+      if(!unit.soldier)return search(unit,goal,...args);
+      if(!paths.checked&&goal)return [{x:goal.x,z:goal.z}];
+      const start=performance.now();
+      const result=search(unit,goal,...args);
+      pathTime+=performance.now()-start;
+      searches++;
+      return result;
+    };
+    raidPath=function(u,target,palace,inReach,free,grids){
+      if(paths.checked)return combatPath(u,target,palace,inReach,free,grids);
+      // Direct steering for profiling. Preserve combat spacing where possible.
+      const q=target.position||target;
+      const bearing=Math.atan2(u.position.z-q.z,u.position.x-q.x);
+      for(let i=0;i<24;i++){
+        const a=bearing+i*2.4;
+        const range=u.archer?8:1.55;
+        const x=q.x+Math.cos(a)*(range+(palace?target.w:0));
+        const z=q.z+Math.sin(a)*(range+(palace?target.d:0));
+        if(inReach(x,z)&&free(x,z))return [{x,z}];
+      }
+      return [{x:q.x,z:q.z}];
+    };
+    paths.onchange=()=>{
+      if(raid&&raidInCombat())for(const u of [...raid.foes,...soldiers]){
+        if(!u.pursuing)continue;
+        assignRoute(u,[]);
+        u.repath=0;
+      }
+      resetSample();
+    };
+    separateRaidFighters=function(foes,dt){
+      if(!collisions.checked)return;
+      const start=performance.now();
+      separate(foes,dt);
+      collisionTime+=performance.now()-start;
+    };
+    collisions.onchange=resetSample;
+    const originalAnimate=animateUnit;
+    let swordTime=0,swordCalls=0;
+    animateUnit=function(unit,dt){
+      if(!unit.forestEnemy||unit.archer||!unit.route.length||!dt)
+        return originalAnimate(unit,dt);
+      swordCalls++;
+      if(!animateSwords.checked)return;
+      const start=performance.now();
+      originalAnimate(unit,dt);
+      swordTime+=performance.now()-start;
+    };
+    animateSwords.onchange=resetSample;
+    let lastFrame=counters.frame,lastTime=performance.now();
+    function resetSample(){
+      ticks=frameMs=renderMs=raidMs=0;
+      swordTime=swordCalls=0;
+      pathTime=collisionTime=searches=0;
+      lastFrame=counters.frame;
+      lastTime=performance.now();
+    }
+    document.addEventListener('visibilitychange',resetSample);
+    setInterval(()=>{
+      const elapsed=performance.now()-lastTime;
+      if(document.hidden||elapsed<250)return;
+      const frames=ticks||counters.frame-lastFrame;
+      const fps=frames*1000/elapsed;
+      const frozen=ticks&&!drawWorld.checked;
+      stats.textContent=(frozen?'Simulation Hz  ':'FPS  ')+fps.toFixed(1);
+      if(!frozen)stats.textContent+='\nTriangles  '+counters.triangles.toLocaleString('en-US')+'\nDraw calls  '+counters.calls;
+      if(ticks){
+        const ms=value=>(value/ticks).toFixed(2);
+        stats.textContent+='\nFrame  '+ms(elapsed)+' ms\nRaid CPU  '+ms(raidMs)+
+          ' ms\nRender call  '+ms(renderMs)+' ms\nOther JS  '+ms(Math.max(0,frameMs-renderMs-raidMs))+
+          ' ms\nBetween frames  '+ms(Math.max(0,elapsed-frameMs))+' ms';
+      }
+      if(frames){
+        stats.textContent+='\nPaths  '+(pathTime/frames).toFixed(2)+' ms/frame'+
+          '\nSearches/s  '+Math.round(searches*1000/elapsed)+
+          '\nCollisions  '+(collisionTime/frames).toFixed(2)+' ms/frame';
+      }
+      if(frames&&swordCalls)stats.textContent+='\nSword anim  '+(swordTime/frames).toFixed(2)+' ms/frame';
+      resetSample();
+    },500);
+    for(const id of ['findBase','rankButton','accountPanel'])el(id).hidden=true;
+    el('accountButton').disabled=true;
+    el('playerDisplayName').textContent='Local test';
+    const index=campaignChapters.indexOf(mission);
+    const before=id=>campaignChapters.findIndex(m=>m.id===id)<index;
+    let data=null;
+    if(index){
+      ensurePalace();
+      const palace=placed.find(s=>s.kind===palaceKind);
+      if(before('palaceUpgrade'))palace.level=2;
+      function addBuilding(type,x0,z0){
+        const def=buildings[type],w=def.size[0]/2,d=def.size[1]/2;
+        let spot,best=Infinity;
+        for(let x=-45;x<=45;x++)for(let z=-45;z<=45;z++){
+          const distance=(x-x0)**2+(z-z0)**2;
+          if(distance>=best||blocked(x,z,w+1,d+1))continue;
+          spot={x,z,w,d};best=distance;
+        }
+        if(!spot)throw Error('No space for '+def.name);
+        const model=buildingModel(type,1).clone();
+        model.position.set(spot.x,.08,spot.z);
+        const site={...spot,kind:type,level:1,core:type===1?3:null,model,delivered:0,health:maxHealth[type]};
+        placed.push(site);
+        forest.clear(site);
+        if(type===1){
+          beginPlanting(null,{site});
+          for(const field of site.fields){field.growth=1;field.crop.visible=true;}
+        }
+      }
+      for(const [id,type,x,z] of [
+        ['food',1,-15,5],['timber',3,17,8],['stone',4,17,-9],['homes',0,-12,-12],
+        ['trade',7,0,17],['defense',6,0,-21],['watchtower',2,7,5]
+      ])if(before(id))addBuilding(type,x,z);
+      if(mission.id==='battleSouth'){
+        addBuilding(2,-7,4);
+        for(const x of [-24,0,24])addBuilding(0,x,-32);
+        for(const site of placed){
+          if([0,2,6].includes(site.kind)){
+            site.level=2;
+            site.health=buildingHealth(site);
+          }
+        }
+      }
+      data=snapshot();
+      data.completedMissions=campaignChapters.slice(0,index).map(m=>m.id);
+      data.granaryTutorial=mission.steps[0];
+      data.resources={Wood:2000,Stone:2000,Gold:2000,Coal:500,Food:2000};
+      if(before('growth'))for(const x of [-4,4])data.units.push({...data.units[0],x,z:4,route:[]});
+      if(before('defense')){
+        const count=mission.id==='firstExpedition'?5:2;
+        data.soldiers=Array.from({length:count},(_,i)=>({x:i*2-4,z:6,angle:0,route:[]}));
+        if(mission.id==='battleSouth'){
+          data.soldiers=Array.from({length:32},(_,i)=>({
+            x:(i%8-3.5)*1.35,z:6+Math.floor(i/8)*1.7,archer:i<16,angle:0,route:[]
+          }));
+        }
+      }
+    }
+    el('loginGate').hidden=true;
+    document.querySelector('main').hidden=false;
+    resize();
+    await startGame(data);
+  }catch(error){
+    console.error(error);
+    el('loginGate').hidden=false;
+    status.textContent=error.message;
+    button(card,'Choose another mission',()=>location.search='?dev=true');
+  }
+})();

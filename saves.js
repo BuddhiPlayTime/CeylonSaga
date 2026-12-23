@@ -151,6 +151,13 @@ function restoreGame(data){
     tree:{queue:data.removed.filter(i=>trees[i]&&!placed.some(b=>trees[i].bounds.min.x<b.x+b.w&&trees[i].bounds.max.x>b.x-b.w&&trees[i].bounds.min.z<b.z+b.d&&trees[i].bounds.max.z>b.z-b.d)),elapsed:0},
     stone:{queue:stones.flatMap((s,i)=>s.cleared?[i]:[]),elapsed:0}
   };
+  // Older queues stored node IDs and a shared timer for the oldest harvest.
+  for(const kind of ['tree','stone']){
+    const state=renewal[kind];
+    state.queue=state.queue.map((entry,i)=>typeof entry==='number'?
+      {id:entry,remaining:Math.max(0,respawnSeconds[kind]-(i===0?state.elapsed||0:0))}:entry);
+    delete state.elapsed;
+  }
   restoreTrader(data.trader);
   resetShoppers();
   Object.assign(supplies,data.resources);

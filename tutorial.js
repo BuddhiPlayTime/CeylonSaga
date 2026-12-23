@@ -747,11 +747,6 @@ function launchRaid(saved){
     foe.hp=p.hp??120;
     foe.ring.material.color.setHex(0xff3020);
     foe.ring.visible=true;
-    foe.label=document.createElement('progress');
-    foe.label.className='raidHealth';
-    foe.label.max=120;
-    foe.label.value=foe.hp;
-    story.append(foe.label);
     foes.push(foe);
   }
   focus.set(T.MathUtils.clamp(palace.x,-47,47),0,T.MathUtils.clamp(palace.z,-47,47));
@@ -759,32 +754,23 @@ function launchRaid(saved){
   raid.indicator=document.createElement('div');
   raid.indicator.className='raidDirection';
   story.append(raid.indicator);
+  const sheet=document.createElement('canvas');
+  sheet.className='raidHealth';
+  sheet.setAttribute('aria-hidden','true');
+  story.prepend(sheet);
+  raid.bars=sheet.getContext('2d');
+  raid.barRects=[];
   dirty=true;
   saveGame();
 }
 const defenderHealth=120;
-function prepareDefender(unit){
-  if(unit.label||unit.hp===0)return;
-  unit.hp??=defenderHealth;
-  unit.label=document.createElement('progress');
-  unit.label.className='raidHealth';
-  unit.label.style.accentColor='#8dda49';
-  unit.label.max=defenderHealth;
-  unit.label.value=unit.hp;
-  unit.label.hidden=unit.hp>=defenderHealth;
-  raid.story.append(unit.label);
-}
 function hitDefender(unit,damage){
   if(unit.hp===0)return;
   unit.hp=Math.max(0,unit.hp-damage);
-  unit.label.value=unit.hp;
-  unit.label.hidden=unit.hp>=defenderHealth;
   if(unit.hp>0){
     unit.stagger=.35;
     return;
   }
-  unit.label.remove();
-  unit.label=null;
   unit.visible=unit.marker.visible=unit.ring.visible=false;
   unit.raidTarget=unit.pursuing=null;
   assignRoute(unit,[]);
@@ -792,8 +778,21 @@ function hitDefender(unit,damage){
 }
 function projectRaidLabels(){
   if(!raid)return;
-  for(const u of raid.runner?[raid.runner]:raid.foes.concat(soldiers.filter(s=>s.label))){
-    const p=u.position.clone();
+  const ctx=raid.bars;
+  const draw=ctx&&!ctx.canvas.hidden;
+  if(draw){
+    const sheet=ctx.canvas;
+    if(sheet.width!==innerWidth||sheet.height!==innerHeight){
+      sheet.width=innerWidth;
+      sheet.height=innerHeight;
+    }
+    const rects=raid.barRects;
+    for(let i=0;i<rects.length;i+=2)ctx.clearRect(rects[i],rects[i+1],42,6);
+    rects.length=0;
+  }
+  const p=new T.Vector3();
+  function project(u,enemy){
+    p.copy(u.position);
     p.y+=3;
     p.project(camera);
     if(u===raid.foes[0]){
@@ -806,13 +805,28 @@ function projectRaidLabels(){
         marker.textContent=(p.y>0?'▲':'▼')+' Raiders · '+Math.round(raidDistance(u,raid.palace))+' m';
       }
     }
-    u.label.style.left=(1+p.x)*50+'%';
-    u.label.style.top=(1-p.y)*50+'%';
+    if(u===raid.runner){
+      u.label.style.left=(1+p.x)*50+'%';
+      u.label.style.top=(1-p.y)*50+'%';
+      return;
+    }
+    if(!draw||u.hp<=0)return;
+    const x=Math.round((1+p.x)*innerWidth/2)-21;
+    const y=Math.round((1-p.y)*innerHeight/2)-6;
+    if(x<=-42||x>=innerWidth||y<=-6||y>=innerHeight)return;
+    raid.barRects.push(x,y);
+    ctx.fillStyle='#18190fd9';
+    ctx.fillRect(x,y,42,6);
+    ctx.fillStyle=enemy?'#ef4937':'#8dda49';
+    ctx.fillRect(x+1,y+1,Math.ceil(40*u.hp/(enemy?120:defenderHealth)),4);
   }
+  if(raid.runner)return project(raid.runner,false);
+  for(const foe of raid.foes)project(foe,true);
+  if(draw)for(const unit of soldiers)if(unit.hp>0&&unit.hp<defenderHealth)project(unit,false);
 }
 function removeVisitor(u){
   scene.remove(u,u.marker);
-  u.label.remove();
+  u.label?.remove();
   u.traverse(m=>m.skeleton?.dispose());
   for(const m of [u.marker,u.ring]){
     m.geometry.dispose();
@@ -839,7 +853,30 @@ function raidDistance(u,v){
   const p=u.position,q=v.position||v;
   return Math.hypot(p.x-q.x,p.z-q.z);
 }
-function raidMelee(u,target,dt){
+function separateRaidFighters(foes,dt){
+  // Give stationary fighters priority while others approach their slots.
+  const fighters=[...foes,...soldiers.filter(u=>u.hp>0)];
+  for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
+    const a=fighters[i],b=fighters[j];
+    if(!a.pursuing&&!b.pursuing)continue;
+    const dx=b.position.x-a.position.x,dz=b.position.z-a.position.z;
+    if(dx*dx+dz*dz>=1.25*1.25)continue;
+    const delta=b.position.clone().sub(a.position);
+    const d=delta.length();
+    if(d<.001)delta.set(1,0,0);
+    else delta.divideScalar(d);
+    const share=!!a.route.length===!!b.route.length ? .5 : Number(!!a.route.length);
+    const push=Math.min(1.25-d,dt*2.8);
+    a.position.addScaledVector(delta,-push*share);
+    b.position.addScaledVector(delta,push*(1-share));
+  }
+}
+function raidPath(u,target,palace,inReach,free,grids){
+  const q=target.position||target;
+  return findRoute(u,null,palace?target:null,(x,z)=>inReach(x,z)&&free(x,z),null,grids)
+    ||findRoute(u,null,null,(x,z)=>Math.hypot(x-q.x,z-q.z)<=3.4&&free(x,z),null,grids);
+}
+function raidMelee(u,target,dt,grids){
   const p=u.position,q=target.position||target;
   const palace=target===raid.palace;
   const inReach=(x,z)=>palace&&u.archer?
@@ -857,8 +894,7 @@ function raidMelee(u,target,dt){
   if(!close){
     if(u.pursuing!==target||(u.repath<=0&&(!palace||!u.route.length))){
       // Reserve a reachable flank or wait outside melee until a place opens.
-      const path=findRoute(u,null,palace?target:null,(x,z)=>inReach(x,z)&&free(x,z))
-        ||findRoute(u,null,null,(x,z)=>Math.hypot(x-q.x,z-q.z)<=3.4&&free(x,z));
+      const path=raidPath(u,target,palace,inReach,free,grids);
       assignRoute(u,path||[]);
       u.pursuing=target;
       u.repath=palace ? .6 : .25;
@@ -932,25 +968,24 @@ function advanceRaid(dt){
     return;
   }
   if(!raidInCombat())return;
+  const grids=new Map();
   for(const [u,time] of cooldowns){
     if(time<=dt)cooldowns.delete(u);
     else cooldowns.set(u,time-dt);
   }
   for(const u of soldiers){
     if(u.hp===0)continue;
-    prepareDefender(u);
+    u.hp??=defenderHealth;
     if(u.stagger>0){u.stagger-=dt;continue;}
     if(u.raidTarget&&!foes.includes(u.raidTarget)){u.raidTarget=null;assignRoute(u,[]);}
     if(!u.raidTarget&&!u.pursuing&&u.route.length)continue;
     const target=u.raidTarget||foes.filter(f=>f.hp>0&&raidDistance(u,f)<(u.archer?10:4))
       .sort((a,b)=>raidDistance(u,a)-raidDistance(u,b))[0];
-    if(target)raidMelee(u,target,dt);
+    if(target)raidMelee(u,target,dt,grids);
   }
   advanceArchers(dt);
   for(const f of [...foes]){
-    f.label.value=Math.max(0,f.hp);
     if(f.hp<=0){
-      f.label.remove();
       fallForestEnemy(f,removeVisitor);
       foes.splice(foes.indexOf(f),1);
       for(const unit of soldiers){
@@ -964,24 +999,10 @@ function advanceRaid(dt){
     }
     if(!f.chase||f.chase.hp===0||raidDistance(f,f.chase)>10)
       f.chase=soldiers.find(s=>s.hp>0&&raidDistance(f,s)<(f.archer?10:6));
-    raidMelee(f,f.chase||palace,dt);
+    raidMelee(f,f.chase||palace,dt,grids);
   }
   advanceVillagers(dt*.64,foes);
-  // Give stationary fighters priority while others approach their slots.
-  const fighters=[...foes,...soldiers.filter(u=>u.hp>0)];
-  for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
-    const a=fighters[i],b=fighters[j];
-    if(!a.pursuing&&!b.pursuing)continue;
-    const delta=b.position.clone().sub(a.position);
-    const d=delta.length();
-    if(d>=1.25)continue;
-    if(d<.001)delta.set(1,0,0);
-    else delta.divideScalar(d);
-    const share=!!a.route.length===!!b.route.length ? .5 : Number(!!a.route.length);
-    const push=Math.min(1.25-d,dt*2.8);
-    a.position.addScaledVector(delta,-push*share);
-    b.position.addScaledVector(delta,push*(1-share));
-  }
+  separateRaidFighters(foes,dt);
   for(const f of foes)animateUnit(f,dt);
   const total=raid.south?southArmySize:2;
   const status=(raid.south?'Defend the Royal Palace · '+palace.health+' HP · Enemies defeated ':'Raiders defeated · ')+
@@ -997,10 +1018,10 @@ function advanceRaid(dt){
   }
   raid.shots.length=0;
   raid.indicator.remove();
+  raid.bars.canvas.remove();
+  raid.bars=null;
   cooldowns.clear();
   for(const u of soldiers){
-    u.label?.remove();
-    u.label=null;
     u.visible=true;
     delete u.hp;
     u.raidTarget=u.pursuing=null;
