@@ -53,10 +53,39 @@ function snapshot(){
   };
 }
 
+function readVillageSave(data){
+  function invalid(reason){
+    throw Error('Village could not load: '+reason+'. Your save was not reset.');
+  }
+  const numeric=value=>typeof value==='string'&&value.trim()!==''?Number(value):value;
+  if(numeric(data.version)!==1)invalid('unsupported save version '+data.version);
+  if(!Array.isArray(data.units)||!data.units.length)invalid('missing villager records');
+  if(!Array.isArray(data.sites))invalid('missing building records');
+  const sites=data.sites.map((site,i)=>{
+    const kind=numeric(site?.kind);
+    if(!Number.isInteger(kind)||!buildings[kind])
+      invalid('unknown building type '+kind+' at site '+(i+1));
+    return {...site,kind};
+  });
+  if(!Array.isArray(data.deposits)||data.deposits.length>stones.length)
+    invalid('stone deposit count '+data.deposits?.length+' (map has '+stones.length+')');
+  const deposits=stones.map((_,i)=>{
+    // Maps with fewer deposits keep their original indices.
+    if(i>=data.deposits.length)return 6;
+    const loads=numeric(data.deposits[i]);
+    if(!Number.isFinite(loads))invalid('invalid stone deposit '+(i+1));
+    return loads;
+  });
+  const resources={};
+  for(const name of Object.keys(supplies)){
+    const value=numeric(data.resources?.[name]??data.resources?.[name.toLowerCase()]);
+    if(!Number.isFinite(value))invalid('missing or invalid '+name+' balance');
+    resources[name]=value;
+  }
+  return {...data,version:1,resources,sites,deposits};
+}
 function restoreGame(data){
-  if(data.version!==1||!Array.isArray(data.units)||data.units.length<3||data.deposits.length!==stones.length||
-    data.sites.some(s=>!buildings[s.kind])||Object.keys(supplies).some(k=>!Number.isFinite(data.resources[k])))
-    throw Error('Incompatible save');
+  data=readVillageSave(data);
   advanceDemolitionDust(Infinity);
   choose(null);
   selectVillager(null);
