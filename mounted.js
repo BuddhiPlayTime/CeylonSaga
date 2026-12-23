@@ -1,4 +1,4 @@
-function createMountedKing(){
+function createMountedKing(riderName='mahanaga'){
   const group=new T.Group();
   const loader=new T.TextureLoader();
   function rig(asset,textures,scale,clips){
@@ -29,7 +29,9 @@ function createMountedKing(){
     return {model,pivot,animate:storyAnimator(model,clips),dispose};
   }
   const mount=rig(horseAsset,horseTextures,.032,['horseIdle','horseWalk','horseRun']);
-  const rider=rig(mahanagaAsset,mahanagaTextures,.023,['rideIdle','gallop']);
+  const rider=riderName==='assaguththa'
+    ?rig(assaguththaAsset,assaguththaTextures,.023,['assaguththa_rideIdle','assaguththa_gallop'])
+    :rig(mahanagaAsset,mahanagaTextures,.023,['rideIdle','gallop']);
   rider.animate(0,0);
   group.updateMatrixWorld(true);
   const bone=name=>rider.model.getObjectByName(name);
