@@ -266,7 +266,7 @@ function advanceVillagers(dt,actors=allUnits()){
   }
   return moving;
 }
-for(const rig of [villagerAsset,soldierRig,forestEnemyRig,archerRig,abhayaAsset,horseAsset,mahanagaAsset,assaguththaAsset,tissaAsset,sumittaAsset])for(const attr of Object.values(rig.geometries[0].data.attributes)){
+for(const rig of [villagerAsset,soldierRig,forestEnemyRig,archerRig,abhayaAsset,horseAsset,mahanagaAsset,assaguththaAsset,cavalryAsset,tissaAsset,sumittaAsset])for(const attr of Object.values(rig.geometries[0].data.attributes)){
   const raw=atob(attr.array),bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   attr.array=new globalThis[attr.type](bytes.buffer);

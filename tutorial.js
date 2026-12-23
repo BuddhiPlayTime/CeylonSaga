@@ -149,11 +149,7 @@ function startGiftForKing(stage){
     },{capture:true,passive:false,signal:lock.signal});
   }
   const riders=Array.from({length:4},(_,i)=>{
-    const unit=createMountedKing(i===0?'assaguththa':'mahanaga');
-    if(i){
-      unit.scale.setScalar(.92);
-      unit.children[1].getObjectByProperty('isSkinnedMesh',true).material.color.set(0x83accb);
-    }
+    const unit=i===0?createMountedRider('assaguththa'):createHorseman();
     scene.add(unit);
     return unit;
   });

@@ -1,4 +1,10 @@
-function createMountedKing(riderName='mahanaga'){
+function createHorseman(){
+  return createMountedRider('cavalry');
+}
+function createMountedKing(){
+  return createMountedRider('mahanaga');
+}
+function createMountedRider(riderName){
   const group=new T.Group();
   const loader=new T.TextureLoader();
   function rig(asset,textures,scale,clips){
@@ -29,7 +35,9 @@ function createMountedKing(riderName='mahanaga'){
     return {model,pivot,animate:storyAnimator(model,clips),dispose};
   }
   const mount=rig(horseAsset,horseTextures,.032,['horseIdle','horseWalk','horseRun']);
-  const rider=riderName==='assaguththa'
+  const rider=riderName==='cavalry'
+    ?rig(cavalryAsset,cavalryTextures,.024,['cavalry_rideIdle','cavalry_gallop'])
+    :riderName==='assaguththa'
     ?rig(assaguththaAsset,assaguththaTextures,.023,['assaguththa_rideIdle','assaguththa_gallop'])
     :rig(mahanagaAsset,mahanagaTextures,.023,['rideIdle','gallop']);
   rider.animate(0,0);

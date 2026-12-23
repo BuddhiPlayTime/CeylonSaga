@@ -3,8 +3,10 @@ import * as T from 'three';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 global.window={innerWidth:800,innerHeight:600,URL};
 global.document={createElementNS:()=>({addEventListener(){}})};
-const dir='Characters/Assaguththa/Assaguththa/';
-const bytes=fs.readFileSync(dir+'Assaguththa.fbx');
+const cavalry=process.argv[2]==='cavalry';
+const id=cavalry?'cavalry':'assaguththa';
+const dir=cavalry?'Units/Calvalry/':'Characters/Assaguththa/Assaguththa/';
+const bytes=fs.readFileSync(dir+(cavalry?'Calvalry.fbx':'Assaguththa.fbx'));
 const dst=new FBXLoader().parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
 const src=new T.ObjectLoader().parse(Function(fs.readFileSync('build/mahanaga.js','utf8')+';return mahanagaAsset')());
 const motions=Function(fs.readFileSync('build/story-motion.js','utf8')+';return storyMotion')();
@@ -18,8 +20,11 @@ for(const attr of Object.values(asset.geometries[0].data.attributes)){
   attr.array=Buffer.from(new globalThis[attr.type](attr.array).buffer).toString('base64');
 }
 const textures={};
+const prefix='tripo_image_a88b33c3-93c8-46bb-b1ae-477225fc4020_0_';
+const maps={basecolor:prefix+'0',normal:'tripo_image_a88b33c3_2',roughness:prefix+'Roughness',metallic:prefix+'Metallic'};
 for(const name of ['basecolor','normal','roughness','metallic']){
-  textures[name]='data:image/jpeg;base64,'+fs.readFileSync(dir+'textures/warrior_character_3d_model_'+name+'.jpg','base64');
+  const file=cavalry?maps[name]:'warrior_character_3d_model_'+name;
+  textures[name]='data:image/jpeg;base64,'+fs.readFileSync(dir+'textures/'+file+'.jpg','base64');
 }
 // Transfer rotation in each limb's rest frame. Keep the target's bone lengths.
 function axes(model,name){
@@ -38,7 +43,8 @@ const correction=name=>axes(src,name).invert().multiply(axes(dst,name));
 const clips={};
 for(const key of ['rideIdle','gallop']){
   const clip=T.AnimationClip.parse(motions[key]);
-  clip.name='assaguththa_'+key;
+  clip.name=id+'_'+key;
+  clip.tracks=clip.tracks.filter(track=>dst.getObjectByName(track.name.split('.')[0]));
   for(const track of clip.tracks){
     const name=track.name.split('.')[0];
     const from=src.getObjectByName(name),to=dst.getObjectByName(name);
@@ -56,4 +62,4 @@ for(const key of ['rideIdle','gallop']){
   }
   clips[clip.name]=T.AnimationClip.toJSON(clip.optimize());
 }
-fs.writeFileSync('build/assaguththa.js','const assaguththaAsset='+JSON.stringify(asset)+',assaguththaTextures='+JSON.stringify(textures)+';\nObject.assign(storyMotion,'+JSON.stringify(clips)+');\n');
+fs.writeFileSync('build/'+id+'.js','const '+id+'Asset='+JSON.stringify(asset)+','+id+'Textures='+JSON.stringify(textures)+';\nObject.assign(storyMotion,'+JSON.stringify(clips)+');\n');
