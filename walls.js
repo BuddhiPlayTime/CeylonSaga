@@ -264,6 +264,26 @@ function restoreWalls(list=[]){
 }
 const fortMenu=document.querySelector('#fortMenu');
 let fortMode='',fortStart=null,fortDir=0,plan=[];
+let gateManual=false;
+function snapGateDirection(tile){
+  // A gap between two wall ends takes priority over a wall alongside the cursor.
+  const adjacent=wallDirs.map((_,i)=>neighbour(tile,i));
+  const solid=w=>w&&w.type!=='Stairs';
+  if(solid(adjacent[0])&&solid(adjacent[2]))return 1;
+  if(solid(adjacent[1])&&solid(adjacent[3]))return 0;
+  let horizontal=0,vertical=0;
+  for(let i=0;i<4;i++){
+    const w=adjacent[i];
+    if(!solid(w))continue;
+    if(i%2)horizontal++;else vertical++;
+    // Follow the existing run even when hovering beside its middle.
+    for(let j=0;j<4;j++){
+      if(!solid(neighbour(w,j)))continue;
+      if(j%2)horizontal+=2;else vertical+=2;
+    }
+  }
+  return vertical>horizontal?1:0;
+}
 const ghosts=new T.Group();
 scene.add(ghosts);
 const ghostMaterials=[0x27da73,0xff2525].map(color=>new T.MeshLambertMaterial({
@@ -333,6 +353,8 @@ for(const type of Object.keys(wallPrices)){
     : `<canvas width="176" height="112" data-piece="${type}" aria-hidden="true"></canvas>${type}<small class="fortCost">${fortWoodIcon}${wallPrices[type]} Wood</small>`;
   b.onclick=()=>{
     fortMode=type;fortStart=previousAnchor=null;ghosts.clear();
+    gateManual=false;
+    if(type==='Gate')fortDir=0;
     for(const btn of fortMenu.children)btn.setAttribute('aria-pressed',String(btn===b));
     hint.textContent='Click to start a wall or place a tile · R rotates gates and stairs · Esc exits';
   };
@@ -437,6 +459,7 @@ function advanceFortBuild(unit,job,dt){
 function fortPreview(e){
   if(!fortsUnlocked()){stopFort();return false;}
   let end=snapFort(e);
+  if(fortMode==='Gate'&&!gateManual)fortDir=snapGateDirection(end);
   if(fortMode==='Remove'){
     const hit=pickFort(e);
     if(hit)end=hit;
@@ -525,6 +548,7 @@ canvas.addEventListener('pointerup',e=>{
       saveGame();
     }
     updateStock();
+    if(fortMode==='Gate')gateManual=false;
     if(fortMode==='Wall'){
       const end=snapFort(e);
       if(end.x!==fortStart.x||end.z!==fortStart.z){previousAnchor=fortStart;fortStart=end;}
@@ -536,7 +560,11 @@ canvas.addEventListener('pointerup',e=>{
 },true);
 canvas.addEventListener('pointercancel',stopFort);
 addEventListener('keydown',e=>{
-  if(fortMode&&e.code==='KeyR'&&!e.repeat){fortDir=(fortDir+1)%4;if(pointer)fortPreview(pointer);}
+  if(fortMode&&e.code==='KeyR'&&!e.repeat){
+    if(fortMode==='Gate')gateManual=true;
+    fortDir=(fortDir+1)%4;
+    if(pointer)fortPreview(pointer);
+  }
 });
 function stairFoot(t){
   const [x,z]=wallDirs[t.dir];
