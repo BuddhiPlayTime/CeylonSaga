@@ -736,7 +736,8 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #buildingUpgrades button:disabled {cursor:default;background:#293e34;border-color:#786d50;color:#e1d6b9}
 
 #palaceCommands[hidden],#upgradeSite[hidden],#trainArcher[hidden]{display:none}
-#trainArcher:disabled{opacity:.65;cursor:default}
+#armyCommands button[hidden]{display:none}
+#armyCommands button:disabled{opacity:.65;cursor:default}
 
 
 #armyCommands:not([hidden]) {display:grid;width:max-content;grid-template-rows:auto auto auto;grid-auto-flow:column;column-gap:10px}

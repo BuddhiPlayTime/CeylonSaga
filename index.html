@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=gift-1">
+  <link rel="stylesheet" href="style.css?v=horseman-1">
 </head>
 <body>
   <div id="loginGate">
@@ -239,10 +239,11 @@
 
         <p id="palaceMax" role="status" hidden>Maximum palace level reached</p>
       </section>
-      <section id="armyCommands" hidden aria-label="Barrack commands">
+      <section id="armyCommands" hidden aria-label="Army training">
         <h3>Army training</h3>
         <button id="trainSword"><canvas class="trainingPortrait" id="swordsmanTrainingPortrait" width="88" height="96" aria-label="Swordsman portrait"></canvas><span>Train Swordsman<small>25 Food · 10 Gold</small></span></button>
         <button id="trainArcher" hidden><canvas class="trainingPortrait" id="archerTrainingPortrait" width="88" height="96" aria-label="Archer portrait"></canvas><span>Train Archer<small>30 Food · 15 Gold</small></span></button>
+        <button id="trainHorseman" hidden><canvas class="trainingPortrait" id="horsemanTrainingPortrait" width="88" height="96" aria-label="Horseman portrait"></canvas><span>Train Horseman<small>50 Food · 25 Gold</small></span></button>
         <p id="armyStatus" role="status"></p>
       </section>
       <section id="marketPanel" hidden aria-label="Marketplace">
@@ -271,7 +272,7 @@
         <strong id="unitName"></strong>
         <div id="activity"></div>
         <progress id="progress" max="100" hidden></progress>
-        <div>Speed <b>5 units/s</b></div>
+        <div>Speed <b id="unitSpeed">5 units/s</b></div>
         <div id="builtRow">Built <b id="built"></b></div>
       </div>
       <div class="orders">
@@ -312,10 +313,10 @@
   <script src="build/mahanaga.js"></script>
   <script src="build/assaguththa.js?v=1"></script>
   <script src="build/cavalry.js?v=1"></script>
-  <script src="mounted.js?v=cavalry-2"></script>
-  <script src="villagers.js?v=cavalry-2"></script>
+  <script src="mounted.js?v=horseman-1"></script>
+  <script src="villagers.js?v=horseman-1"></script>
   <script src="paddies.js?v=bridges-1"></script>
-  <script src="buildings.js?v=gift-1"></script>
+  <script src="buildings.js?v=horseman-1"></script>
   <script src="build/granary.js"></script>
   <script src="build/granary2.js"></script>
   <script src="granary.js?v=campaign-4"></script>
@@ -340,10 +341,10 @@
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=gift-2"></script>
   <script src="crossing.js?v=formation-1"></script>
-  <script src="prologue.js?v=unit-outline-1"></script>
-  <script src="tutorial.js?v=cavalry-2"></script>
-  <script src="saves.js?v=restore-2"></script>
-  <script src="scout.js?v=xp-1"></script>
+  <script src="prologue.js?v=horseman-1"></script>
+  <script src="tutorial.js?v=horseman-1"></script>
+  <script src="saves.js?v=horseman-1"></script>
+  <script src="scout.js?v=horseman-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js?v=campaign-4"></script>

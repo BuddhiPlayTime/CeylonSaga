@@ -171,10 +171,10 @@ function startPrologue(complete,trip=null){
 
   const formation=trip?slots.map(p=>[roadX(spawnZ)+p.x,p.z]):[[-2,2],[2,2],[0,3.6]];
   const escort=formation.map(([x,z],index)=>{
-    const unit=spawnVillager(x,z+spawnZ,true,trip?.army[index]?.archer===true);
+    const unit=spawnSoldier(x,z+spawnZ,trip?.army[index]);
     company.add(unit,unit.marker);
     unit.rotation.y=Math.PI;
-    unit.speed=5;
+    unit.speed=unit.horseman?8:5;
     return unit;
   });
   const horse=trip?new T.Group():createMountedKing();
@@ -411,7 +411,7 @@ function startPrologue(complete,trip=null){
   function reservePosition(actor,enemy){
     const offset=actor.position.clone().sub(enemy.position);
     const heading=Math.atan2(offset.x,offset.z);
-    const reach=actor.bossName||enemy.bossName?2.7:actor===horse||enemy===horse?2.6:2.05;
+    const reach=actor.bossName||enemy.bossName?2.7:actor===horse||enemy===horse||actor.horseman||enemy.horseman?2.6:2.05;
     let bestScore=Infinity;
     for(let i=0;i<12;i++){
       const angle=heading+i*Math.PI/6;
@@ -517,7 +517,7 @@ function startPrologue(complete,trip=null){
         actor.cooldown=0;
         actor.cancelSwing();
       }
-      const stride=Math.min(approach.length(),dt*(beast?4:5));
+      const stride=Math.min(approach.length(),dt*(beast?4:actor.horseman?8:5));
       actor.position.addScaledVector(approach.normalize(),stride);
       if(actor===horse)travel+=stride;
     }else if(actor===horse&&!actor.cooldown&&!actor.windingUp){
@@ -662,7 +662,7 @@ function startPrologue(complete,trip=null){
       if(!actor.hp)continue;
       if(trip&&wolves.includes(actor)&&nearest(actor,units).range>10)continue;
       const point=actor.position.clone();
-      point.y=actor.serpent||actor.fort?5.8:actor.bossName?4.4:actor===horse?3.65:2.6;
+      point.y=actor.serpent||actor.fort?5.8:actor.bossName?4.4:actor===horse||actor.horseman?3.65:2.6;
       point.project(view);
       const x=(1+point.x)*innerWidth/2-19,y=(1-point.y)*innerHeight/2;
       if(actor.bossName){
@@ -986,7 +986,7 @@ function startPrologue(complete,trip=null){
       if(target){
         const delta=target.clone().sub(unit.position);
         const length=delta.length();
-        const speed=unit===horse?T.MathUtils.clamp(length*1.7,1.8,5):5;
+        const speed=unit===horse?T.MathUtils.clamp(length*1.7,1.8,5):unit.horseman?8:5;
         const distance=Math.min(length,dt*speed);
         unit.rotation.y=Math.atan2(delta.x,delta.z);
         unit.position.addScaledVector(delta.normalize(),distance);

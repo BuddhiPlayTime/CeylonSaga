@@ -88,7 +88,7 @@ function battlePreparationGoals(){
     ['Build and upgrade houses to Lv. 2',houses.length,houseLimit],
     ['Fill population capacity',population(),palaceCapacity+houseLimit*houseCapacity[2]],
     ['Train archers',archers,10],
-    ['Train swordsmen',soldiers.length-archers,10],
+    ['Train swordsmen',soldiers.filter(u=>!u.archer&&!u.horseman).length,10],
     ['Build watchtowers',towers.length,2],
     ['Upgrade all towers to Lv. 2',towers.filter(site=>site.level>=2).length,Math.max(2,towers.length)]
   ];
@@ -150,6 +150,7 @@ function startGiftForKing(stage){
   }
   const riders=Array.from({length:4},(_,i)=>{
     const unit=i===0?createMountedRider('assaguththa'):createHorseman();
+    if(i===0)unit.scale.setScalar(1.3);
     scene.add(unit);
     return unit;
   });
@@ -635,7 +636,7 @@ function updateArmyQuest(){
     tip.textContent='Select a free villager and drag Barrack onto open ground. Then train two swordsmen.';
     return;
   }
-  const count=Math.min(2,Math.max(soldiers.filter(u=>!u.archer).length,granaryTutorial==='oneTrained'?1:0));
+  const count=Math.min(2,Math.max(soldiers.filter(u=>!u.archer&&!u.horseman).length,granaryTutorial==='oneTrained'?1:0));
   if(count===1)granaryTutorial='oneTrained';
   objective.textContent='Train swordsmen · '+count+' / 2';
   if(count<2){
@@ -1000,7 +1001,7 @@ function projectRaidLabels(){
   const p=new T.Vector3();
   function project(u,enemy){
     p.copy(u.position);
-    p.y+=3;
+    p.y+=u.horseman?4.2:3;
     p.project(camera);
     if(u===raid.foes[0]){
       const scale=Math.max(Math.abs(p.x)/.82,Math.abs(p.y)/.72);

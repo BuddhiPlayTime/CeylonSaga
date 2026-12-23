@@ -1,12 +1,12 @@
-function createHorseman(){
-  return createMountedRider('cavalry');
+function createHorseman(manager){
+  return createMountedRider('cavalry',manager);
 }
 function createMountedKing(){
   return createMountedRider('mahanaga');
 }
-function createMountedRider(riderName){
+function createMountedRider(riderName,manager){
   const group=new T.Group();
-  const loader=new T.TextureLoader();
+  const loader=new T.TextureLoader(manager);
   function rig(asset,textures,scale,clips){
     const model=new T.ObjectLoader().parse(asset);
     const mesh=model.getObjectByProperty('isSkinnedMesh',true);

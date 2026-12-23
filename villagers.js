@@ -1,4 +1,4 @@
-function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false){
+function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false,horseman=false){
   const unit=new T.Group();
   unit.position.set(x,0,z);
   unit.route=[];
@@ -14,7 +14,11 @@ function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false){
   }
   unit.soldier=soldier;unit.archer=archer;
   unit.forestEnemy=forestEnemy;
-  attachVillager(unit,soldier);
+  unit.horseman=horseman;
+  if(horseman){
+    unit.bodyGroup=createHorseman();
+    unit.add(unit.bodyGroup);
+  }else attachVillager(unit,soldier);
   const shadow=part(new T.CircleGeometry(.59,24),0x30311a,0,.015,0);
   shadow.rotation.x=-Math.PI/2;
   shadow.material.transparent=true;
@@ -25,7 +29,7 @@ function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false){
     mesh.visible=false;
     return mesh;
   }
-  unit.ring=ring(.94,0x9eff59);
+  unit.ring=ring(horseman?1.24:.94,0x9eff59);
   unit.ring.position.y=.06;
   unit.add(unit.ring);
   unit.marker=ring(.6,0xffde71);
@@ -94,9 +98,10 @@ function pickVillager(e){
   let best=null,limit=Math.max(13,.96*innerHeight/span);
   for(const unit of allUnits()){
     const p=unit.position.clone();
-    p.y+=1;
+    p.y+=unit.horseman?1.8:1;
     p.project(camera);
-    const distance=Math.hypot(e.clientX-(1+p.x)*innerWidth/2,e.clientY-(1-p.y)*innerHeight/2);
+    const dy=Math.max(0,Math.abs(e.clientY-(1-p.y)*innerHeight/2)-(unit.horseman?.8*innerHeight/span:0));
+    const distance=Math.hypot(e.clientX-(1+p.x)*innerWidth/2,dy);
     if(distance<limit){best=unit;limit=distance;}
   }
   return best;
@@ -243,7 +248,7 @@ function advanceVillagers(dt,actors=allUnits()){
     const goal=unit.route[0];
     const remaining=Math.hypot(goal.x-startX,goal.z-startZ);
     unit.travelSpeed=unit.soldier
-      ?Math.min(5,(unit.travelSpeed||0)+14*dt,Math.max(1,Math.sqrt(24*remaining)))
+      ?Math.min(unit.horseman?8:5,(unit.travelSpeed||0)+14*dt,Math.max(1,Math.sqrt(24*remaining)))
       :5;
     let budget=dt*unit.travelSpeed;
     while(budget>0&&unit.route.length){
@@ -354,8 +359,30 @@ function showPortrait(military=!!selected?.soldier){
     const militaryCamera=camera.clone();
     militaryCamera.position.set(.42,1.94,2.15);
     militaryCamera.lookAt(0,1.89,0);
+    let cavalryPortrait;
+    const cavalryCamera=camera.clone();
+    cavalryCamera.position.set(3.6,3.3,4.6);
+    cavalryCamera.lookAt(0,2.1,0);
     portraitView=(military=!!selected?.soldier)=>{
       const kind=selectedBuilding?.kind;
+      const mounted=kind===stableKind||selected?.horseman;
+      if(mounted&&!cavalryPortrait){
+        const manager=new T.LoadingManager();
+        manager.onLoad=()=>portraitView();
+        cavalryPortrait=createHorseman(manager);
+        stage.add(cavalryPortrait);
+      }
+      bust.visible=!mounted;
+      if(cavalryPortrait)cavalryPortrait.visible=!!mounted;
+      if(mounted){
+        view.render(stage,cavalryCamera);
+        if(kind===stableKind){
+          const dest=document.getElementById('horsemanTrainingPortrait'),ctx=dest.getContext('2d');
+          ctx.clearRect(0,0,dest.width,dest.height);
+          ctx.drawImage(canvas,0,0,dest.width,dest.height);
+        }
+        return;
+      }
       if(kind===barrackKind||kind===palaceKind){
         const portraits=kind===palaceKind
           ? [['villagerHiringPortrait',bust.children[0]]]
@@ -383,7 +410,8 @@ function updatePanel(){
   const {job,route,built}=selected;
   const percent=job?Math.floor(job.elapsed/job.duration*100):0;
   const status=job?.planting?'Planting paddy '+job.planting+'/4':job?(route.length?'Going to site':'Building '+job.name+' '+percent+'%'):route.length?'Moving':'Idle';
-  document.querySelector('#unitName').textContent=selected.soldier?(selected.archer?'Archer ':'Swordsman ')+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
+  document.querySelector('#unitName').textContent=selected.soldier?(selected.horseman?'Horseman ':selected.archer?'Archer ':'Swordsman ')+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
+  document.querySelector('#unitSpeed').textContent=selected.horseman?'8 units/s':'5 units/s';
   document.querySelector('#activity').textContent=selected.work?.state||status;
   if(fallenPalace&&!selected.soldier)document.querySelector('#activity').textContent=
     villagers[palaceRepair?.index]===selected?repairStatus():'Work suspended';
@@ -452,7 +480,10 @@ function importedMesh(asset,materialOnly=false){
   }
   return group;
 }
-function spawnSwordsman(x,z,archer=false){return spawnVillager(x,z,true,archer)}
+function spawnSoldier(x,z,role={}){
+  const mounted=role.horseman===true;
+  return spawnVillager(x,z,true,!mounted&&role.archer===true,false,mounted);
+}
 function spawnForestEnemy(x,z,ranger=false){
   const enemy=spawnVillager(x,z,true,ranger,true);
   animateUnit(enemy,0);
@@ -501,6 +532,18 @@ document.querySelector('#practice').onclick=()=>{
   }
 };
 function animateUnit(unit,dt){
+  if(unit.horseman){
+    if(unit.route.length&&unit.attack){
+      unit.bodyGroup.cancelSwing();
+      unit.attack=null;
+    }else if(unit.attack==='attack1'){
+      unit.bodyGroup.swing();
+      unit.attack='swing';
+      unit.swingTime=.82;
+    }else if(unit.attack==='swing'&&(unit.swingTime-=dt)<=0)unit.attack=null;
+    unit.bodyGroup.animate(dt,unit.route.length?unit.speed||0:0);
+    return;
+  }
   const clips=unit.forestEnemy?forestMotions(unit):unit.archer?archerMotions:motions;
   const work=unit.work;
   let name=unit.soldier?'idle':null;

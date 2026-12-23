@@ -31,7 +31,7 @@ as $scout$
       from jsonb_array_elements(village->'sites') as buildings(b)),
     'units',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle'))
       from jsonb_array_elements(village->'units') as people(u)),
-    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle',u->'archer'))
+    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle',u->'archer',u->'horseman'))
       from jsonb_array_elements(village->'soldiers') as army(u))
   ) from chosen;
 $scout$;

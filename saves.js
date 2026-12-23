@@ -41,7 +41,7 @@ function snapshot(){
       kind,level,x,z,w,d,core,delivered,health,orders,visited,listings,angle:model.rotation.y,height:model.scale.y,
       fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible,watered:f.watered}))
     })),
-    soldiers:soldiers.map(({position,rotation,route,archer,hp})=>({archer:!!archer,hp,
+    soldiers:soldiers.map(({position,rotation,route,archer,horseman,hp})=>({archer:!!archer,horseman:!!horseman,hp,
       x:position.x,y:wallAt(position.x,position.z)?position.y:0,z:position.z,angle:rotation.y,route:route.map(({x,y,z})=>({x,y,z}))
     })),
     units:villagers.map(({position,rotation,route,built,job,work})=>({
@@ -175,10 +175,13 @@ function restoreGame(data){
       }
     }
   });
-  for(const unit of soldiers)scene.remove(unit,unit.marker);
+  for(const unit of soldiers){
+    scene.remove(unit,unit.marker);
+    if(unit.horseman)unit.bodyGroup.dispose();
+  }
   soldiers.length=0;
   for(const saved of data.soldiers||[]){
-    const unit=spawnSwordsman(saved.x,saved.z,saved.archer===true);
+    const unit=spawnSoldier(saved.x,saved.z,saved);
     unit.position.y=saved.y||0;
     if(raidInCombat()&&Number.isFinite(saved.hp)){
       unit.hp=Math.max(0,Math.min(defenderHealth,saved.hp));

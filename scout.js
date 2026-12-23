@@ -49,9 +49,9 @@ function scoutingView(data){
   requireValid(palace&&Array.isArray(data.units)&&data.units.length>=3);
   function people(list){
     requireValid(Array.isArray(list)&&list.length<=250);
-    return list.map(([x,z,angle,archer])=>{
+    return list.map(([x,z,angle,archer,horseman])=>{
       validPosition(x,z,angle);
-      return {x,z,angle,archer:archer===true,built:0,route:[]};
+      return {x,z,angle,archer:archer===true,horseman:horseman===true,built:0,route:[]};
     });
   }
   return {version:1,sites,units:people(data.units),soldiers:people(data.soldiers||[]),

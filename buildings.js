@@ -78,7 +78,7 @@ function selectBuilding(site){
   if(outline)outline.visible=false;
   if(!site)return;
   drawBuildingPortrait(site);
-  if(site.kind===barrackKind||site.kind===palaceKind)showPortrait(site.kind===barrackKind);
+  if([stableKind,barrackKind,palaceKind].includes(site.kind))showPortrait(site.kind!==palaceKind);
   if(!outline){
     outline=new T.Group();
     const gold=new T.MeshBasicMaterial({color:0xffdc72});
@@ -245,15 +245,18 @@ function updateBuildingPanel(){
     return;
   }
   if(!site.resource){
-    if(site.kind===stableKind){info.textContent='Royal cavalry stable · Construction complete';return;}
     if(site.kind===marketKind){showMarket(site,info);return;}
-    if(site.kind===barrackKind){
+    if(site.kind===barrackKind||site.kind===stableKind){
+      const stable=site.kind===stableKind;
       armyCommands.hidden=false;
       info.textContent='Army · '+soldiers.length+' trained';
-      const reason=trainingBlock();
+      const reason=trainingBlock(stable?'Horseman':'Swordsman');
+      trainHorseman.hidden=!stable;
+      trainHorseman.disabled=!!reason;
+      trainSword.hidden=stable;
       trainSword.disabled=!!reason;
-      trainArcher.hidden=site.level<2;
-      trainArcher.disabled=!!trainingBlock(true);
+      trainArcher.hidden=stable||site.level<2;
+      trainArcher.disabled=!!trainingBlock('Archer');
       armyStatus.textContent=reason||trainingMessage;
       return;
     }
@@ -540,29 +543,35 @@ const armyCommands=document.querySelector('#armyCommands');
 const armyStatus=document.querySelector('#armyStatus');
 const trainArcher=document.querySelector('#trainArcher');
 const trainSword=document.querySelector('#trainSword');
+const trainHorseman=document.querySelector('#trainHorseman');
+const trainingCosts={Swordsman:[25,10],Archer:[30,15],Horseman:[50,25]};
 let trainingMessage='';
-function trainingBlock(archer=false){
+function trainingBlock(role){
+  const [food,gold]=trainingCosts[role];
   if(population()>=populationLimit())return 'Population limit reached · Build a house';
-  if(supplies.Food<(archer?30:25)||supplies.Gold<(archer?15:10))return 'Not enough food or gold';
+  if(supplies.Food<food||supplies.Gold<gold)return 'Not enough food or gold';
   return '';
 }
-trainSword.onclick=()=>trainUnit(false);
-trainArcher.onclick=()=>trainUnit(true);
-function trainUnit(archer){
+trainSword.onclick=()=>trainUnit('Swordsman');
+trainArcher.onclick=()=>trainUnit('Archer');
+trainHorseman.onclick=()=>trainUnit('Horseman');
+function trainUnit(role){
   const site=selectedBuilding;
-  if(site?.kind!==barrackKind||site.builder||scouting||relocating||(archer&&site.level<2)||trainingBlock(archer))return;
+  const mounted=role==='Horseman',archer=role==='Archer';
+  if(site?.kind!==(mounted?stableKind:barrackKind)||site.builder||scouting||fallenPalace||relocating||(archer&&site.level<2)||trainingBlock(role))return;
   const spot=hireSpot(site);
   if(!spot){
-    trainingMessage='Clear space around the Barrack';
+    trainingMessage='Clear space around the '+site.name;
   }else{
-    const unit=spawnSwordsman(spot.x,spot.z,archer);
+    const unit=spawnSoldier(spot.x,spot.z,{archer,horseman:mounted});
     unit.rotation.y=site.model.rotation.y;
     soldiers.push(unit);
     earnXP('soldier');
-    supplies.Food-=archer?30:25;
-    supplies.Gold-=archer?15:10;
+    const [food,gold]=trainingCosts[role];
+    supplies.Food-=food;
+    supplies.Gold-=gold;
     updateArmyQuest();
-    trainingMessage=(archer?'Archer ':'Swordsman ')+soldiers.length+' is ready';
+    trainingMessage=role+' '+soldiers.length+' is ready';
     updateStock();
     renderer.shadowMap.needsUpdate=true;
     dirty=true;
