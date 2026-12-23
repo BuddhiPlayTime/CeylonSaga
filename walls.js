@@ -606,15 +606,42 @@ function fortOrder(e){
   }
   return true;
 }
-function breachRoute(u){
-  const path=findRoute(u,null,null,(x,z)=>{
-    for(const [dx,dz] of wallDirs){
-      const w=wallAt(x+dx,z+dz);
-      if(w){u.breach=w;return true;}
-    }
-    return false;
-  });
-  return path;
+function breachRoute(u,wall,approach){
+  if(!wall){
+    const path=findRoute(u,null,null,(x,z)=>wallDirs.some(([dx,dz])=>{
+      wall=wallAt(x+dx,z+dz);
+      return !!wall;
+    }));
+    if(!path)return;
+    approach=path[0];
+  }
+  const dx=approach.x-wall.x,dz=approach.z-wall.z;
+  const nx=Math.abs(dx)>=Math.abs(dz)?Math.sign(dx):0,nz=nx?0:Math.sign(dz);
+  const reserved=raid.foes.filter(f=>f!==u&&f.hp>0&&f.breachSpot).map(f=>f.breachSpot);
+  const spots=new Map();
+  function offer(side,depth,target){
+    const x=wall.x+nx*depth-nz*side,z=wall.z+nz*depth+nx*side;
+    if(reserved.some(p=>Math.hypot(x-p.x,z-p.z)<1.4))return;
+    spots.set(wallKey(x,z),{x,z,target,facing:Math.atan2(-nx,-nz)});
+  }
+  // Two shoulders per four-unit panel. Spread the front line to connected panels.
+  for(const side of [0,-4,4]){
+    const tile=walls.get(wallKey(wall.x-nz*side,wall.z+nx*side));
+    if(tile)for(const offset of [-1,1])offer(side+offset,3,tile);
+  }
+  const reach=()=>spots.size?findRoute(u,null,null,(x,z)=>spots.has(wallKey(x,z))):null;
+  let path=reach();
+  if(!path){
+    spots.clear();
+    for(let row=5;row<=15;row+=2)
+      for(let side=-5;side<=5;side+=2)offer(side,row,null);
+    path=reach();
+  }
+  const spot=path&&spots.get(wallKey(path[0].x,path[0].z));
+  u.breachSpot=spot||{x:u.position.x,z:u.position.z,target:null};
+  u.breach=spot?.target||wall;
+  u.breachCount=raid.foes.length;
+  return path||[];
 }
 function breakFort(w){
   if(w===selectedFort)selectFort(null);
@@ -639,7 +666,8 @@ function breakFort(w){
     }else if(u.route.some(above))assignRoute(u,[]);
   }
   for(const foe of raid?.foes||[]){
-    foe.breach=null;foe.pursuing=null;foe.repath=0;
+    if(foe.breach)assignRoute(foe,[]);
+    foe.breach=foe.breachSpot=null;foe.pursuing=null;foe.repath=0;
   }
   refreshWalls();saveGame();
 }
@@ -647,8 +675,16 @@ function siegeTick(u){
   const w=u.breach;
   if(!w)return false;
   if(u.route.length)return true;
+  const spot=u.breachSpot;
+  u.rotation.y=spot?.facing??Math.atan2(w.x-u.position.x,w.z-u.position.z);
+  if(!spot?.target||Math.hypot(u.position.x-spot.x,u.position.z-spot.z)>.45){
+    if(spot?.target||u.breachCount!==raid.foes.length){
+      u.breach=u.breachSpot=u.pursuing=null;
+      return false;
+    }
+    return true;
+  }
   if(raid.cooldowns.has(u))return true;
-  u.rotation.y=Math.atan2(w.x-u.position.x,w.z-u.position.z);
   u.attack='attack1';
   raid.cooldowns.set(u,1.2);
   w.hp-=40;

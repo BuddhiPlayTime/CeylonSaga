@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tales Of Lanka</title>
-  <link rel="stylesheet" href="style.css?v=fort-cards-1">
+  <title>CeylonSaga</title>
+  <link rel="stylesheet" href="style.css?v=ceylonsaga-1">
 </head>
 <body>
   <div id="loginGate">
     <header class="lankaTitle">
-      <h1>Tales <span>Of</span> Lanka</h1>
+      <h1>CeylonSaga</h1>
       <div aria-hidden="true">◆</div>
     </header>
     <section id="loginCard" aria-labelledby="entryTitle">
@@ -79,7 +79,7 @@
         <div><strong id="speaker"></strong><blockquote id="line" aria-live="polite"></blockquote><button></button></div>
       </div>
     </section>
-    <canvas id="game" aria-label="TalesOfLanka game map"></canvas>
+    <canvas id="game" aria-label="CeylonSaga game map"></canvas>
     <div id="selectionBox" hidden></div>
     <section id="groupPanel" hidden aria-live="polite"></section>
     <button id="expeditions" aria-label="Expeditions">
@@ -147,7 +147,7 @@
     </button>
     <dialog id="rankBoard" aria-labelledby="rankTitle">
       <form method="dialog"><button aria-label="Close rankings">×</button></form>
-      <div class="chapterLabel">Tales of Lanka</div>
+      <div class="chapterLabel">CeylonSaga</div>
       <h2 id="rankTitle">Global Rankings</h2>
       <div id="rankSummary" role="status"></div>
       <ol id="rankRows"></ol>
@@ -155,7 +155,7 @@
     </dialog>
     <dialog id="campaignBook" aria-labelledby="bookTitle">
       <form method="dialog"><button aria-label="Close campaign book">×</button></form>
-      <div class="chapterLabel">Tales of Lanka</div>
+      <div class="chapterLabel">CeylonSaga</div>
       <h2 id="bookTitle">Campaign Book</h2>
       <div id="bookProgress"></div>
       <button id="bookFeatured" hidden></button>
@@ -286,7 +286,7 @@
   </main>
   <template id="gameScripts">
   <script src="build/three.min.js"></script>
-  <script src="terrain.js?v=foundation-2"></script>
+  <script src="terrain.js?v=bridges-1"></script>
   <script src="forest.js?v=spacing-1"></script>
   <script src="build/villager.js"></script>
   <script src="build/villager-textures.js"></script>
@@ -303,8 +303,8 @@
   <script src="build/horse.js"></script>
   <script src="build/mahanaga.js"></script>
   <script src="mounted.js?v=campaign-4"></script>
-  <script src="villagers.js?v=army-v2"></script>
-  <script src="paddies.js?v=irrigation-2"></script>
+  <script src="villagers.js?v=siege-3"></script>
+  <script src="paddies.js?v=bridges-1"></script>
   <script src="buildings.js?v=irrigation-1"></script>
   <script src="build/granary.js"></script>
   <script src="build/granary2.js"></script>
@@ -324,15 +324,15 @@
   <script src="build/barrack2.js"></script>
   <script src="build/market2.js?v=1"></script>
   <script src="build/market1.js?v=1"></script>
-  <script src="game.js?v=unit-outline-1"></script>
-  <script src="walls.js?v=fort-unlock-1"></script>
-  <script src="market.js?v=visitor-1"></script>
+  <script src="game.js?v=bridges-1"></script>
+  <script src="walls.js?v=siege-2"></script>
+  <script src="market.js?v=bridge-trade-1"></script>
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=south-1"></script>
   <script src="crossing.js?v=formation-1"></script>
   <script src="prologue.js?v=unit-outline-1"></script>
-  <script src="tutorial.js?v=fort-1"></script>
-  <script src="saves.js?v=irrigation-1"></script>
+  <script src="tutorial.js?v=siege-3"></script>
+  <script src="saves.js?v=bridges-1"></script>
   <script src="scout.js?v=xp-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -354,6 +354,6 @@
     })();
   </script>
   <script src="music.js?v=campaign-4"></script>
-  <script src="cloud-save.js?v=local-missions-1"></script>
+  <script src="cloud-save.js?v=siege-3"></script>
 </body>
 </html>

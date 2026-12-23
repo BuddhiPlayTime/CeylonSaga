@@ -39,9 +39,12 @@ function createRivers(scene){
         const bx=x+edge*width;
         if(random()<.42){
           const r=.18+random()*.36;
-          add(leaf,0x81796a,bx,.07,z,r,r*.68,r*1.45,angle);
+          if(!bridgePassage(bx,z,1))add(leaf,0x81796a,bx,.07,z,r,r*.68,r*1.45,angle);
         }else if(random()<.35){
-          for(let k=0;k<5;k++)add(pole,0x81a343,bx+random()*.36,.3,z+random()*.4,.055,.6+random()*.6,.055,angle,k*.13-.26);
+          for(let k=0;k<5;k++){
+            const px=bx+random()*.36,pz=z+random()*.4,h=.6+random()*.6;
+            if(!bridgePassage(px,pz,1))add(pole,0x81a343,px,.3,pz,.055,h,.055,angle,k*.13-.26);
+          }
         }
       }
     }
@@ -59,6 +62,46 @@ function createRivers(scene){
 // Bake the terrain once. The same path mask keeps grass off the roads.
 const tradeRoad=[[-51,-15],[-19,-6],[-4,4],[13,8],[56,34]];
 const villageRoad=[[-60,45],[-20,16],[-4,4],[6,-3],[13,-21],[20,-65]];
+const villageBridges=[tradeRoad[0],tradeRoad.at(-1),villageRoad[0]].map(([end,z])=>{
+  const side=Math.sign(end);
+  const banks=[-3,0,3].map(offset=>river(side,z+offset));
+  const start=Math.floor(Math.min(...banks.map(b=>Math.abs(b.x)-b.width)))-1;
+  const finish=Math.ceil(Math.max(...banks.map(b=>Math.abs(b.x)+b.width)))+1;
+  return {side,z,end,start,finish,x:side*(start+finish)/2,w:(finish-start)/2,d:2.5};
+});
+function bridgePassage(x,z,margin=0){
+  return Math.abs(x)>45&&villageBridges.some(b=>
+    Math.abs(z-b.z)<=2+margin&&x*b.side>=Math.min(Math.abs(b.end),b.start)-2-margin&&x*b.side<=b.finish+4+margin);
+}
+function clearBridgePaths(){
+  for(const b of villageBridges){
+    const a=Math.min(Math.abs(b.end),b.start)-2,h=b.finish+4;
+    forest.clear({x:b.side*(a+h)/2,z:b.z,w:(h-a)/2,d:3});
+  }
+}
+function buildVillageBridges(){
+  for(const {x,z,w} of villageBridges){
+    const length=2*w,count=Math.ceil(length/.52),step=length/count;
+    for(let i=0;i<count;i++){
+      const px=x-w+(i+.5)*step;
+      add(cube,[0xad6836,0xbf7d45,0xb4723b,0xc38448][i%4],px,.015,z,step-.014,.18,5.3);
+      for(const side of [-1,1])add(cube,0x493122,px,.11,z+side*2,.08,.02,.08);
+    }
+    for(const side of [-1,1]){
+      const rail=z+side*2.45;
+      add(cube,0x66351d,x,.14,rail,length,.25,.28);
+      for(const y of [.62,1.12])add(cube,0x924a24,x,y,rail,length,.15,.16);
+      const spans=Math.ceil(length/2.6);
+      for(let i=0;i<=spans;i++){
+        const px=x-w+i*length/spans;
+        add(cube,0x64321d,px,.56,rail,.34,1.62,.34);
+        add(cube,0xe4ac52,px,1.36,rail,.43,.12,.43);
+        add(cube,0xc78d4c,px,.91,rail,.38,.13,.38);
+        if(!i||i===spans)add(cube,0x867360,px,.23,rail,.85,.54,.8);
+      }
+    }
+  }
+}
 function createTerrain(scene,missionRoad=null,roadRadius=2.5){
   const longPass=missionRoad && missionRoad.at(-1)[1]>450;
   // Fit the full pass and camera margins in a 4096-pixel texture.
@@ -103,6 +146,7 @@ function createTerrain(scene,missionRoad=null,roadRadius=2.5){
   }else{
     trail(villageRoad,2.1);
     trail(tradeRoad,1.42);
+    for(const b of villageBridges)trail([[b.end,b.z],[b.side*(b.finish+4),b.z]],2.1);
   }
 
   const pixels=new Uint8ClampedArray(size*rows*4);

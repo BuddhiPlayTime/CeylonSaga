@@ -610,7 +610,9 @@ function raidInCombat(){
 function startSouthBattle(stage){
   const story=document.querySelector('#story'),main=story.parentElement;
   const palace=placed.find(b=>b.kind===palaceKind);
-  const {route}=raidApproach(hireSpot(palace)||palace,palace);
+  const approach=raidApproach(hireSpot(palace)||palace,palace);
+  const route=approach.route.filter(p=>!wallAt(p.x,p.z));
+  if(!route.length)route.push(approach.entry);
   // The approach starts at the far end of the path. Keep archers behind the infantry.
   const entries=Array.from({length:southArmySize},(_,i)=>({
     ...route[Math.floor(i*(route.length-1)*.48/(southArmySize-1))],
@@ -669,7 +671,8 @@ function raidSnapshot(){
 function raidApproach(start,palace){
   // Use one reachable approach for all three arrivals, even after palace relocation.
   const distance=(x,z)=>Math.hypot(x-palace.x,z-palace.z);
-  const origin={position:start,raidVisitor:true};
+  // An enclosed palace still needs an approach from outside the defenses.
+  const origin={position:start,raidVisitor:true,planBreach:true};
   const route=findRoute(origin,null,null,(x,z)=>distance(x,z)>=120&&Math.abs(x)<=48&&Math.abs(z)<=120)
     ||findRoute(origin,null,null,(x,z)=>distance(x,z)>=60)||[start];
   const atDistance=d=>route.findLast(p=>distance(p.x,p.z)>=d)||route[0];
@@ -811,6 +814,9 @@ function projectRaidLabels(){
       return;
     }
     if(!draw||u.hp<=0)return;
+    drawBar(u.hp/(enemy?120:defenderHealth),enemy);
+  }
+  function drawBar(fraction,enemy){
     const x=Math.round((1+p.x)*innerWidth/2)-21;
     const y=Math.round((1-p.y)*innerHeight/2)-6;
     if(x<=-42||x>=innerWidth||y<=-6||y>=innerHeight)return;
@@ -818,11 +824,18 @@ function projectRaidLabels(){
     ctx.fillStyle='#18190fd9';
     ctx.fillRect(x,y,42,6);
     ctx.fillStyle=enemy?'#ef4937':'#8dda49';
-    ctx.fillRect(x+1,y+1,Math.ceil(40*u.hp/(enemy?120:defenderHealth)),4);
+    ctx.fillRect(x+1,y+1,Math.max(1,Math.round(40*fraction)),4);
   }
   if(raid.runner)return project(raid.runner,false);
   for(const foe of raid.foes)project(foe,true);
   if(draw)for(const unit of soldiers)if(unit.hp>0&&unit.hp<defenderHealth)project(unit,false);
+  if(draw)for(const w of walls.values()){
+    const max=w.type==='Tower'?900:600;
+    const built=w.pending?1+Math.floor((max-1)*(w.progress||0)):max;
+    if(w.hp<=0||w.hp>=built)continue;
+    p.set(w.x,w.type==='Tower'?6.2:wallHeight+1.8,w.z).project(camera);
+    drawBar(w.hp/max,false);
+  }
 }
 function removeVisitor(u){
   scene.remove(u,u.marker);
@@ -861,6 +874,8 @@ function separateRaidFighters(foes,dt){
   const fighters=[...foes,...soldiers.filter(u=>u.hp>0)];
   for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
     const a=fighters[i],b=fighters[j];
+    // Siege positions already have spacing. Avoid pushing fighters off their final step.
+    if(a.breachSpot&&b.breachSpot)continue;
     if(a.position.y>0||b.position.y>0)continue;
     if(!a.pursuing&&!b.pursuing)continue;
     const dx=b.position.x-a.position.x,dz=b.position.z-a.position.z;
@@ -869,13 +884,24 @@ function separateRaidFighters(foes,dt){
     const d=delta.length();
     if(d<.001)delta.set(1,0,0);
     else delta.divideScalar(d);
-    const share=!!a.route.length===!!b.route.length ? .5 : Number(!!a.route.length);
+    const share=a.breachSpot?0:b.breachSpot?1:!!a.route.length===!!b.route.length ? .5 : Number(!!a.route.length);
     const push=Math.min(1.25-d,dt*2.8);
     a.position.addScaledVector(delta,-push*share);
     b.position.addScaledVector(delta,push*(1-share));
   }
 }
 function raidPath(u,target,palace,inReach,free,grids){
+  if(u.forestEnemy&&walls.size){
+    // Trace the direct approach, then reserve an attack position on the near side.
+    const origin={position:u.position,raidVisitor:u.raidVisitor,planBreach:true};
+    const path=findRoute(origin,null,palace?target:null,(x,z)=>inReach(x,z)&&free(x,z),null,grids);
+    if(path)for(let i=path.length-1;i>=0;i--){
+      const p=path[i],prev=path[i+1]||u.position;
+      const wall=wallAt(p.x,p.z)||wallAt(prev.x,p.z)||wallAt(p.x,prev.z);
+      if(wall)return breachRoute(u,wall,prev);
+    }
+    if(path)return path;
+  }
   const q=target.position||target;
   return findRoute(u,null,palace?target:null,(x,z)=>inReach(x,z)&&free(x,z),null,grids)
     ||findRoute(u,null,null,(x,z)=>Math.hypot(x-q.x,z-q.z)<=3.4&&free(x,z),null,grids);
@@ -1014,7 +1040,7 @@ function advanceRaid(dt){
   advanceVillagers(dt*.64,foes);
   separateRaidFighters(foes,dt);
   for(const f of foes)animateUnit(f,dt);
-  const total=raid.south?southArmySize:2;
+  const total=raid.waveSize??(raid.south?southArmySize:2);
   const status=(raid.south?'Defend the Royal Palace · '+palace.health+' HP · Enemies defeated ':'Raiders defeated · ')+
     (total-foes.length)+' / '+total+(raid.south?'':' · Palace '+palace.health+' HP');
   if(objective.textContent!==status)objective.textContent=status;
@@ -1038,6 +1064,7 @@ function advanceRaid(dt){
     u.stagger=0;
   }
   const defeated=palace.health<=0;
+  if(raid.onWaveEnd)return raid.onWaveEnd(defeated);
   if(raidReplayActive?.id==='battleSouth'){
     palace.health=buildingHealth(palace);
     if(defeated){

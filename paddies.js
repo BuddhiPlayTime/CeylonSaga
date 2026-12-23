@@ -203,7 +203,7 @@ function showBucket(unit){
 function fetchWater(unit){
   const work=unit.work;
   // Search both banks in walking order, stopping on clear ground within bucket reach.
-  const route=findRoute(unit,null,null,(x,z)=>touchesRiver(x,z,2,0));
+  const route=findRoute(unit,null,null,(x,z)=>!bridgePassage(x,z,.5)&&touchesRiver(x,z,2,0));
   if(!route){
     work.node.worker=null;
     work.node=null;

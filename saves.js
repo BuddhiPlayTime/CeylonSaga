@@ -79,6 +79,7 @@ function restoreGame(data){
     if(tree.shifted&&data.sites.some(site=>overlapsTree({bounds:tree.bounds},site)))removedTrees.add(i);
   });
   forest.restore(removedTrees);
+  clearBridgePaths();
   stones.forEach((s,i)=>{
     s.loads=data.deposits[i];
     s.cleared=!s.loads;

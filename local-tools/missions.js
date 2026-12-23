@@ -334,7 +334,52 @@
     document.querySelector('main').hidden=false;
     resize();
     await startGame(data);
-    if(params.has('walls'))selectGroup(soldiers);
+    if(params.has('walls')){
+      selectGroup(soldiers);
+      const bridge=document.createElement('select');
+      bridge.setAttribute('aria-label','Enemy entry bridge');
+      for(const [i,name] of ['Northwest','East','Southwest'].entries())
+        bridge.add(new Option(name+' bridge',i));
+      bridge.value='1';
+      const size=document.createElement('select');
+      size.setAttribute('aria-label','Wave size');
+      for(const count of [5,10,20,30])size.add(new Option(count+' enemies',count));
+      size.value='10';
+      tools.append(bridge,size);
+      button(tools,'Spawn wave',()=>{
+        if(raid||scouting||fallenPalace)return;
+        const b=villageBridges[Number(bridge.value)],waveSize=Number(size.value);
+        const entries=Array.from({length:waveSize},(_,i)=>({
+          x:b.side*(b.finish-8+Math.floor(i/4)*1.45),z:b.z+(i%4-1.5)*1.15
+        }));
+        const story=el('story'),main=story.parentElement;
+        const palace=placed.find(s=>s.kind===palaceKind);
+        const previous=granaryTutorial,health=palace.health;
+        const spawn=tools.lastElementChild;
+        spawn.disabled=true;
+        raid={story,main,palace,entries,waveSize,foes:[],shots:[],cooldowns:new Map(),zoom:span,
+          onWaveEnd(defeated){
+            palace.health=health;
+            granaryTutorial=previous;
+            main.classList.remove('raiding');
+            story.hidden=true;
+            raid=null;
+            spawn.disabled=false;
+            scoutNotice(defeated?'Defeat · Palace restored':'Victory · Wave defeated');
+            dirty=true;
+          }};
+        main.classList.add('raiding');
+        story.className='tutorial';
+        story.hidden=false;
+        story.querySelector('.chapterLabel').textContent='Developer mode';
+        el('missionTitle').textContent='Bridge assault';
+        el('objective').textContent='Defend the Royal Palace';
+        launchRaid();
+        for(const f of raid.foes)f.raidVisitor=false;
+        focus.set(b.x,0,b.z);
+        span=30;
+      });
+    }
   }catch(error){
     console.error(error);
     el('loginGate').hidden=false;

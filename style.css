@@ -187,12 +187,11 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 .lankaTitle {align-self:flex-end;text-align:center;margin-bottom:3vh;color:#ffd78b}
 .lankaTitle h1 {
   font: bold clamp(36px,5.65vw,115px)/1.1 Georgia,serif;
-  text-transform:uppercase;letter-spacing:.025em;white-space:nowrap;
+  letter-spacing:.025em;white-space:nowrap;
   color:#ffdf96;background:linear-gradient(#fff9dc 15%,#ffd980 55%,#ce872f 90%);
   background-clip:text;-webkit-text-fill-color:transparent;
   filter:drop-shadow(0 3px 1px #311708) drop-shadow(0 2px 12px #000);
 }
-.lankaTitle span {font-size:.55em;vertical-align:middle}
 .lankaTitle div,.loginDivider {display:flex;align-items:center;justify-content:center;gap:13px}
 .lankaTitle div {margin:12px 9% 0;font-size:13px}
 .lankaTitle div::before,.lankaTitle div::after,.loginDivider::before,.loginDivider::after {

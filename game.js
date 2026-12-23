@@ -164,6 +164,8 @@ spaceTreeTrunks(trees,(x,z,tree)=>{
 });
 const forest=plantForest(scene,trees);
 createRivers(scene);
+buildVillageBridges();
+clearBridgePaths();
 flush(scene);
 function flush(target){
 for(const [geometry,items] of batches){
@@ -185,7 +187,7 @@ function resize(){
   dirty=true;
 }
 function move(dx,dz){
-  focus.x=T.MathUtils.clamp(focus.x+dx,-47,47);
+  focus.x=T.MathUtils.clamp(focus.x+dx,-68,68);
   focus.z=T.MathUtils.clamp(focus.z+dz,-47,47);
   dirty=true;
 }
@@ -557,6 +559,7 @@ function choose(next){
   dirty=true;
 }
 function blocked(x,z,w,d){
+  if(villageBridges.some(b=>Math.abs(b.x-x)<b.w+w+1&&Math.abs(b.z-z)<b.d+d))return true;
   if(wallOverlap(x,z,w,d))return true;
   if(stones.some(s=>!s.cleared&&Math.abs(s.x-x)<w+2.2&&Math.abs(s.z-z)<d+2.2))return true;
   if(allUnits().some(({position:p})=>Math.abs(p.x-x)<w+.45&&Math.abs(p.z-z)<d+.45))return true;
@@ -823,6 +826,7 @@ function queueRespawn(kind,id){
   renewal[kind].queue.push({id,remaining:respawnSeconds[kind]});
 }
 function canRegrowTree(node){
+  if(bridgePassage(node.x,node.z,2))return false;
   const inside=(x,z)=>Math.max(Math.abs(x),Math.abs(z))<=villageWalkRadius;
   if(!inside(node.x,node.z)||touchesRiver(node.x,node.z,.45,.45))return false;
   const cutters=villagers.filter(v=>v.work?.camp.resource==='Wood'&&v.work.state!=='Workplace unreachable');

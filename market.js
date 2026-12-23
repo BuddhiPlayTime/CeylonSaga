@@ -2,12 +2,12 @@ const marketPanel=document.querySelector('#marketPanel');
 const orderList=document.querySelector('#orderList');
 const tradeRates={Wood:10,Stone:8,Food:10,Coal:4};
 const roadStops=new T.CatmullRomCurve3(tradeRoad.map(([x,z])=>new T.Vector3(x,0,z))).getSpacedPoints(18);
-// Leave room for the ox between the axle and the water.
-for(const end of [roadStops[0],roadStops.at(-1)]){
-  const side=Math.sign(end.x),bank=river(side,end.z);
-  end.x=side*Math.min(59,Math.abs(bank.x)-bank.width-3.45);
-}
+const farLanding=b=>new T.Vector3(b.side*(b.finish+4),0,b.z);
+// Keep the saved stop indices and extend both ends of the trade route.
+roadStops[0]=farLanding(villageBridges[0]);
+roadStops[roadStops.length-1]=farLanding(villageBridges[1]);
 const cart=new T.Group(),wheels=[],legs=[];
+cart.wideCart=true;
 scene.add(cart);
 function makeTrader(){
   const wood=0x985329,edge=0xe29a48,iron=0x443b36,gold=0xf7bb47,hide=0xbf8555;
@@ -120,7 +120,11 @@ function makeTrader(){
 const traderParts=makeTrader();
 let trip,cartPath,stopMarket,waitTime,layout,stepPhase=0;
 function restoreTrader(state){
-  trip=state?{...state}:{x:-51,z:-15,index:1,dir:1,pass:1};
+  trip=state?{...state}:{x:roadStops[0].x,z:roadStops[0].z,index:1,dir:1,pass:1};
+  if(trip.bankWait){
+    const landing=trip.dir===1?roadStops[0]:roadStops.at(-1);
+    trip.x=landing.x;trip.z=landing.z;
+  }
   cart.position.set(trip.x,0,trip.z);
 
   cartPath=null;
@@ -164,24 +168,16 @@ function advanceTrader(dt){
   if(waitTime>0)return;
   if(!cartPath||layout!==placed.length||stopMarket&&(stopMarket.x!==trip.mx||stopMarket.z!==trip.mz)){
     layout=placed.length;
-    stopMarket=markets.find(s=>s.visited!==trip.pass&&nearestStop(s)===trip.index);
+    const landing=trip.index===0||trip.index===roadStops.length-1;
+    stopMarket=markets.find(s=>s.visited!==trip.pass&&T.MathUtils.clamp(nearestStop(s),1,roadStops.length-2)===trip.index);
     const target=stopMarket||roadStops[trip.index];
     trip.mx=target.x;trip.mz=target.z;
     cartPath=findRoute(cart,null,null,(x,z)=>stopMarket?
       Math.abs(x-target.x)<=target.w+1.6&&Math.abs(z-target.z)<=target.d+1.6:
-      Math.hypot(x-target.x,z-target.z)<1.25);
-    if(!cartPath&&!stopMarket&&(trip.index===0||trip.index===roadStops.length-1)){
-      // If trees block the road end, approach a nearby stretch of the same bank.
-      const side=Math.sign(target.x);
-      cartPath=findRoute(cart,null,null,(x,z)=>{
-        if(Math.abs(z-target.z)>10||side*x<51)return false;
-        const bank=river(side,z);
-        const gap=side*(bank.x-x)-bank.width;
-        return gap>=3&&gap<=4.5;
-      });
-    }
+      landing?x===target.x&&z===target.z:Math.hypot(x-target.x,z-target.z)<1.25);
     if(!cartPath){
       if(stopMarket)stopMarket.visited=trip.pass;
+      else if(landing)waitTime=2;
       else nextStop(false);
       return;
     }
@@ -365,6 +361,11 @@ const visitorPaths=[tradeRoad,villageRoad].flatMap(road=>{
     return stops;
   });
 });
+const northRoad=visitorPaths.pop();
+visitorPaths.forEach((path,i)=>{
+  const b=villageBridges[i];
+  path.push(new T.Vector3(b.side*(b.start-1),0,b.z),farLanding(b));
+});
 let visitorDelay=0;
 function resetShoppers(){
   visitorDelay=0;
@@ -390,10 +391,12 @@ function advanceShoppers(dt,markets){
   visitorDelay-=dt;
   if(visitorDelay<=0&&shoppers.filter(u=>u.visible).length<5){
     const u=shoppers.find(u=>!u.visible)||newShopper();
-    const entry=Math.floor(Math.random()*visitorPaths.length);
-    const exit=(entry+1+Math.floor(Math.random()*(visitorPaths.length-1)))%visitorPaths.length;
-    u.stops=visitorPaths[entry].slice().reverse().concat(visitorPaths[exit].slice(1));
+    const west=Math.random()<.5?0:2;
+    const [entry,exit]=Math.random()<.5?[west,1]:[1,west];
+    const detour=Math.random()<.25?northRoad.slice(1).concat(northRoad.slice(0,-1).reverse()):[];
+    u.stops=visitorPaths[entry].slice().reverse().concat(detour,visitorPaths[exit].slice(1));
     u.position.copy(u.stops[0]);
+    u.rotation.y=-villageBridges[entry].side*Math.PI/2;
     u.visible=true;u.wait=0;u.destination=null;u.route=[];
     u.pace=2.2+Math.random()*.8;
     u.market=Math.random()<.78?markets[Math.floor(Math.random()*markets.length)]:null;
@@ -423,8 +426,13 @@ function advanceShoppers(dt,markets){
       if(!u.route.length){
         const target=u.stops[u.index++];
         if(!target){u.visible=false;continue;}
-        const x0=target.x+Math.random()*1.2-.6,z0=target.z+Math.random()*1.2-.6;
-        u.route=findRoute(u,null,null,(x,z)=>Math.hypot(x-x0,z-z0)<1.25)||[];
+        if(u.index===u.stops.length){
+          u.route=findRoute(u,target)||[];
+          if(!u.route.length){u.index--;u.wait=2;}
+        }else{
+          const x0=target.x+Math.random()*1.2-.6,z0=target.z+Math.random()*1.2-.6;
+          u.route=findRoute(u,null,null,(x,z)=>Math.hypot(x-x0,z-z0)<1.25)||[];
+        }
       }
     }
     if(u.route.length){
