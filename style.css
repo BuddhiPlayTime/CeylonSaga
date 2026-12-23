@@ -204,6 +204,16 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
   outline:1px solid #cbab644d;outline-offset:-7px;border-radius:9px;
   box-shadow:0 16px 55px #0009,inset 0 0 35px #0004;
 }
+.legalLinks{display:flex;justify-content:center;gap:8px;margin-top:17px;font:12px Arial,sans-serif;color:#d3bf91}
+.legalLinks a,.legalBack{color:#f0ce83}
+.legalLinks a:hover,.legalBack:hover{text-decoration:underline}
+.legalPage{min-height:100vh;padding:34px 18px;background:linear-gradient(135deg,#0a201b,#142c25 55%,#301d13);color:#f6edda}
+.legalArticle{max-width:800px;margin:0 auto;padding:clamp(22px,5vw,50px);border:1px solid #bd9e61;border-radius:10px;background:#10251fee;box-shadow:0 20px 60px #0008}
+.legalArticle h1{font:clamp(34px,6vw,52px) Georgia,serif;color:#ffda92;margin:13px 0 9px}
+.legalArticle h2{font:23px Georgia,serif;color:#edca83;margin:30px 0 8px}
+.legalArticle p,.legalArticle li{font:16px/1.7 Arial,sans-serif;color:#e2dfd2}
+.legalArticle a{color:#ffd98e;overflow-wrap:anywhere}
+.legalArticle .updated{font:13px Arial,sans-serif;color:#b9c7ae}
 .lotus {color:#efc475;width:68px}
 #entryTitle {font:normal 31px Georgia;color:#ffdf9f;margin:6px 0 9px}
 #loginStatus {font:14px/1.45 Arial;color:#e1dcc8;overflow-wrap:anywhere}
