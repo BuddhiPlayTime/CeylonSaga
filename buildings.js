@@ -1,5 +1,5 @@
 let selectedBuilding=null,outline=null;
-const maxHealth=[500,700,1000,600,800,2500,1200,900];
+const maxHealth=[500,700,1000,600,800,2500,1200,900,1200];
 let buildingRenderer;
 function drawBuildingPortrait(site,retries=10,thumbnail=null,customModel=null){
   if(!thumbnail&&selectedBuilding!==site)return;
@@ -185,7 +185,7 @@ function renderUpgrade(button,kind,price,locked){
   const state=kind+'-'+locked+'-'+entries.map(([k,n])=>Number(supplies[k]<n)).join('');
   if(button.dataset.state===state)return;
   button.dataset.state=state;
-  const benefit=kind===palaceKind?'4 houses and 2 of each production building and watchtower. Barrack and Marketplace stay at 1.':'+50% maximum health · '+levelBenefits[kind];
+  const benefit=kind===palaceKind?'4 houses and 2 of each production building and watchtower. Barrack and Marketplace stay at 1.':'+50% maximum health'+(levelBenefits[kind]?' · '+levelBenefits[kind]:'');
   const cost=entries.map(([k,n])=>n+' '+k).join(' · ');
   button.title=benefit+' — '+cost;
   button.setAttribute('aria-label',(locked?'Requires Palace level 2':'Upgrade to level 2')+'. '+button.title);
@@ -245,6 +245,7 @@ function updateBuildingPanel(){
     return;
   }
   if(!site.resource){
+    if(site.kind===stableKind){info.textContent='Royal cavalry stable · Construction complete';return;}
     if(site.kind===marketKind){showMarket(site,info);return;}
     if(site.kind===barrackKind){
       armyCommands.hidden=false;

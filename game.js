@@ -208,6 +208,11 @@ function frame(now){
   const frameStart=previous;
   const dt=Math.min(.05,(now-frameStart)/1000);
   previous=now;
+  if(cavalryScene){
+    cavalryScene(dt);
+    requestAnimationFrame(frame);
+    return;
+  }
   if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('#rankBoard').open||document.querySelector('main').classList.contains('briefing')){
     requestAnimationFrame(frame);
     return;
@@ -347,8 +352,11 @@ const buildings=[
   {name:'Stone Quarry',requiredPalace:1,size:[8,7],duration:7,cost:{Wood:35,Gold:5},resource:'Stone'},
   {name:'Royal Palace',requiredPalace:1,size:[14,10],startingOnly:true},
   {name:'Barrack',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:8,cost:{Wood:60,Stone:35}},
-  {name:'Marketplace',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:7,cost:{Wood:50,Stone:25}}
+  {name:'Marketplace',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:7,cost:{Wood:50,Stone:25}},
+  {name:'Stable',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:8,cost:{Wood:60,Stone:35}}
 ];
+const stableKind=8;
+let stableUnlocked=false,cavalryScene=null;
 const marketKind=7;
 const barrackKind=6;
 const palaceKind=buildings.findIndex(b=>b.startingOnly);
@@ -396,6 +404,7 @@ models[3].add(createLumberCamp());
 models[4].add(createStoneQuarry());
 models[marketKind].add(texturedBuilding(market1Asset,'Marketplace_Lvl1'));
 models[barrackKind].add(texturedBuilding(barrackAsset,'Barrack'));
+models[stableKind].add(models[barrackKind].children[0].clone());
 models[palaceKind].add(texturedBuilding(royalPalaceAsset,'RoyalPalace'));
 
 function ensurePalace(){
@@ -476,7 +485,7 @@ function buildingAllowance(type){
   const palaceLevel=placed.find(site=>site.kind===palaceKind)?.level??1;
   const count=placed.filter(site=>site.kind===type).length;
   // One slot at unlock, then one more per palace level unless explicitly configured.
-  const unlocked=palaceLevel>=def.requiredPalace;
+  const unlocked=palaceLevel>=def.requiredPalace&&(type!==stableKind||stableUnlocked);
   const limit=def.startingOnly?1:!unlocked?0:
     (def.limits?.[palaceLevel]??palaceLevel-def.requiredPalace+1);
   return {count,limit,unlocked,available:!def.startingOnly&&count<limit};
@@ -490,6 +499,7 @@ function updateStock(){
   for(const name in supplies)counters[name].textContent=supplies[name];
   buttons.forEach((button,i)=>{
     const type=Number(button.dataset.kind);
+    if(type===stableKind)button.hidden=!stableUnlocked;
     const {count,limit,unlocked,available}=buildingAllowance(type);
     button.querySelector('.buildCount').textContent=unlocked?count+'/'+limit:'Locked';
     button.disabled=!available||!selected||!!selected.job||!!selected.work||selected.soldier||!affordable(type);

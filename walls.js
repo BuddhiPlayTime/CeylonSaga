@@ -1,11 +1,22 @@
 // Fortifications share a four-unit grid. A stair points from its foot toward a deck.
 const walls=new Map(), wallHeight=3.2;
 const wallDirs=[[0,-1],[1,0],[0,1],[-1,0]];
-const wallPrices={Wall:100,Gate:200,Stairs:100,Tower:250,Remove:0};
+const wallPrices={Wall:100,Corner:50,Gate:200,Stairs:100,Tower:250,Remove:0};
 const wallKey=(x,z)=>x+','+z;
 const wallAt=(x,z)=>walls.get(wallKey(4*Math.round(x/4),4*Math.round(z/4)));
 const deck=w=>w&&!w.pending&&w.type!=='Stairs';
 const hasDeck=w=>w&&w.type!=='Stairs';
+function joinsSide(w,i){
+  return hasDeck(w)&&(w.type!=='Corner'||i===w.dir||i===(w.dir+3)%4);
+}
+function deckCenter(w){
+  if(w.type!=='Corner')return {x:w.x,z:w.z,y:wallHeight,t:w};
+  const offset=.84;
+  return {x:w.x+offset*[-1,1,1,-1][w.dir],z:w.z+offset*[-1,-1,1,1][w.dir],y:wallHeight,t:w};
+}
+function cornerDepth(w,x,z){
+  return (x-w.x)*[-1,1,1,-1][w.dir]+(z-w.z)*[-1,-1,1,1][w.dir];
+}
 function neighbour(w,i){
   const [x,z]=wallDirs[i];
   return walls.get(wallKey(w.x+4*x,w.z+4*z));
@@ -90,7 +101,33 @@ function wallShape(w,mask){
     }
   }
   const gate=w.type==='Gate',tower=w.type==='Tower';
-  if(w.type==='Door'){
+  if(w.type==='Corner'){
+    // Local north and west are the open sides. Trim each board to the diagonal.
+    angle=w.dir*Math.PI/2;
+    const cs=Math.round(Math.cos(angle)),sn=Math.round(Math.sin(angle));
+    for(let i=0;i<12;i++){
+      const z=-2+(i+.5)/3,start=points.length;
+      block(0,3.06,z,4,.14,.326,timber());
+      for(let k=start;k<points.length;k+=3){
+        const x0=points[k]*cs+points[k+2]*sn,z0=points[k+2]*cs-points[k]*sn;
+        const x1=-2+(x0+2)*(2-z0)/4;
+        points[k]=x1*cs-z0*sn;points[k+2]=x1*sn+z0*cs;
+      }
+    }
+    for(const side of [w.dir,(w.dir+3)%4]){
+      angle=side*Math.PI/2;
+      block(0,.02,-1.91,4,3.04,.17,wood);
+      if(!(mask&(1<<side)))block(0,3.2,-1.88,4,.72,.2,trim);
+    }
+    angle=w.dir*Math.PI/2-Math.PI/4;
+    for(let i=0;i<14;i++){
+      const x=(i-6.5)*.4;
+      block(x,0,0,.395,3.8,.3,timber());
+      block(x,3.8,0,.39,.29,.3,trim,.09,.018);
+    }
+    for(const y of [.24,2.88,3.55])block(0,y,.16,5.62,.16,.17,wood);
+    block(0,3.48,.24,5.62,.06,.06,gold);
+  }else if(w.type==='Door'){
     for(let i=0;i<5;i++)block(.132+i*.26,.035,0,.255,2.44,.145,timber());
     block(.65,2.455,0,1.3,.07,.23,trim);
     block(1.23,2.48,0,.13,.09,.24,gold);
@@ -193,7 +230,7 @@ function wallMask(w,layout){
   let mask=0;
   wallDirs.forEach(([dx,dz],i)=>{
     const n=layout.get(wallKey(w.x+dx*4,w.z+dz*4));
-    if(hasDeck(n)||n?.dir===(i+2)%4)mask|=1<<i;
+    if(joinsSide(n,(i+2)%4)||(n?.type==='Stairs'&&n.dir===(i+2)%4))mask|=1<<i;
   });
   return mask;
 }
@@ -212,7 +249,7 @@ function gateDoors(mesh,w,material){
   }
   return frame.children;
 }
-function advanceGates(dt){
+function advanceGates(dt,guests=[]){
   for(const w of walls.values()){
     if(!w.doors||w.pending)continue;
     const nearby=u=>{
@@ -221,7 +258,7 @@ function advanceGates(dt){
       const across=w.dir%2?dz:dx,along=w.dir%2?dx:dz;
       return along<6&&across<3;
     };
-    const open=shoppers.some(nearby)||villagers.some(nearby)||soldiers.some(nearby);
+    const open=guests.some(nearby)||shoppers.some(nearby)||villagers.some(nearby)||soldiers.some(nearby);
     const angle=T.MathUtils.clamp((w.angle||0)+(open?2.9:-2.2)*dt,0,Math.PI*.56);
     if(angle!==w.angle){
       dirty=true;
@@ -264,7 +301,7 @@ function restoreWalls(list=[]){
 }
 const fortMenu=document.querySelector('#fortMenu');
 let fortMode='',fortStart=null,fortDir=0,plan=[];
-let gateManual=false;
+let gateManual=false,cornerManual=false;
 function snapGateDirection(tile){
   // A gap between two wall ends takes priority over a wall alongside the cursor.
   const adjacent=wallDirs.map((_,i)=>neighbour(tile,i));
@@ -354,6 +391,7 @@ for(const type of Object.keys(wallPrices)){
   b.onclick=()=>{
     fortMode=type;fortStart=previousAnchor=null;ghosts.clear();
     gateManual=false;
+    cornerManual=false;
     if(type==='Gate')fortDir=0;
     for(const btn of fortMenu.children)btn.setAttribute('aria-pressed',String(btn===b));
     hint.textContent='Click to start a wall or place a tile · R rotates gates and stairs · Esc exits';
@@ -370,6 +408,10 @@ const fortPanel=document.querySelector('#fortPanel');
 const fortOutline=new T.Mesh(new T.RingGeometry(1.96*Math.SQRT2,2.04*Math.SQRT2,4,1,Math.PI/4),
   new T.MeshBasicMaterial({color:0xffdc79,depthTest:false,transparent:true,opacity:.85}));
 fortOutline.rotation.x=-Math.PI/2;
+const squareOutline=fortOutline.geometry;
+const cornerShape=new T.Shape([new T.Vector2(-2,2),new T.Vector2(2,2),new T.Vector2(-2,-2)]);
+cornerShape.holes.push(new T.Path([new T.Vector2(-1.92,1.92),new T.Vector2(-1.92,-1.8),new T.Vector2(1.8,1.92)]));
+const cornerOutline=new T.ShapeGeometry(cornerShape);
 fortOutline.visible=false;
 fortOutline.renderOrder=8;
 scene.add(fortOutline);
@@ -387,6 +429,8 @@ function selectFort(w){
   fortOutline.visible=!!w;
   if(!w)return;
   fortOutline.position.set(w.x,3.22,w.z);
+  fortOutline.geometry=w.type==='Corner'?cornerOutline:squareOutline;
+  fortOutline.rotation.z=w.type==='Corner'?-w.dir*Math.PI/2:0;
   document.querySelector('#fortName').textContent='Timber '+w.type;
   document.querySelector('#fortRefund').textContent='Refund '+Math.floor(wallPrices[w.type]*.8)+' wood';
   drawBuildingPortrait(w,0,document.querySelector('#fortPortrait'),w.mesh);
@@ -460,6 +504,14 @@ function fortPreview(e){
   if(!fortsUnlocked()){stopFort();return false;}
   let end=snapFort(e);
   if(fortMode==='Gate'&&!gateManual)fortDir=snapGateDirection(end);
+  if(fortMode==='Corner'&&!cornerManual){
+    const mask=wallMask(end,walls);
+    let best=-1;
+    for(let i=0;i<4;i++){
+      const score=((mask>>i)&1)+((mask>>((i+3)%4))&1);
+      if(score>best){best=score;fortDir=i;}
+    }
+  }
   if(fortMode==='Remove'){
     const hit=pickFort(e);
     if(hit)end=hit;
@@ -469,7 +521,7 @@ function fortPreview(e){
   for(const {x,z} of wallRun(end)){
     const old=wallAt(x,z);
     if(old&&fortMode==='Wall'&&hasDeck(old))continue;
-    const tile={x,z,type:fortMode,dir:fortMode==='Gate'?fortDir%2:fortMode==='Stairs'?fortDir:0};
+    const tile={x,z,type:fortMode,dir:fortMode==='Gate'?fortDir%2:['Stairs','Corner'].includes(fortMode)?fortDir:0};
     plan.push(tile);
     if(fortMode!=='Remove')layout.set(wallKey(x,z),tile);
   }
@@ -477,11 +529,16 @@ function fortPreview(e){
   const units=[...allUnits(),...(raid?.foes||[])];
   const checks=plan.map(t=>{
     if(fortMode==='Remove')return !!wallAt(t.x,t.z);
-    if(blocked(t.x,t.z,2,2))return false;
+    if(t.type==='Corner'){
+      for(const dx of [-1.5,-.5,.5,1.5])for(const dz of [-1.5,-.5,.5,1.5]){
+        const x=t.x+dx,z=t.z+dz;
+        if(cornerDepth(t,x,z)>=0&&blocked(x,z,.5,.5))return false;
+      }
+    }else if(blocked(t.x,t.z,2,2))return false;
     if(units.some(u=>[u.position,...u.route].some(p=>Math.abs(p.x-t.x)<=2&&Math.abs(p.z-t.z)<=2)))return false;
     if(t.type==='Stairs'){
       const [dx,dz]=wallDirs[t.dir];
-      return hasDeck(neighbour(t,t.dir))&&!blocked(t.x-dx*3,t.z-dz*3,.4,.4);
+      return joinsSide(neighbour(t,t.dir),(t.dir+2)%4)&&!blocked(t.x-dx*3,t.z-dz*3,.4,.4);
     }
     return true;
   });
@@ -549,6 +606,7 @@ canvas.addEventListener('pointerup',e=>{
     }
     updateStock();
     if(fortMode==='Gate')gateManual=false;
+    if(fortMode==='Corner')cornerManual=false;
     if(fortMode==='Wall'){
       const end=snapFort(e);
       if(end.x!==fortStart.x||end.z!==fortStart.z){previousAnchor=fortStart;fortStart=end;}
@@ -562,6 +620,7 @@ canvas.addEventListener('pointercancel',stopFort);
 addEventListener('keydown',e=>{
   if(fortMode&&e.code==='KeyR'&&!e.repeat){
     if(fortMode==='Gate')gateManual=true;
+    if(fortMode==='Corner')cornerManual=true;
     fortDir=(fortDir+1)%4;
     if(pointer)fortPreview(pointer);
   }
@@ -575,12 +634,15 @@ function deckRoute(start,end){
   for(const tile of queue){
     if(tile===end){
       const route=[];
-      for(let w=end;w;w=prev.get(w))route.push({x:w.x,z:w.z,y:wallHeight});
+      for(let w=end;w;w=prev.get(w)){
+        const {x,z,y}=deckCenter(w);
+        route.push({x,z,y});
+      }
       return route;
     }
     for(let i=0;i<4;i++){
       const next=neighbour(tile,i);
-      if(deck(next)&&!prev.has(next)){prev.set(next,tile);queue.push(next);}
+      if(deck(next)&&joinsSide(tile,i)&&joinsSide(next,(i+2)%4)&&!prev.has(next)){prev.set(next,tile);queue.push(next);}
     }
   }
 }
@@ -592,7 +654,7 @@ function walkFort(u,destination,goal){
   const from=u.position.y>0?wallAt(u.position.x,u.position.z):null;
   if(from?.type==='Stairs'&&destination){
     const top=neighbour(from,from.dir);
-    const path=deck(top)&&deckRoute(top,destination);
+    const path=deck(top)&&joinsSide(top,(from.dir+2)%4)&&deckRoute(top,destination);
     if(path)return [goal,...path,...stairPath(from).filter(p=>p.y>u.position.y)];
   }
   if(from&&deck(from)&&destination){
@@ -602,7 +664,7 @@ function walkFort(u,destination,goal){
   for(const t of walls.values()){
     if(t.pending||t.type!=='Stairs')continue;
     const top=neighbour(t,t.dir),foot=stairFoot(t);
-    if(!deck(top))continue;
+    if(!deck(top)||!joinsSide(top,(t.dir+2)%4))continue;
     if(!from&&destination){
       const path=deckRoute(top,destination);
       const approach=path&&findRoute(u,foot);
@@ -618,10 +680,10 @@ function fortOrder(e){
   const archers=selection.filter(u=>u.archer);
   if(!archers.length||!walls.size)return false;
   const p=mapPoint(e,wallHeight),target=wallAt(p.x,p.z);
-  const onDeck=deck(target);
+  const onDeck=deck(target)&&(target.type!=='Corner'||cornerDepth(target,p.x,p.z)>=0);
   if(!onDeck&&!archers.some(u=>u.position.y>0))return false;
   const ground=mapPoint(e);
-  const slots=onDeck?Array.from(walls.values()).filter(deck).flatMap(t=>[-.84,.84].flatMap(dx=>[-.84,.84].map(dz=>({x:t.x+dx,z:t.z+dz,y:wallHeight,t}))))
+  const slots=onDeck?Array.from(walls.values()).filter(deck).flatMap(t=>t.type==='Corner'?[deckCenter(t)]:[-.84,.84].flatMap(dx=>[-.84,.84].map(dz=>({x:t.x+dx,z:t.z+dz,y:wallHeight,t}))))
     .filter(s=>deckRoute(target,s.t)&&!soldiers.some(u=>!archers.includes(u)&&u.archer&&Math.hypot((u.route[0]||u.position).x-s.x,(u.route[0]||u.position).z-s.z)<.8))
     .sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)):villageSlots(archers.length,Math.round(ground.x),Math.round(ground.z));
   let departure=0;

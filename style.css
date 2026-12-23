@@ -389,6 +389,8 @@ main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);
 #story.tutorial.talking {pointer-events:auto}
 #story.tutorial :is(#mist,#waypoint,#march),main.scouting #story.tutorial,
 main.briefing > :not(#game,#story){display:none!important}
+#build .choices button[hidden]{display:none}
+main.stableQuest #build [data-kind="8"]:enabled,
 main.towerQuest #build [data-kind="2"]:enabled,
 main.marketQuest #build [data-kind="7"]:enabled,
 main.orderQuest #orderList button:enabled,

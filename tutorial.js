@@ -1,6 +1,22 @@
 let granaryTutorial='intro';
+const partTwoVoice=new Audio();
+const partTwoFolders={
+  'Minister Tissa':'තිස්ස අමාත්‍ය (Derek)',
+  'Chief Abhaya':'අභය කුමරු (Jack)',
+  'General Sumitta':'සුමිත්ත සෙන්පති (Alan)',
+  'Nanda':'නන්ද (Dan)',
+  'Prince MahaNaga':'මහානාග කුමරු (Adam)'
+};
+function playPartTwoVoice(speaker,number){
+  partTwoVoice.pause();
+  partTwoVoice.src='Story/Voice_Part2/'+encodeURIComponent(partTwoFolders[speaker])+'/'+number+'.mp3';
+  partTwoVoice.play().catch(error=>{
+    if(error.name!=='AbortError')console.warn('Campaign voice',number,error);
+  });
+}
 const guideArrow=document.querySelector('#guideArrow');
 const guideSteps={
+  buildStable:[8],
   build:[1],wood:[3],stone:[4],house:[0],market:[7],barrack:[6],watchtower:[2],
   assign:[1,'.tutorialAssign'],woodAssign:[3,'.tutorialAssign'],stoneAssign:[4,'.tutorialAssign'],
   hire:[5,'#hireVillager'],upgradePalace:[5,'#upgradePalace'],
@@ -78,6 +94,187 @@ function battlePreparationGoals(){
   ];
 }
 
+function startGiftForKing(stage){
+  const story=document.querySelector('#story'),main=story.parentElement;
+  const objective=story.querySelector('#objective'),next=chapterSpeech.querySelector('button');
+  story.getAnimations().forEach(a=>a.cancel());
+  story.className='tutorial';
+  story.hidden=false;
+  story.querySelector('.chapterLabel').textContent='Chapter 2 · Return of a True King';
+  story.querySelector('#missionTitle').textContent='Gift for the King';
+  chapterSpeech.hidden=true;
+  function buildStable(){
+    granaryTutorial='buildStable';
+    main.classList.add('stableQuest');
+    refreshCampaignNotice();
+    guideTarget=null;
+    objective.textContent='Build a stable · 0 / 1';
+    onVillageProgress=()=>{
+      if(scouting||!missionActive('buildStable'))return;
+      const site=placed.find(b=>b.kind===stableKind);
+      if(!site||site.builder){
+        objective.textContent=site?'Stable under construction':villagers.some(v=>!v.job&&!v.work)?
+          'Build a stable · 0 / 1':'Free a villager to build a stable';
+        return;
+      }
+      onVillageProgress=null;
+      main.classList.remove('stableQuest');
+      completeMission();
+      saveGame();
+      objective.textContent='✓ Stable complete';
+      setTimeout(()=>{if(!missionActive(granaryTutorial))story.hidden=true;},4000);
+    };
+    updateStock();
+  }
+  if(stage==='buildStable')return buildStable();
+  const palace=placed.find(b=>b.kind===palaceKind);
+  const lines=[
+    ['General Assaguththa','මාගේ ප්‍රණාමය, මහරජතුමනි! මම අස්සගුත්ත. අපි අශ්වාරෝහක සෙබළුන්. මතු යම් දිනක රුහුණේ රජ වන රජුගේ අශ්වාරෝහක සේනාව ලෙස දිවි පිදීමට අපි දිවුරුම් දී ඇත්තෙමු. මේ අවස්ථාව ලැබෙන තුරු අපි අවුරුදු ගණනාවක් බලා සිටියා.'],
+    ['Prince MahaNaga','ඔබ අප සමඟ එක් වීම අපේ රාජ්‍යයට ලොකු හයියක්, අස්සගුත්ත.'],
+    ['General Assaguththa','එසේ නම් රජතුමනි, මට හැකියි තවත් අශ්වාරෝහක සේනාවක් පුහුණු කරවන්නට. ඒ සඳහා මට අශ්වගාලක් සාදා දෙන්න. ඉතිරිය මා බලාගන්නම්.']
+  ];
+  keys.clear();
+  edgePointer=null;
+  selectGroup([]);
+  main.classList.add('briefing');
+  story.style.pointerEvents='auto';
+  objective.textContent='General Assaguththa approaches the Royal Palace';
+  const lock=new AbortController();
+  for(const type of ['keydown','keyup','wheel','pointerdown','pointerup','contextmenu']){
+    window.addEventListener(type,e=>{
+      if(next.contains(e.target)&&!chapterSpeech.hidden&&
+        (!type.startsWith('key')||['Enter',' '].includes(e.key)))return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },{capture:true,passive:false,signal:lock.signal});
+  }
+  const riders=Array.from({length:4},(_,i)=>{
+    const unit=createMountedKing();
+    if(i){
+      unit.scale.setScalar(.92);
+      unit.children[1].getObjectByProperty('isSkinnedMesh',true).material.color.set(0x83accb);
+    }
+    scene.add(unit);
+    return unit;
+  });
+  // Prefer an open gate. For a completely sealed palace allow the royal escort through.
+  let points;
+  for(const planBreach of [false,true]){
+    for(const b of villageBridges){
+      const position=new T.Vector3(b.side*(b.start+2),0,b.z);
+      const route=findRoute({position,planBreach},null,palace);
+      if(!route)continue;
+      points=[new T.Vector3(position.x+b.side*10,0,b.z),position,
+        ...route.reverse().map(p=>new T.Vector3(p.x,0,p.z))];
+      break;
+    }
+    if(points)break;
+  }
+  if(!points){
+    const b=villageBridges[0];
+    points=[new T.Vector3(b.side*(b.finish+3),0,b.z),new T.Vector3(b.side*b.start,0,b.z),
+      new T.Vector3(palace.x,0,palace.z+palace.d+1)];
+  }
+  const path=new T.CatmullRomCurve3(points);
+  path.arcLengthDivisions=points.length*10;
+  const length=path.getLength(),zoom=span;
+  span=24;
+  let distance=9,elapsed=0;
+  function speak(){
+    showChapterLine(...lines.shift());
+    next.textContent=lines.length?'Continue':'Build a stable';
+    next.focus();
+  }
+  next.disabled=false;
+  next.onclick=()=>{
+    if(lines.length)return speak();
+    next.onclick=null;
+    lock.abort();
+    keys.clear();
+    story.style.pointerEvents='';
+    story.classList.remove('talking');
+    main.classList.remove('briefing');
+    chapterSpeech.hidden=true;
+    for(const rider of riders){scene.remove(rider);rider.dispose();}
+    span=zoom;
+    dirty=true;
+    buildStable();
+    saveGame();
+  };
+  cavalryScene=dt=>{
+    elapsed+=dt;
+    const speed=elapsed<.8?0:Math.min(8,Math.sqrt(Math.max(0,length-distance)*18));
+    distance=Math.min(length,distance+speed*dt);
+    riders.forEach((unit,i)=>{
+      const t=T.MathUtils.clamp((distance-i*3)/length,0,1);
+      path.getPointAt(t,unit.position);
+      if(bridgePassage(unit.position.x,unit.position.z))unit.position.y=.11;
+      const direction=path.getTangentAt(t);
+      unit.rotation.y=Math.atan2(direction.x,direction.z);
+      unit.animate(dt,speed);
+    });
+    advanceGates(dt,riders);
+    const lead=riders[0].position;
+    focus.lerp(lead,elapsed<.1?1:1-Math.exp(-7*dt));
+    focus.y=0;
+    forest.update(span,focus,innerWidth/innerHeight);
+    camera.top=span/2;
+    camera.bottom=-camera.top;
+    camera.right=camera.top*innerWidth/innerHeight;
+    camera.left=-camera.right;
+    camera.updateProjectionMatrix();
+    camera.position.copy(focus).add(new T.Vector3(0,120,90));
+    camera.lookAt(focus);
+    renderer.render(scene,camera);
+    if(distance>=length){
+      cavalryScene=null;
+      story.classList.add('talking');
+      chapterSpeech.hidden=false;
+      speak();
+    }
+  };
+}
+
+function startPeoplesKing(){
+  const lines=[
+    ['General Sumitta','අපි ජයගත්තා, කුමරුනි! මිත්තගේ සේනාව සුනු විසුනු කර දැමුවා අපේ සෙබළුන්!'],
+    ['Chief Abhaya','ඔබතුමාගේ මඟපෙන්වීම අපේ සෙබළුන්ව ජයග්‍රහණය වෙත ගෙන ගියා. මිත්ත තමන්ගේ පරාජය පිළිගත්තා. ඔහු නැවත මාගම දෙස බලන්නේවත් නැති බව මට විශ්වාසයි.'],
+    ['Minister Tissa','එය නම් සැබෑවක්. ඔහුගෙන් නැවත අපට කරදරයක් නම් වෙන්නේ නැහැ. කුමරුනි, රටේ ජනතාව ඔබතුමා ගැන බලාපොරොත්තු තබාගෙනයි සිටින්නේ. ඉතින් රාජ්‍යත්වය භාරගැනීමට තවත් හොඳ අවස්ථාවක් තිබේද?'],
+    ['Chief Abhaya','එය සැබෑවක්, කුමරුනි. ඔබතුමා අද සිට මේ රුහුණු රාජ්‍යයේ ජනතාවගේ රජුයි!'],
+    ['Prince MahaNaga','ජනතාවගේ බලාපොරොත්තුව එය නම්, මා හට එය ගෞරවයක්. මෙතැන් සිට අපි රුහුණු රාජ්‍යය නැවත නොවැටෙන සේ ගොඩනඟමු.']
+  ];
+  const story=document.querySelector('#story');
+  const main=story.parentElement;
+  const next=chapterSpeech.querySelector('button');
+  keys.clear();
+  edgePointer=null;
+  story.getAnimations().forEach(animation=>animation.cancel());
+  story.className='tutorial talking';
+  story.hidden=false;
+  story.querySelector('.chapterLabel').textContent='Chapter 2 · Return of a True King';
+  story.querySelector('#missionTitle').textContent='Peoples King';
+  story.querySelector('#objective').textContent='Hear the council’s appeal';
+  main.classList.add('briefing');
+  chapterSpeech.hidden=false;
+  next.disabled=false;
+  function speak(){
+    showChapterLine(...lines.shift());
+    next.textContent=lines.length?'Continue':'Accept the crown';
+    next.focus();
+  }
+  next.onclick=()=>{
+    if(lines.length)return speak();
+    next.onclick=null;
+    chapterSpeech.hidden=true;
+    main.classList.remove('briefing');
+    story.classList.remove('talking');
+    story.hidden=true;
+    completeMission();
+    saveGame();
+  };
+  speak();
+}
+
 function startBattlePreparation(checkpoint){
   const story=document.querySelector('#story');
   const main=story.parentElement;
@@ -91,6 +288,7 @@ function startBattlePreparation(checkpoint){
   story.querySelector('#granaryTip')?.remove();
 
   function showGoals(){
+    partTwoVoice.pause();
     main.classList.remove('briefing');
     story.classList.remove('talking');
     chapterSpeech.hidden=true;
@@ -134,11 +332,13 @@ function startBattlePreparation(checkpoint){
   story.classList.add('talking');
   chapterSpeech.hidden=false;
   next.disabled=false;
+  playPartTwoVoice('General Sumitta',28);
   showChapterLine('General Sumitta','මහානාග කුමරුනි, අපගේ ඔත්තුකරුවන් පවසන අන්දමට මිත්ත විශාල සේනාවක් රැගෙන මාගම ආක්‍රමණය කිරීමට සූදානම් වන බව ආරංචියි. ඊට පෙර මාගම ආරක්ෂා කරගැනීමට අප සූදානම් විය යුතුයි.');
   next.textContent='Continue';
   next.onclick=()=>{
     showChapterLine('Prince MahaNaga','එසේ නම් අපි මේ ප්‍රශ්නය දැන්ම විසඳගමු. මාගම ආරක්ෂාව තර කරමු.');
     next.textContent='Prepare for battle';
+    playPartTwoVoice('Prince MahaNaga',29);
     next.onclick=showGoals;
   };
   next.focus();
@@ -182,6 +382,7 @@ function startGranaryTutorial(){
 
   function showQuest(){
     if(stale())return;
+    partTwoVoice.pause();
     // Only advance dialogue stages. Resuming a saved quest keeps its checkpoint.
     if(granaryTutorial==='intro')granaryTutorial='build';
     else if(granaryTutorial==='staffIntro')granaryTutorial='assign';
@@ -341,7 +542,12 @@ function startGranaryTutorial(){
     ];
     let line=0;
     function speak(){
-      showChapterLine(expedition?'Nanda':tower||defense?'General Sumitta':growth||commerce||housing||hiring?'Chief Abhaya':'Minister Tissa',lines[line]);
+      const speaker=expedition?'Nanda':tower||defense?'General Sumitta':growth||commerce||housing||hiring?'Chief Abhaya':'Minister Tissa';
+      // Each mission starts at a fixed recording, including when replayed separately.
+      const firstClip=expedition?24:growth?21:tower?17:defense?15:commerce?12:
+        housing?10:hiring?8:stone?6:wood?4:staffing?3:1;
+      showChapterLine(speaker,lines[line]);
+      playPartTwoVoice(speaker,firstClip+line);
       next.textContent=line<lines.length-1?'Continue':tower?'Build a watchtower':commerce?'Open trade':defense?'Build a barrack':housing?'Build a house':hiring?'Hire villagers':stone?'Build a stone quarry':wood?'Build a lumber camp':staffing?'Assign a worker':'Build a granary';
       if(growth&&line===lines.length-1)next.textContent=palaceAtLevelTwo()?'Continue':'Upgrade the Royal Palace';
       if(expedition&&line===lines.length-1)next.textContent='Prepare the expedition';
@@ -727,6 +933,7 @@ function raidBriefing(lost){
   ];
   function speak(){
     showChapterLine('General Sumitta',lines.shift());
+    if(!lost)playPartTwoVoice('General Sumitta',20-lines.length);
     next.disabled=false;
     next.textContent=lost?'Retry defense':lines.length?'Continue':'Defend Magama';
     next.focus();
@@ -737,6 +944,7 @@ function raidBriefing(lost){
     chapterSpeech.hidden=true;
     main.classList.remove('briefing');
     story.classList.remove('talking');
+    partTwoVoice.pause();
     launchRaid();
   };
   speak();
@@ -1089,7 +1297,8 @@ function advanceRaid(dt){
   if(raid.south){
     granaryTutorial='southSurrender';
     saveGame();
-    return southDialogue(true);
+    setTimeout(()=>southDialogue(true),3000);
+    return;
   }
   finishRaidVictory();
 }

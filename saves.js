@@ -215,6 +215,8 @@ function availableMission(){
   return mission&&!mission.automatic&&!mission.steps.includes(granaryTutorial)?mission:null;
 }
 function refreshCampaignNotice(){
+  stableUnlocked=granaryTutorial==='buildStable'||completedMissions.has('giftForKing');
+  document.querySelector('[data-kind="8"]').hidden=!stableUnlocked;
   syncFortUnlock();
   const available=savesReady&&availableMission();
   campaignButton.classList.toggle('missionAvailable',!!available);
@@ -333,11 +335,19 @@ const laterMissions=[{
 },{
   id:'battleSouth',chapter:'CHAPTER 2 · Return of a True King',title:'Battle of South',replay:'battleSouth',
   steps:['southChallenge','southBattle','southLost','southSurrender'],start:startSouthBattle
+},{
+  id:'peoplesKing',chapter:'CHAPTER 2 · Return of a True King',title:'Peoples King',
+  steps:['peoplesKingCouncil'],start:startPeoplesKing
+},{
+  id:'giftForKing',chapter:'CHAPTER 2 · Return of a True King',title:'Gift for the King',
+  steps:['cavalryArrival','buildStable'],start:startGiftForKing
 }];
 const campaignChapters=[...beginningMissions,...laterMissions];
 const campaignBook=document.querySelector('#campaignBook');
 const campaignButton=document.querySelector('#campaignButton');
 const bookGoals={
+  giftForKing:'Build a stable for General Assaguththa.',
+  peoplesKing:'Hear the council’s appeal and accept the crown of Ruhuna.',
   battleSouth:'Defend the Royal Palace and defeat every soldier in Miththa’s army.',
   arrival:'Reach the bridge, follow Abhaya and attend the council at the palace.',
   food:'Build a granary.',
