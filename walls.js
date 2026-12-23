@@ -215,12 +215,16 @@ function gateDoors(mesh,w,material){
 function advanceGates(dt){
   for(const w of walls.values()){
     if(!w.doors||w.pending)continue;
-    const nearby=u=>u.visible&&u.position.y<.35&&
-      Math.abs(w.dir?u.position.z-w.z:u.position.x-w.x)<2.3&&
-      Math.abs(w.dir?u.position.x-w.x:u.position.z-w.z)<6;
-    const open=shoppers.some(nearby);
+    const nearby=u=>{
+      if(!u.visible||u.hp===0||u.forestEnemy||u.position.y>=.35)return false;
+      const dx=Math.abs(u.position.x-w.x),dz=Math.abs(u.position.z-w.z);
+      const across=w.dir%2?dz:dx,along=w.dir%2?dx:dz;
+      return along<6&&across<3;
+    };
+    const open=shoppers.some(nearby)||villagers.some(nearby)||soldiers.some(nearby);
     const angle=T.MathUtils.clamp((w.angle||0)+(open?2.9:-2.2)*dt,0,Math.PI*.56);
     if(angle!==w.angle){
+      dirty=true;
       w.angle=angle;
       w.doors[0].rotation.y=-angle;
       w.doors[1].rotation.y=angle;
