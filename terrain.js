@@ -146,6 +146,17 @@ function createTerrain(scene,missionRoad=null,roadRadius=2.5){
   }else{
     trail(villageRoad,2.1);
     trail(tradeRoad,1.42);
+    // Blend a 16 by 9 dirt square into all four approaches at the village crossroads.
+    const [jx,jz]=tradeRoad[2];
+    const cx=size/2+jx*scale,cy=rows/2-jz*scale;
+    for(let y=Math.floor(cy-7*scale);y<=cy+7*scale;y++){
+      for(let x=Math.floor(cx-11*scale);x<=cx+11*scale;x++){
+        const dx=Math.abs(x-cx)/scale-7,dz=Math.abs(y-cy)/scale-3.5;
+        const distance=Math.hypot(Math.max(dx,0),Math.max(dz,0))+Math.min(Math.max(dx,dz),0)-1;
+        const i=y*size+x;
+        roads[i]=Math.min(roads[i],distance);
+      }
+    }
     for(const b of villageBridges)trail([[b.end,b.z],[b.side*(b.finish+4),b.z]],2.1);
   }
 
