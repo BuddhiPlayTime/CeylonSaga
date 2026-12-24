@@ -3,6 +3,7 @@ function createBallistaTower(){
   const base=new T.Group(),head=new T.Group();
   const foundation=texturedBuilding(ballistaParts.Foundation,'Foundation');
   foundation.scale.setScalar(.065);
+  foundation.rotation.y-=95*Math.PI/180;
   base.add(foundation);
   head.name='BallistaHead';
   head.position.y=83.6*.065;
