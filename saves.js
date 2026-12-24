@@ -37,8 +37,8 @@ function snapshot(){
     version:1,resources:{...supplies},camera:[focus.x,focus.z,span],
     removed:trees.flatMap((tree,i)=>tree.cleared?[i]:[]),
     deposits:stones.map(s=>s.loads),
-    sites:placed.map(({kind,level,x,z,w,d,core,delivered,model,fields,health,orders,visited,saleShares})=>({
-      kind,level,x,z,w,d,core,delivered,health,orders,visited,saleShares,angle:model.rotation.y,height:model.scale.y,
+    sites:placed.map(({kind,level,x,z,w,d,core,delivered,model,fields,health,orders,visited,saleMinimums,saleCredit})=>({
+      kind,level,x,z,w,d,core,delivered,health,orders,visited,saleMinimums,saleCredit,angle:model.rotation.y,height:model.scale.y,
       fields:fields?.map(f=>({growth:f.growth,visible:f.crop.visible,watered:f.watered}))
     })),
     soldiers:soldiers.map(({position,rotation,route,archer,horseman,hp})=>({archer:!!archer,horseman:!!horseman,hp,

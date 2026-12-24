@@ -303,13 +303,24 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #stall {width:min(424px,85vw);font:13px Arial,sans-serif;color:#fff1c5}
 #stall h3 {display:flex;align-items:center;justify-content:space-between;gap:10px}
 #stall h3 small {font:12px Arial,sans-serif;color:#bee5a6}
-#stallShares {display:grid;gap:3px;margin-top:6px}
-#stallShares label {display:grid;grid-template-columns:22px 40px 1fr 38px minmax(104px,auto);gap:5px;align-items:center;height:24px}
-#stallShares svg {width:22px;height:22px}
-#stallShares input {width:100%;min-width:0;margin:0;accent-color:#efc36b;cursor:pointer}
-#stallShares output {text-align:right;font-weight:bold;color:#ffda82}
-#stallShares small {text-align:right;font-size:12px;color:#c4dfac}
-@media(max-width:460px){#stallShares label{grid-template-columns:19px 1fr 35px 103px}#stallShares span{display:none}}
+#stallReserves {display:grid;gap:3px;margin-top:6px}
+#stallReserves .reserveRow {display:grid;grid-template-columns:22px 43px 32px minmax(82px,1fr) 1.2fr;gap:5px;align-items:center;height:24px}
+#stallReserves svg {width:22px;height:22px}
+#stallReserves input {box-sizing:border-box;width:100%;min-width:0;height:24px;border-radius:4px;border:1px solid #85754d;background:#0b1c14;color:#ffe091;padding:2px 6px;font:bold 13px Arial}
+#stallReserves .reserveStepper {display:grid;grid-template-columns:minmax(0,1fr) 24px;grid-template-rows:12px 12px}
+#stallReserves input {grid-row:1/3;appearance:textfield;border-radius:4px 0 0 4px}
+#stallReserves input::-webkit-inner-spin-button,#stallReserves input::-webkit-outer-spin-button {-webkit-appearance:none;margin:0}
+#stallReserves .reserveStepper button {display:grid;place-items:center;min-height:0;height:12px;padding:0;border:1px solid #957744;border-left:0;border-radius:0 4px 0 0;background:linear-gradient(#39563e,#203d2e);color:#ffda89;cursor:pointer}
+#stallReserves .reserveStepper button:last-child {border-top:0;border-radius:0 0 4px 0}
+#stallReserves .reserveStepper button::before {content:"";width:9px;height:5px;background:currentColor;clip-path:polygon(0 100%,50% 0,100% 100%)}
+#stallReserves .reserveStepper button:last-child::before {transform:rotate(180deg)}
+#stallReserves .reserveStepper button:hover {background:#506a42;color:#fff1bc}
+#stallReserves .reserveStepper button:active {background:#d7ae5c;color:#14281f}
+#stallReserves .reserveStepper:focus-within {outline:1px solid #efc36b;border-radius:4px}
+#stallReserves input::placeholder {color:#b6bead}
+#stallReserves small {text-align:right;font-size:12px;color:#c4dfac}
+#stallReserves em {font:12px Arial;color:#eed198}
+@media(max-width:460px){#stallReserves .reserveRow{grid-template-columns:20px 32px minmax(80px,1fr) 1.2fr}#stallReserves span{display:none}}
 @media(max-width:460px){#marketPanel:not([hidden]) {height:238px}}
 #marketPanel h3 {color:#ffe0a1;margin:0 0 6px;font-size:17px}
 #orderList {max-height:calc(100% - 26px);overflow:auto}

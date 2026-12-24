@@ -256,67 +256,77 @@ function showMarket(site,info){
 const stall=document.querySelector('#stall');
 const stallControls=new Map();
 const visitorChance=.4;
-function stallOffer(good,percent,stock){
-  const gold=Math.floor(stock*percent/(100*tradeRates[good]));
-  return {percent,amount:gold*tradeRates[good],gold};
-}
-function showShare(control,good,offer){
-  const {percent,amount,gold}=offer;
-  control.value.textContent=percent+'%';
-  control.detail.textContent=gold?amount+' → '+gold+' Gold':percent?'Min. '+tradeRates[good]+' '+good:'Off';
-  control.input.setAttribute('aria-valuetext',percent+'% · '+control.detail.textContent);
+function saleSurplus(site,good){
+  const keep=site.saleMinimums?.[good];
+  return Number.isSafeInteger(keep)&&keep>=0?Math.max(0,Math.floor(supplies[good])-keep):0;
 }
 for(const good of ['Food','Wood','Stone','Coal']){
-  const label=document.createElement('label');
-  label.innerHTML='<svg aria-hidden="true" viewBox="0 0 40 40" stroke="#251e16" stroke-width="1.4" stroke-linejoin="round">'+resourceIcons[good]+'</svg><span>'+good+'</span>'+
-    '<input type="range" min="0" max="100" step="1" value="0" aria-label="Sell '+good+'"><output></output><small></small>';
-  const control={input:label.querySelector('input'),value:label.querySelector('output'),detail:label.querySelector('small')};
+  const label=document.createElement('div');
+  label.className='reserveRow';
+  label.innerHTML='<svg aria-hidden="true" viewBox="0 0 40 40" stroke="#251e16" stroke-width="1.4" stroke-linejoin="round">'+resourceIcons[good]+'</svg><span>'+good+'</span><em>Keep</em>'+
+    '<div class="reserveStepper"><input type="number" min="0" step="1" placeholder="Off" aria-label="Minimum '+good+' to keep">'+
+    '<button type="button" aria-label="Increase '+good+' minimum"></button>'+
+    '<button type="button" aria-label="Decrease '+good+' minimum"></button></div><small></small>';
+  const input=label.querySelector('input');
+  label.querySelectorAll('button').forEach((button,i)=>{
+    button.onclick=()=>{
+      if(i===1&&!(input.valueAsNumber>0))return;
+      if(i===0)input.stepUp();
+      else input.stepDown();
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+  });
+  const control={input,detail:label.querySelector('small')};
   stallControls.set(good,control);
-  stall.querySelector('#stallShares').append(label);
-  control.input.oninput=()=>{
-    control.preview=selectedBuilding;
-    showShare(control,good,stallOffer(good,control.input.valueAsNumber,supplies[good]));
+  stall.querySelector('#stallReserves').append(label);
+  input.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.key==='Enter')input.blur();
   };
-  control.input.onchange=()=>{
-    const site=selectedBuilding;
-    control.preview=null;
-    if(scouting||relocating||site?.kind!==marketKind||site.builder||!placed.includes(site))return;
-    const percent=control.input.valueAsNumber;
-    const offers=site.saleShares??={};
-    offers[good]=percent;
+  input.onchange=()=>{
+    const site=control.site;
+    if(!site||site!==selectedBuilding||scouting||relocating||site.kind!==marketKind||site.builder||!placed.includes(site))return;
+    const keep=input.valueAsNumber;
+    if(input.validity.badInput||input.value!==''&&(!Number.isSafeInteger(keep)||keep<0)){
+      input.value=site.saleMinimums?.[good]??'';
+      return;
+    }
+    const minimums=site.saleMinimums??={};
+    if(input.value==='')delete minimums[good];
+    else minimums[good]=keep;
+    displayStall(site);
     saveGame();
   };
-  control.input.onblur=()=>{control.preview=null;control.site=null;};
 }
 stall.onsubmit=e=>e.preventDefault();
 function displayStall(site){
   for(const [good,control] of stallControls){
-    if(control.preview===site)continue;
-    const percent=site.saleShares?.[good]||0;
-    const stock=supplies[good];
-    if(control.percent===percent&&control.stock===stock&&control.site===site)continue;
-    control.site=site;control.stock=stock;control.percent=percent;
-    control.input.value=percent;
-    control.input.title=stock+' '+good+' in storage · '+tradeRates[good]+' per Gold';
-    showShare(control,good,stallOffer(good,percent,stock));
+    const keep=site.saleMinimums?.[good],stock=supplies[good];
+    if(control.keep===keep&&control.stock===stock&&control.site===site)continue;
+    if(control.site!==site||control.keep!==keep)control.input.value=keep??'';
+    control.site=site;control.stock=stock;control.keep=keep;
+    control.input.title=stock+' '+good+' in storage · '+tradeRates[good]+' per Gold · Clear to stop selling';
+    control.detail.textContent=keep==null?stock+' stored':saleSurplus(site,good)+' for sale';
   }
 }
 function shopAt(site){
-  if(scouting||!site.saleShares)return;
+  if(scouting||!site.saleMinimums)return;
   const available=[];
   for(const good of stallControls.keys()){
-    const percent=site.saleShares[good];
-    if(!Number.isInteger(percent)||percent<1||percent>100)continue;
-    const {amount,gold}=stallOffer(good,percent,supplies[good]);
-    if(gold>0)available.push({good,gold,amount});
+    const surplus=saleSurplus(site,good);
+    if(surplus>0)available.push({good,surplus});
   }
   if(!available.length||Math.random()>=visitorChance)return;
-  const {good,amount,gold}=available[Math.floor(Math.random()*available.length)];
-  delete site.saleShares[good];
+  const {good,surplus}=available[Math.floor(Math.random()*available.length)];
+  const amount=1+Math.floor(Math.random()*Math.min(1000,surplus));
+  // 40 ticks per gold represents all four exchange rates exactly.
+  const credit=(site.saleCredit||0)+amount*(40/tradeRates[good]);
+  const gold=Math.floor(credit/40);
+  site.saleCredit=credit%40;
   supplies[good]-=amount;
   supplies.Gold+=gold;
   updateStock();
-  scoutNotice('Sold '+amount+' '+good+' · +'+gold+' Gold');
+  scoutNotice('Sold '+amount+' '+good+' · '+(gold?'+'+gold+' Gold':'Credit toward next Gold'));
   saveGame();
 }
 
