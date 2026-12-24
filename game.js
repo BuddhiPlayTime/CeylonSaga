@@ -357,7 +357,8 @@ const buildings=[
   {name:'Royal Palace',requiredPalace:1,size:[14,10],startingOnly:true},
   {name:'Barrack',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:8,cost:{Wood:60,Stone:35}},
   {name:'Marketplace',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:7,cost:{Wood:50,Stone:25}},
-  {name:'Stable',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:8,cost:{Wood:60,Stone:35}}
+  {name:'Stable',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:8,cost:{Wood:60,Stone:35}},
+  {name:'Ballista Tower',requiredPalace:1,size:[6.4,6.4],duration:12,cost:{Wood:80,Stone:50,Coal:10,Gold:20}}
 ];
 const stableKind=8;
 let stableUnlocked=false,cavalryScene=null;
@@ -366,9 +367,17 @@ const barrackKind=6;
 const palaceKind=buildings.findIndex(b=>b.startingOnly);
 const models=buildings.map(()=>new T.Group());
 models[0].add(createHouse());
-let upgradedHouse,upgradedCamp,upgradedQuarry,upgradedBarrack,upgradedGranary,upgradedMarket;
+let upgradedHouse,upgradedCamp,upgradedQuarry,upgradedBarrack,upgradedGranary,upgradedMarket,upgradedStable;
 function buildingModel(kind,level=1){
   if(level!==2)return models[kind];
+  if(kind===stableKind){
+    if(!upgradedStable){
+      upgradedStable=new T.Group();
+      upgradedStable.add(texturedBuilding(stable2Asset,'Stable_LVL2'));
+      upgradedStable.rotation.y=models[stableKind].rotation.y;
+    }
+    return upgradedStable;
+  }
   if(kind===marketKind)return upgradedMarket??=new T.Group().add(texturedBuilding(market2Asset,'Marketplace_Lvl2'));
   if(kind===1){
     if(!upgradedGranary){
@@ -408,7 +417,9 @@ models[3].add(createLumberCamp());
 models[4].add(createStoneQuarry());
 models[marketKind].add(texturedBuilding(market1Asset,'Marketplace_Lvl1'));
 models[barrackKind].add(texturedBuilding(barrackAsset,'Barrack'));
-models[stableKind].add(models[barrackKind].children[0].clone());
+models[ballistaKind].add(createBallistaTower());
+models[stableKind].add(texturedBuilding(stableAsset,'Stable_Lvl1'));
+models[stableKind].rotation.y+=12*Math.PI/180;
 models[palaceKind].add(texturedBuilding(royalPalaceAsset,'RoyalPalace'));
 
 function ensurePalace(){

@@ -1160,6 +1160,7 @@ function shootRaidArrow(x,y,z,target,damage){
 }
 function advanceArchers(dt){
   for(const tower of placed){
+    if(tower.kind===ballistaKind){advanceBallista(tower,raid,raid.foes,dt);continue;}
     if(tower.kind!==2||tower.builder||raid.cooldowns.has(tower))continue;
     const target=raid.foes.find(f=>f.hp>0&&raidDistance(f,tower)<=(tower.level===2?18:14));
     if(!target)continue;
@@ -1266,6 +1267,11 @@ function advanceRaid(dt){
     arrow.material.dispose();
   }
   raid.shots.length=0;
+  for(const tower of raid.ballistas?.keys()||[]){
+    const bolt=tower.model.getObjectByName('LoadedBolt');
+    bolt.visible=true;
+    bolt.position.z=6;
+  }
   raid.indicator.remove();
   raid.bars.canvas.remove();
   raid.bars=null;

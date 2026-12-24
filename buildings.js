@@ -1,5 +1,5 @@
 let selectedBuilding=null,outline=null;
-const maxHealth=[500,700,1000,600,800,2500,1200,900,1200];
+const maxHealth=[500,700,1000,600,800,2500,1200,900,1200,1100];
 let buildingRenderer;
 function drawBuildingPortrait(site,retries=10,thumbnail=null,customModel=null){
   if(!thumbnail&&selectedBuilding!==site)return;
@@ -269,6 +269,10 @@ function updateBuildingPanel(){
       else if(!canHire())hireStatus.textContent='Not enough food or gold';
       else if(hireStatus.textContent.startsWith('Population limit')||hireStatus.textContent==='Not enough food or gold')hireStatus.textContent='';
       info.textContent='Village headquarters · '+villagers.length+' villagers';
+      return;
+    }
+    if(site.kind===ballistaKind){
+      info.textContent=(site.level===2?'18 m range · 12':'14 m range · 8')+' damage · 0.45 s per bolt';
       return;
     }
     info.textContent=['Village residence','Grain storage','Lookout post'][site.kind]+' · Construction complete';

@@ -235,6 +235,7 @@ function advanceSiege(dt){
   for(const u of siege.army)siegeCombat(u,dt,grids);
   for(const u of soldiers)siegeCombat(u,dt,grids);
   for(const tower of placed){
+    if(tower.hp&&tower.kind===ballistaKind){advanceBallista(tower,siege,siege.army,dt);continue;}
     if(!tower.hp||tower.kind!==2||tower.model.scale.y<.99)continue;
     tower.cooldown=(tower.cooldown||0)-dt;
     if(tower.cooldown>0)continue;
