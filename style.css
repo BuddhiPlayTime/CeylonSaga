@@ -602,10 +602,11 @@ main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:
 #settingsButton,#campaignButton,:is(#rankButton,#raidLogButton) {
   top:96px;width:39px;height:37px;padding:0;color:#ffe1a0;font-size:23px;
 }
-#campaignButton {right:calc(2% + 47px)}
-#rankButton {right:calc(2% + 94px)}
-#raidLogButton {right:calc(2% + 141px)}
-#findIdle {position:absolute;top:96px;right:calc(2% + 188px);z-index:5;width:39px;height:37px;padding:0;background:#14281ff5;color:#ffe1a0;border-color:#cfaf70}
+main:not(.scouting,.raidReplay,.briefing):has(#findIdle:not([hidden])) {--idle-slot:47px}
+#campaignButton {right:calc(2% + 47px + var(--idle-slot,0px))}
+#rankButton {right:calc(2% + 94px + var(--idle-slot,0px))}
+#raidLogButton {right:calc(2% + 141px + var(--idle-slot,0px))}
+#findIdle {position:absolute;top:96px;right:calc(2% + 47px);z-index:5;width:39px;height:37px;padding:0;background:#14281ff5;color:#ffe1a0;border-color:#cfaf70}
 #findIdle svg {vertical-align:middle}
 #findIdle span {position:absolute;bottom:-5px;right:-5px;min-width:17px;padding:2px 3px;border-radius:10px;background:#f4cd7d;color:#13271e;font:bold 12px Arial}
 #findIdle:disabled {opacity:.6;cursor:default}

@@ -458,7 +458,7 @@ function updateIdleCount(){
   for(const unit of villagers)if(idleVillager(unit))count++;
   if(count===idleCount)return;
   idleCount=count;
-  idleButton.disabled=!count;
+  idleButton.hidden=count===0;
   idleButton.querySelector('span').textContent=count;
   idleButton.setAttribute('aria-label',count?'Find idle villager ('+count+')':'No idle villagers');
 }
