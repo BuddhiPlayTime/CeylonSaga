@@ -1,4 +1,12 @@
 (()=>{
+  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&
+    new URLSearchParams(location.search).get('dev')==='true'){
+    const script=document.createElement('script');
+    script.src='local-tools/missions.js?v=troops-1';
+    script.onerror=()=>document.getElementById('loginStatus').textContent='Local mission tools could not load.';
+    document.body.append(script);
+    return;
+  }
   const el=id=>document.getElementById(id);
   const form=el('accountForm'),gate=el('loginGate'),main=document.querySelector('main');
   const status=message=>el('loginStatus').textContent=message;
@@ -50,6 +58,19 @@
     return data;
   };
   const table=()=>client.from('player_saves');
+  window.sendRaidReport=async(report_id,base_token,won)=>{
+    const {error}=await client.rpc('report_raid',{report_id,base_token,won});
+    if(error)throw error;
+  };
+  window.getRaidReports=async()=>{
+    const {data,error}=await client.rpc('raid_history');
+    if(error)throw error;
+    return data;
+  };
+  window.readRaidReports=async ids=>{
+    const {error}=await client.from('raid_reports').update({seen:true}).in('id',ids);
+    if(error)throw error;
+  };
   const board=el('rankBoard'),rows=el('rankRows'),summary=el('rankSummary');
   let rankRequest=0;
   async function showRanks(page,focusMine=false){
@@ -305,6 +326,7 @@
       main.hidden=false;
       resize();
       showOnlinePlayers(owner).catch(()=>{onlineBadge.hidden=true;});
+      startRaidInbox();
     }catch(error){
       active=false;
       loading.hidden=true;

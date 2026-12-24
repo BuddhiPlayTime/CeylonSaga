@@ -244,6 +244,8 @@ function frame(now){
       advanceVillagers(dt);advanceTrader(dt);advanceRenewal(dt);advanceRaid(dt);
     }
   }
+  if(scouting&&siege?.active)advanceSiege(dt);
+  if(scouting&&siege?.effects)siege.effects.update(dt);
   advanceGates(dt);
   for(const unit of allUnits())animateUnit(unit,dt);
   if(dirty||villagers.length||growing){
@@ -272,7 +274,8 @@ function frame(now){
     renderer.render(scene,camera);
     if(!scouting)drawUnitOutlines(camera,allUnits());
     projectRaidLabels();
-    canvas.classList.toggle('attackCursor',!!(!drag&&raidTargetAt(edgePointer)));
+    if(scouting&&siege)drawSiege();
+    canvas.classList.toggle('attackCursor',!!(!drag&&(scouting?siege?.active&&selection.length&&siegeTarget(edgePointer):raidTargetAt(edgePointer))));
     dirty=false;
   }
   requestAnimationFrame(frame);
@@ -307,7 +310,7 @@ canvas.onpointerdown=e=>{
   const right=e.button===2;
   if(!e.isPrimary||(!right&&e.button!==0))return;
   const pan=right||keys.has('Space');
-  if(scouting&&!pan)return;
+  if(scouting&&!pan&&!siege?.active)return;
   drag={start:e,last:e,moved:false,pan,right};
   canvas.setPointerCapture(e.pointerId);
   if(drag.pan)canvas.classList.add('dragging');
@@ -659,6 +662,7 @@ canvas.onpointerup=e=>{
   if(drag?.right&&drag.start.pointerId===e.pointerId){
     const click=e.button===2&&!drag.moved&&!isRightDrag(drag.start,e);
     release();
+    if(click&&scouting&&siege?.active)orderSiege(e);
     if(click&&!scouting){
       if(fortMode)stopFort();
       else if(kind!==null)choose(null);
@@ -666,7 +670,11 @@ canvas.onpointerup=e=>{
     }
     return;
   }
-  if(scouting)return;
+  if(scouting){
+    if(siege?.active&&drag&&!drag.pan&&e.button===0)selectSiege(e);
+    release();
+    return;
+  }
   if(e.button!==0||drag?.last.pointerId!==e.pointerId||drag.pan)return;
   if(drag.moved){
     if(kind===null){

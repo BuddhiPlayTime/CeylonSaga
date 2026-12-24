@@ -176,7 +176,7 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
   const radius=unit.raidVisitor?124:78,width=radius*2+1;
   const index=(x,z)=>(z+radius)*width+x+radius;
   // Share only within a single order or combat tick. Each search owns its visited cells.
-  const key=radius+(site?':site':'')+(unit.planBreach?':breach':unit.forestEnemy?':enemy':'');
+  const key=radius+(site?':site':'')+(unit.planBreach?':breach':unit.forestEnemy||unit.invader?':enemy':'');
   let grid=grids?.get(key);
   if(!grid){
     grid={base:routeObstacles(radius,width,index,site,regrowing),open:grids&&new Int8Array(width*width)};
@@ -193,8 +193,8 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
     if(grid.open?.[i])return grid.open[i]>0;
     const bridge=bridgePassage(x,z);
     if(bridge&&unit.wideCart&&villageBridges.some(b=>Math.abs(x-b.x)<=b.w+1&&Math.abs(z-b.z)<=2&&z!==b.z))return false;
-    const clear=(bridge||((unit.raidVisitor||Math.max(Math.abs(x),Math.abs(z))<=villageWalkRadius)&&!touchesRiver(x,z,.45,.45)))&&(unit.planBreach||!wallBlocks(x,z,unit.forestEnemy))&&
-      !placed.some(b=>Math.abs(x-b.x)<(b.core??b.w)+.5&&Math.abs(z-b.z)<(b.core??b.d)+.5);
+    const clear=(bridge||((unit.raidVisitor||Math.max(Math.abs(x),Math.abs(z))<=villageWalkRadius)&&!touchesRiver(x,z,.45,.45)))&&(unit.planBreach||!wallBlocks(x,z,unit.forestEnemy||unit.invader))&&
+      !placed.some(b=>!b.razed&&Math.abs(x-b.x)<(b.core??b.w)+.5&&Math.abs(z-b.z)<(b.core??b.d)+.5);
     if(grid.open)grid.open[i]=clear?1:-1;
     return clear;
   }

@@ -255,6 +255,36 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #accountName {display:block;font-size:18px;color:#fff0cc;overflow-wrap:anywhere;margin-bottom:4px}
 #nameForm[hidden] {display:none}
 #returnHome,#findBase {background:#edcb81;color:#17261d}
+#attackVillage,#deployArmy,#endSiege,#raidInbox {background:#f1ca79;color:#19291e;border-color:#ffe3a3}
+#attackVillage:disabled {opacity:.55;cursor:default}
+#siegeBars {position:absolute;inset:0;pointer-events:none;width:100%;height:100%;z-index:2}
+#siegeBars[hidden]{display:none}
+#siegePanel,#siegeResult {
+  color:#ffedc5;background:linear-gradient(145deg,#203e31f7,#0b201af7);
+  border:1px solid #be9956;border-radius:12px;box-shadow:0 10px 35px #0007;
+  text-align:center;padding:16px;width:min(392px,94vw);box-sizing:border-box;
+}
+#siegePanel {position:absolute;bottom:18px;right:2%;z-index:6}
+#siegeGoal {display:block;margin:8px 0;font-size:17px}
+#siegePanel small,#siegeResult small {display:block;line-height:1.5;margin:10px 0;color:#d7e3bd}
+#bridgeChoices:not([hidden]) {display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+#bridgeChoices button[aria-pressed=true] {border-color:#ffd77c;color:#ffd77c;background:#435539}
+#siegeResult::backdrop {background:#03100cc2}
+#siegeResult h2 {margin:14px 0;color:#ffdb83;font-size:38px}
+#siegeResult.lost h2 {color:#ff9381}
+#raidInbox {position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:8}
+main:is(.scouting,.raiding,.storyMode,.briefing) #raidInbox {display:none}
+#raidHistory {border-top:1px solid #ae985f75;padding:8px 0;margin:8px 0}
+#raidHistory h3 {margin:6px 0;color:#f6ce7b;font-size:16px}
+#raidHistory>div {max-height:164px;overflow:auto}
+#raidHistory p {font:14px/1.4 Arial,sans-serif;overflow-wrap:anywhere}
+#raidHistory small {display:block;opacity:.75}
+#raidHistory nav {display:flex;gap:4px;margin:8px 0}
+#raidHistory nav button {flex:1;padding:6px 3px;font-size:13px}
+#raidHistory nav button[aria-pressed=true] {color:#16251c;background:#eac377}
+#raidHistory p {padding:8px 2px;border-top:1px solid #b9935240}
+#raidHistory b {float:right;color:#b1e082}
+#raidHistory b.lost {color:#ff9884}
 #scoutNotice {bottom:138px;max-width:96vw;padding:10px;pointer-events:none}
 #scoutNotice:empty,main.scouting #stock,main.scouting #findBase {display:none}
 #nextBase:disabled,#findBase:disabled {opacity:.65;cursor:wait}

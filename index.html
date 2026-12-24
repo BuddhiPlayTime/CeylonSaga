@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=troops-1">
+  <link rel="stylesheet" href="style.css?v=raid-2">
 </head>
 <body>
   <div id="loginGate">
@@ -143,12 +143,31 @@
     </button>
 
     <section id="scoutBar" hidden aria-label="Scouting">
+      <button id="attackVillage">⚔ Attack</button>
       <button id="nextBase">Next Base</button>
       <button id="returnHome">Return Home</button>
       <aside id="scoutProfile" aria-label="Village owner" aria-live="polite"><span class="royalPortrait"><img src="Story/Chapter/Prologue_TheArrival/MahaNaga_Dialogue_2.png" alt=""></span>
       <span class="playerDetails"><bdi id="scoutOwner"></bdi><small>Level 1</small></span></aside>
     </section>
     <p id="scoutNotice" role="status"></p>
+    <canvas id="siegeBars" hidden></canvas>
+    <section id="siegePanel" hidden>
+      <div class="chapterLabel" id="siegeTitle"></div>
+      <strong id="siegeGoal"></strong>
+      <div id="bridgeChoices">
+        <button>Northwest</button><button>East</button><button>Southwest</button>
+      </div>
+      <small id="siegeHint"></small>
+      <button id="deployArmy">Deploy army</button>
+      <button id="withdrawArmy">Cancel</button>
+    </section>
+    <dialog id="siegeResult">
+      <div class="chapterLabel">Village raid</div>
+      <h2></h2><p></p><small role="status"></small>
+      <button id="retryReport" hidden>Retry notice</button>
+      <button id="endSiege">Return home</button>
+    </dialog>
+    <button id="raidInbox" hidden></button>
     <section id="stock" aria-label="Population and resources"></section>
     <button id="settingsButton" aria-label="Settings" aria-expanded="false" aria-controls="graphicsPanel"><span aria-hidden="true">⚙</span></button>
     <button id="campaignButton" aria-label="Campaign" aria-haspopup="dialog" aria-controls="campaignBook">
@@ -193,6 +212,14 @@
       </div>
       <p id="accountEmailDisplay"></p>
       <p id="cloudStatus" role="status" aria-live="polite"></p>
+      <section id="raidHistory" hidden><h3>Raid log</h3>
+        <nav aria-label="Raid log filters">
+          <button aria-pressed="true">All</button>
+          <button aria-pressed="false">Attacks</button>
+          <button aria-pressed="false">Defences</button>
+        </nav>
+        <div></div>
+      </section>
       <div id="accountActions">
         <button id="signOutButton">Sign out</button>
       </div>
@@ -323,7 +350,7 @@
   <script src="build/assaguththa.js?v=1"></script>
   <script src="build/cavalry.js?v=1"></script>
   <script src="mounted.js?v=horseman-1"></script>
-  <script src="villagers.js?v=horseman-4"></script>
+  <script src="villagers.js?v=raid-1"></script>
   <script src="paddies.js?v=bridges-1"></script>
   <script src="buildings.js?v=horseman-1"></script>
   <script src="build/granary.js"></script>
@@ -344,7 +371,7 @@
   <script src="build/barrack2.js"></script>
   <script src="build/market2.js?v=1"></script>
   <script src="build/market1.js?v=1"></script>
-  <script src="game.js?v=gift-1"></script>
+  <script src="game.js?v=raid-2"></script>
   <script src="walls.js?v=gift-1"></script>
   <script src="market.js?v=bridge-trade-1"></script>
   <script src="council.js?v=campaign-4"></script>
@@ -355,7 +382,9 @@
   <script src="prologue.js?v=breach-1"></script>
   <script src="tutorial.js?v=horseman-1"></script>
   <script src="saves.js?v=presets-1"></script>
-  <script src="scout.js?v=horseman-1"></script>
+  <script src="scout.js?v=raid-1"></script>
+  <script src="raid-effects.js?v=1"></script>
+  <script src="pvp.js?v=2"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js?v=campaign-4"></script>
@@ -376,6 +405,6 @@
     })();
   </script>
   <script src="music.js?v=campaign-4"></script>
-  <script src="cloud-save.js?v=presets-1"></script>
+  <script src="cloud-save.js?v=raid-2"></script>
 </body>
 </html>

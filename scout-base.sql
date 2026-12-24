@@ -20,6 +20,10 @@ as $scout$
   select jsonb_build_object(
     'token',token,
     'ownerName',owner_name,
+    'raidVersion',1,
+    'walls',(select jsonb_agg(jsonb_build_object('x',w->'x','z',w->'z','type',w->'type','dir',w->'dir'))
+      from jsonb_array_elements(case when jsonb_typeof(village->'walls')='array' then village->'walls' else '[]'::jsonb end) as tiles(w)
+      where w->>'pending' is distinct from 'true'),
     'playerXP',village->'playerXP',
     'removed',village->'removed',
     'deposits',village->'deposits',
@@ -31,17 +35,80 @@ as $scout$
       from jsonb_array_elements(village->'sites') as buildings(b)),
     'units',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle'))
       from jsonb_array_elements(village->'units') as people(u)),
-    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle',u->'archer',u->'horseman'))
+    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle',u->'archer',u->'horseman',u->'y'))
       from jsonb_array_elements(village->'soldiers') as army(u))
   ) from chosen;
 $scout$;
--- Backfill public display names for existing village saves from trusted auth metadata.
-update public.player_saves as saves
-set save_data=jsonb_set(saves.save_data,'{ownerName}',to_jsonb(left(btrim(users.raw_user_meta_data->>'in_game_name'),32)),true)
-from auth.users as users
-where saves.user_id=users.id
-  and nullif(btrim(users.raw_user_meta_data->>'in_game_name'),'') is not null
-  and saves.save_data->>'ownerName' is distinct from left(btrim(users.raw_user_meta_data->>'in_game_name'),32);
 revoke all on function public.scout_base(text) from public, anon;
 grant execute on function public.scout_base(text) to authenticated;
+
+create table if not exists public.raid_reports (
+  id uuid primary key,
+  defender uuid not null references auth.users(id) on delete cascade,
+  attacker uuid not null references auth.users(id) on delete cascade,
+  attacker_name text not null,
+  attacker_won boolean not null,
+  created_at timestamptz not null default now(),
+  seen boolean not null default false,
+  check (attacker <> defender)
+);
+create index if not exists raid_reports_inbox on public.raid_reports(defender,created_at desc);
+alter table public.raid_reports add column if not exists defender_name text;
+create index if not exists raid_reports_outbox on public.raid_reports(attacker,created_at desc);
+alter table public.raid_reports enable row level security;
+revoke all on public.raid_reports from public,anon,authenticated;
+grant select(id,defender,attacker_name,attacker_won,created_at,seen),update(seen) on public.raid_reports to authenticated;
+drop policy if exists own_reports on public.raid_reports;
+create policy own_reports on public.raid_reports for select to authenticated using (defender=auth.uid());
+drop policy if exists read_reports on public.raid_reports;
+create policy read_reports on public.raid_reports for update to authenticated
+  using (defender=auth.uid()) with check (defender=auth.uid() and seen);
+
+-- Informational result only. This function never updates a village or awards loot.
+create or replace function public.report_raid(report_id uuid,base_token text,won boolean)
+returns void language plpgsql security definer set search_path='' as $raid$
+declare
+  sender uuid:=auth.uid();
+  recipient uuid;
+  village_name text;
+  display_name text;
+begin
+  select s.user_id,left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''),
+    nullif(btrim(s.save_data->>'ownerName'),''),'Unknown village'),32)
+    into recipient,village_name from public.player_saves s join auth.users u on u.id=s.user_id
+    where md5(s.user_id::text)=base_token and s.user_id<>sender
+      and s.save_data->'sites' @> '[{"kind":5}]'::jsonb;
+  select left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''),
+    nullif(btrim(s.save_data->>'ownerName'),''),'Unknown commander'),32)
+    into display_name from auth.users u join public.player_saves s on u.id=s.user_id
+    where u.id=sender and jsonb_array_length(s.save_data->'soldiers')>0;
+  if recipient is null or display_name is null then raise exception 'Invalid raid'; end if;
+  perform pg_advisory_xact_lock(hashtext(sender::text),hashtext(recipient::text));
+  if exists(select 1 from public.raid_reports where id=report_id and attacker=sender) then return; end if;
+  if exists(select 1 from public.raid_reports where attacker=sender and defender=recipient
+    and created_at>now()-interval '15 seconds') then raise exception 'Please retry in 15 seconds'; end if;
+  insert into public.raid_reports(id,defender,attacker,attacker_name,attacker_won,defender_name)
+    values(report_id,recipient,sender,display_name,won,village_name);
+end;
+$raid$;
+revoke all on function public.report_raid(uuid,text,boolean) from public,anon;
+grant execute on function public.report_raid(uuid,text,boolean) to authenticated;
+
+-- Show each participant their own result, without exposing the other account ID.
+create or replace function public.raid_history()
+returns table(id uuid, attacking boolean, opponent text, won boolean, created_at timestamptz, seen boolean)
+language sql stable security definer set search_path='' as $history$
+  (select r.id,false,r.attacker_name,not r.attacker_won,r.created_at,r.seen
+   from public.raid_reports r where r.defender=auth.uid()
+   order by r.created_at desc limit 20)
+  union all
+  (select r.id,true,coalesce(r.defender_name,
+      left(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''),32),'Unknown village'),
+      r.attacker_won,r.created_at,true
+   from public.raid_reports r join auth.users u on u.id=r.defender
+   where r.attacker=auth.uid() order by r.created_at desc limit 20)
+  order by created_at desc;
+$history$;
+revoke all on function public.raid_history() from public,anon;
+grant execute on function public.raid_history() to authenticated;
 commit;

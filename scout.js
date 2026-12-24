@@ -18,6 +18,7 @@ function setScoutMode(enabled){
 }
 function returnHome(){
   if(!scouting)return;
+  if(siege){withdrawSiege();return;}
   searchId++;
   restoreGame(homeVillage);
   setScoutMode(false);
@@ -49,22 +50,30 @@ function scoutingView(data){
   requireValid(palace&&Array.isArray(data.units)&&data.units.length>=3);
   function people(list){
     requireValid(Array.isArray(list)&&list.length<=250);
-    return list.map(([x,z,angle,archer,horseman])=>{
+    return list.map(([x,z,angle,archer,horseman,y])=>{
       validPosition(x,z,angle);
-      return {x,z,angle,archer:archer===true,horseman:horseman===true,built:0,route:[]};
+      return {x,z,angle,y:archer&&Number.isFinite(y)?T.MathUtils.clamp(y,0,wallHeight):0,archer:archer===true,horseman:horseman===true,built:0,route:[]};
     });
   }
-  return {version:1,sites,units:people(data.units),soldiers:people(data.soldiers||[]),
+  const walls=(data.walls||[]).map(({x,z,type,dir})=>{
+    validPosition(x,z,0);
+    requireValid(x%4===0&&z%4===0&&['Tower','Wall','Corner','Gate','Stairs'].includes(type));
+    return {x,z,type,dir:Number.isInteger(dir)?dir&3:0,hp:type==='Tower'?900:600};
+  });
+  return {version:1,sites,walls,units:people(data.units),soldiers:people(data.soldiers||[]),
     camera:[T.MathUtils.clamp(palace.x,-47,47),T.MathUtils.clamp(palace.z,-47,47),48],
     resources:{...supplies},removed:data.removed,deposits:data.deposits};
 }
 async function findBase(){
+  if(siege||raid||fallenPalace||placement||kind!==null||relocating||drag||fortMode)return;
   const id=++searchId;
   findBaseButton.disabled=nextBaseButton.disabled=true;
   scoutNotice('Looking for a village…');
   try{
     const data=await fetchScoutBase(scoutToken);
     if(id!==searchId)return;
+    if(raid||fallenPalace||placement||kind!==null||relocating||drag||fortMode||
+      document.querySelector('dialog[open],main.briefing'))return scoutNotice('');
     if(!data)return scoutNotice(scouting?'No other villages available.':'No other players have a village to scout yet.');
     const view=scoutingView(data);
     if(!scouting){
@@ -78,6 +87,9 @@ async function findBase(){
     document.querySelector('#scoutProfile small').textContent=Number.isSafeInteger(data.playerXP)&&data.playerXP>=0?
       'Level '+xpProgress(data.playerXP).level:'';
     scoutToken=data.token;
+    const attack=document.querySelector('#attackVillage');
+    attack.disabled=data.raidVersion!==1||!homeVillage.soldiers.length;
+    attack.title=data.raidVersion!==1?'Raid setup required':!homeVillage.soldiers.length?'Train an army first':'Attack this village';
     scoutNotice('');
   }catch(error){
     if(id===searchId)scoutNotice(error.code==='PGRST202'?'Scouting needs the Supabase setup.':'Unable to load a village. Please try again.');
