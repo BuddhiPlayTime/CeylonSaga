@@ -37,9 +37,26 @@ function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false,horseman
   return unit;
 }
 
+const combatResponseRange=24;
 let selection=[];
-function selectGroup(units){
-  if(['watchtower','market','tradeOrder','barrack','train','oneTrained','build','house','wood','woodAssign','stone','stoneAssign'].includes(granaryTutorial)&&units.length>1&&units.every(unit=>!unit.soldier)){
+let lastUnitClick=null;
+let pointerSequence=0;
+window.addEventListener('pointerdown',()=>pointerSequence++,true);
+function clickedUnits(event,unit,roster){
+  const previous=lastUnitClick;
+  lastUnitClick=null;
+  if(!unit||unit.hp===0)return [];
+  if(previous?.unit===unit&&previous.sequence+1===pointerSequence&&
+      event.timeStamp-previous.time<=400&&
+      Math.hypot(event.clientX-previous.x,event.clientY-previous.y)<=10){
+    const type=u=>u.horseman?'horseman':u.archer?'archer':u.soldier?'swordsman':'villager';
+    return roster.filter(u=>u.hp!==0&&type(u)===type(unit));
+  }
+  lastUnitClick={unit,sequence:pointerSequence,time:event.timeStamp,x:event.clientX,y:event.clientY};
+  return [unit];
+}
+function selectGroup(units,byType=false){
+  if(!byType&&['watchtower','market','tradeOrder','barrack','train','oneTrained','build','house','wood','woodAssign','stone','stoneAssign'].includes(granaryTutorial)&&units.length>1&&units.every(unit=>!unit.soldier)){
     const builder=units.find(unit=>!unit.job&&!unit.work);
     if(builder)return selectVillager(builder);
   }
@@ -172,6 +189,15 @@ function routeObstacles(radius,width,index,site,regrowing){
   }
   return parent;
 }
+function battleObstacles(unit){
+  if(!unit.soldier||unit.position.y>0)return null;
+  const enemies=siege?.active?(unit.invader?soldiers:siege.army):
+    raid?.foes?.length?(unit.forestEnemy?soldiers:raid.foes):null;
+  if(!enemies)return null;
+  const allies=unit.invader?siege.army:unit.forestEnemy?raid.foes:soldiers;
+  return enemies.filter(u=>u.hp!==0&&u.position.y===0).concat(
+    allies.filter(u=>u!==unit&&u.hp!==0&&u.position.y===0&&!u.route.length&&(u.pursuing||u.breachSpot)));
+}
 function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
   const radius=unit.raidVisitor?124:78,width=radius*2+1;
   const index=(x,z)=>(z+radius)*width+x+radius;
@@ -183,6 +209,13 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
     grids?.set(key,grid);
   }
   const parent=grids?grid.base.slice():grid.base;
+  // Dynamic occupancy is private to this search, never baked into shared terrain.
+  const blockers=battleObstacles(unit.actor||unit);
+  if(blockers)for(const {position:p} of blockers){
+    for(let x=Math.ceil(p.x-1.25);x<=p.x+1.25;x++)
+      for(let z=Math.ceil(p.z-1.25);z<=p.z+1.25;z++)
+        if((x-p.x)**2+(z-p.z)**2<1.25**2)parent[index(x,z)]=-2;
+  }
   const start=index(Math.round(unit.position.x),Math.round(unit.position.z));
   const queue=[start];
   parent[start]=start;
@@ -211,6 +244,10 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
     for(const [dx,dz] of dirs){
       const next=index(x+dx,z+dz);
       if(parent[next]!==-1||!open(x+dx,z+dz))continue;
+      if(current===start&&blockers){
+        const p=unit.position;
+        if(blockedBattleStep(unit,blockers,(p.x+x+dx)/2,(p.z+z+dz)/2))continue;
+      }
       if(dx&&dz&&(!open(x+dx,z)||!open(x,z+dz)))continue;
       parent[next]=current;
       queue.push(next);
@@ -225,6 +262,13 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
   return route;
 }
 
+function blockedBattleStep(unit,blockers,x,z){
+  const p=unit.position;
+  return blockers.some(({position:q})=>{
+    const next=(x-q.x)**2+(z-q.z)**2;
+    return next<1.06**2&&next<(p.x-q.x)**2+(p.z-q.z)**2-1e-7;
+  });
+}
 function advanceVillagers(dt,actors=allUnits()){
   let moving=false;
   for(const unit of actors){
@@ -251,12 +295,26 @@ function advanceVillagers(dt,actors=allUnits()){
       ?Math.min(unit.horseman?8:5,(unit.travelSpeed||0)+14*dt,Math.max(1,Math.sqrt(24*remaining)))
       :5;
     let budget=dt*unit.travelSpeed;
+    const blockers=goal.y?null:battleObstacles(unit);
+    unit.detourDelay=Math.max(0,(unit.detourDelay||0)-dt);
     while(budget>0&&unit.route.length){
       const target=unit.route.at(-1);
       const dx=target.x-unit.position.x,dz=target.z-unit.position.z;
       const dy=(target.y||0)-unit.position.y;
       const distance=Math.hypot(dx,dz,dy),step=Math.min(distance,budget);
       if(distance){
+        if(blockers&&blockedBattleStep(unit,blockers,unit.position.x+step*dx/distance,unit.position.z+step*dz/distance)){
+          if(!unit.detourDelay){
+            unit.detourDelay=.24;
+            // Combat AI chooses another open flank. Ground orders retain their destination.
+            if(unit.pursuing)unit.repath=0;
+            else{
+              const path=findRoute(unit,goal);
+              if(path)assignRoute(unit,path);
+            }
+          }
+          break;
+        }
         unit.rotation.y=Math.atan2(dx,dz);
         unit.position.x+=dx*step/distance;
         unit.position.y+=dy*step/distance;
@@ -407,7 +465,39 @@ function showPortrait(military=!!selected?.soldier){
   portraitView(military);
 }
 
+const killUnitButton=document.querySelector('#killUnit');
+function removalBlock(unit){
+  if(unit.soldier)return '';
+  if(villagers.length<=1)return 'Keep at least one villager';
+  if(unit.job)return 'Wait for construction to finish';
+  if(unit.work?.carrying)return 'Wait for delivery to finish';
+  if(villagers[palaceRepair?.index]===unit)return 'Wait for palace repairs to finish';
+  return '';
+}
+killUnitButton.onclick=()=>{
+  const unit=selected;
+  if(scouting||!unit||selection.length!==1||removalBlock(unit))return;
+  const roster=unit.soldier?soldiers:villagers;
+  const index=roster.indexOf(unit);
+  if(index<0||!window.confirm('Permanently kill '+document.querySelector('#unitName').textContent+'? This cannot be undone.'))return;
+  choose(null);
+  selectVillager(null);
+  if(unit.work)releaseWorker(unit);
+  if(!unit.soldier&&palaceRepair&&index<palaceRepair.index)palaceRepair.index--;
+  unit.hp=0;
+  unit.visible=false;
+  scene.remove(unit,unit.marker);
+  roster.splice(index,1);
+  renderer.shadowMap.needsUpdate=dirty=true;
+  updateStock();
+  saveGame();
+};
+
 function updatePanel(){
+  const reason=removalBlock(selected);
+  killUnitButton.hidden=scouting||!(selected.soldier?soldiers:villagers).includes(selected);
+  killUnitButton.disabled=!!reason;
+  killUnitButton.title=reason||'Kill selected unit';
   const {job,route,built}=selected;
   const percent=job?Math.floor(job.elapsed/job.duration*100):0;
   const status=job?.planting?'Planting paddy '+job.planting+'/4':job?(route.length?'Going to site':'Building '+job.name+' '+percent+'%'):route.length?'Moving':'Idle';
@@ -532,7 +622,22 @@ document.querySelector('#practice').onclick=()=>{
     selected.attack='attack1';
   }
 };
+// Sample actual travel so shortened battle ticks, formation pace and stairs
+// change the stride without changing movement or combat timing.
+function strideSpeed(unit,dt){
+  const p=unit.position;
+  const distance=unit.lastStridePoint?.distanceTo(p);
+  if(!unit.lastStridePoint)unit.lastStridePoint=p.clone();
+  else unit.lastStridePoint.copy(p);
+  const pace=unit.shopper?unit.pace:unit.speed;
+  const measured=dt>0&&distance!==undefined?distance/dt:pace;
+  const speed=measured<=10?measured:pace;
+  const target=unit.route.length?speed||0:0;
+  unit.gaitSpeed=target?T.MathUtils.damp(unit.gaitSpeed??target,target,18,dt):0;
+  return unit.gaitSpeed;
+}
 function animateUnit(unit,dt){
+  const speed=strideSpeed(unit,dt);
   if(unit.horseman){
     if(unit.route.length&&unit.attack){
       unit.bodyGroup.cancelSwing();
@@ -542,19 +647,20 @@ function animateUnit(unit,dt){
       unit.attack='swing';
       unit.swingTime=.82;
     }else if(unit.attack==='swing'&&(unit.swingTime-=dt)<=0)unit.attack=null;
-    unit.bodyGroup.animate(dt,unit.route.length?unit.speed||0:0);
+    unit.bodyGroup.animate(dt,speed);
     return;
   }
   const clips=unit.forestEnemy?forestMotions(unit):unit.archer?archerMotions:motions;
   const work=unit.work;
   let name=unit.soldier?'idle':null;
   if(!unit.soldier&&typeof fallenPalace!=='undefined'&&fallenPalace){
-    if(villagers[palaceRepair?.index]===unit)name=palaceRepair.route.length?'walk':'saw';
+    if(villagers[palaceRepair?.index]===unit)name=palaceRepair.route.length?(speed>3?'jog':'walk'):'saw';
   }else if(unit.route.length){
     unit.attack=null;
-    const jog=unit.soldier?unit.speed>3:!unit.shopper&&(unit.messenger||unit.route.length>5);
+    const fast=unit.motion==='run'||unit.motion==='jog'||unit.motion==='sprint';
+    const jog=speed>(fast?2.8:3.15);
     name=unit.soldier?(jog?'run':'march'):(jog?'jog':'walk');
-    if(unit.forestEnemy&&!unit.archer&&unit.speed>=4.8)name='sprint';
+    if(unit.forestEnemy&&!unit.archer&&speed>=(unit.motion==='sprint'?4.5:4.8))name='sprint';
   }else if(unit.attack)name=unit.attack;
   else if(unit.job)name=unit.job.planting?'harvest':'saw';
   else if(work&&(work.state==='Harvesting rice'||work.state==='Planting rice'||work.state==='Filling bucket'||work.state==='Watering rice'))name='harvest';
@@ -577,8 +683,11 @@ function animateUnit(unit,dt){
     unit.motion=name;
     unit.action=next;
   }
-  if(unit.soldier&&unit.route.length)
-    unit.action.timeScale=T.MathUtils.clamp(unit.speed/(name==='sprint'?5:name==='run'?(unit.forestEnemy?4:5):2.5),.45,1.25);
+  if(unit.action&&unit.route.length&&!unit.attack){
+    const base=unit.shopper?1.2:name==='walk'||name==='march'?1.95:
+      name==='jog'?3.55:name==='sprint'?4.05:unit.forestEnemy&&!unit.archer?3.15:3.85;
+    unit.action.timeScale=T.MathUtils.clamp(speed/base,0,1.65);
+  }
   unit.mixer.update(dt);
   if(unit.attack&&unit.action.time>=clips[name].duration)
     unit.attack=name==='attack1'?'attack2':null;

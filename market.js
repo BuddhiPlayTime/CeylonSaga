@@ -254,95 +254,69 @@ function showMarket(site,info){
   });
 }
 const stall=document.querySelector('#stall');
-const [goods,batch,price,lots]=stall.querySelectorAll('select,input');
-const listButton=stall.querySelector('button');
-const advice=stall.querySelector('#stallAdvice');
-const stallRows=stall.querySelector('#stallListings');
-let stallKey='',listingKey='',stallSite;
-function suggestedGold(good,size){
-  return Math.max(1,Math.floor(size/tradeRates[good]));
+const stallControls=new Map();
+const visitorChance=.4;
+function stallOffer(good,percent,stock){
+  const gold=Math.floor(stock*percent/(100*tradeRates[good]));
+  return {percent,amount:gold*tradeRates[good],gold};
 }
-function purchaseChance(good,size,gold){
-  return .4*Math.min(1,suggestedGold(good,size)/gold)**3;
+function showShare(control,good,offer){
+  const {percent,amount,gold}=offer;
+  control.value.textContent=percent+'%';
+  control.detail.textContent=gold?amount+' → '+gold+' Gold':percent?'Min. '+tradeRates[good]+' '+good:'Off';
+  control.input.setAttribute('aria-valuetext',percent+'% · '+control.detail.textContent);
 }
-function stallOpen(site){
-  return !scouting&&!relocating&&site===selectedBuilding&&site?.kind===marketKind&&!site.builder&&placed.includes(site);
+for(const good of ['Food','Wood','Stone','Coal']){
+  const label=document.createElement('label');
+  label.innerHTML='<svg aria-hidden="true" viewBox="0 0 40 40" stroke="#251e16" stroke-width="1.4" stroke-linejoin="round">'+resourceIcons[good]+'</svg><span>'+good+'</span>'+
+    '<input type="range" min="0" max="100" step="1" value="0" aria-label="Sell '+good+'"><output></output><small></small>';
+  const control={input:label.querySelector('input'),value:label.querySelector('output'),detail:label.querySelector('small')};
+  stallControls.set(good,control);
+  stall.querySelector('#stallShares').append(label);
+  control.input.oninput=()=>{
+    control.preview=selectedBuilding;
+    showShare(control,good,stallOffer(good,control.input.valueAsNumber,supplies[good]));
+  };
+  control.input.onchange=()=>{
+    const site=selectedBuilding;
+    control.preview=null;
+    if(scouting||relocating||site?.kind!==marketKind||site.builder||!placed.includes(site))return;
+    const percent=control.input.valueAsNumber;
+    const offers=site.saleShares??={};
+    offers[good]=percent;
+    saveGame();
+  };
+  control.input.onblur=()=>{control.preview=null;control.site=null;};
 }
+stall.onsubmit=e=>e.preventDefault();
 function displayStall(site){
-  const good=goods.value,size=batch.valueAsNumber,gold=price.valueAsNumber,count=lots.valueAsNumber;
-  const listings=site.listings??=[];
-  const rows=JSON.stringify(listings);
-  const key=[good,size,gold,count,supplies[good],rows].join('|');
-  if(key===stallKey&&site===stallSite)return;
-  const refresh=site!==stallSite||listingKey!==rows;
-  stallKey=key;stallSite=site;listingKey=rows;
-  stall.querySelector('#stallStock').textContent=supplies[good]+' '+good+' available';
-  const valid=[size,gold,count,size*count].every(n=>Number.isSafeInteger(n)&&n>0)&&gold<=10000;
-  const existing=listings.find(l=>l.good===good);
-  const mismatch=existing&&(existing.size!==size||existing.gold!==gold);
-  const chance=100*purchaseChance(good,size,gold);
-  const hint=!valid?'Enter positive whole numbers. Gold limit is 10,000.':
-    mismatch?'Withdraw this listing before changing its rate.':
-    size*count>supplies[good]?'Need '+(size*count-supplies[good])+' more '+good:
-    'List '+size*count+' '+good;
-  listButton.disabled=!valid||!!mismatch||size*count>supplies[good];
-  listButton.title=hint;
-  advice.textContent=(valid?'Suggested '+size+' for '+suggestedGold(good,size)+' Gold · '+(chance<1?'<1':Math.round(chance))+'% buy chance · ':'')+hint;
-  advice.title=advice.textContent;
-  if(!refresh)return;
-  stallRows.replaceChildren();
-  for(const listing of listings){
-    const row=document.createElement('div'),withdraw=document.createElement('button');
-    withdraw.type='button';
-    const total=listing.lots*listing.size;
-    row.title=listing.lots+' × '+listing.size+' '+listing.good+' · '+listing.gold+' Gold per batch';
-    row.innerHTML='<svg aria-hidden="true" viewBox="0 0 40 40" stroke="#251e16" stroke-width="1.4" stroke-linejoin="round">'+resourceIcons[listing.good]+'</svg>';
-    const amount=document.createElement('strong');
-    amount.textContent=total;
-    withdraw.textContent='×';
-    withdraw.title='Withdraw '+total+' '+listing.good;
-    withdraw.setAttribute('aria-label',withdraw.title);
-    withdraw.onclick=()=>{
-      if(!stallOpen(site)||!listings.includes(listing))return;
-      supplies[listing.good]+=listing.size*listing.lots;
-      listings.splice(listings.indexOf(listing),1);
-      updateStock();displayStall(site);saveGame();
-    };
-    row.append(amount,withdraw);
-    stallRows.append(row);
+  for(const [good,control] of stallControls){
+    if(control.preview===site)continue;
+    const percent=site.saleShares?.[good]||0;
+    const stock=supplies[good];
+    if(control.percent===percent&&control.stock===stock&&control.site===site)continue;
+    control.site=site;control.stock=stock;control.percent=percent;
+    control.input.value=percent;
+    control.input.title=stock+' '+good+' in storage · '+tradeRates[good]+' per Gold';
+    showShare(control,good,stallOffer(good,percent,stock));
   }
 }
-stall.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
-stall.oninput=e=>{
-  if(e.target===goods){
-    batch.value=tradeRates[goods.value];
-    price.value=1;lots.value=1;
-  }
-  if(e.target===batch&&batch.valueAsNumber>0)price.value=suggestedGold(goods.value,batch.valueAsNumber);
-  if(stallOpen(selectedBuilding))displayStall(selectedBuilding);
-};
-stall.onsubmit=e=>{
-  e.preventDefault();
-  const site=selectedBuilding;
-  if(!stallOpen(site))return;
-  displayStall(site);
-  if(listButton.disabled)return;
-  const good=goods.value,size=batch.valueAsNumber,gold=price.valueAsNumber,count=lots.valueAsNumber;
-  const existing=site.listings.find(l=>l.good===good);
-  supplies[good]-=size*count;
-  if(existing)existing.lots+=count;
-  else site.listings.push({good,size,gold,lots:count});
-  updateStock();displayStall(site);saveGame();
-};
 function shopAt(site){
-  const listings=site.listings;
-  if(!listings?.length||scouting)return;
-  const i=Math.floor(Math.random()*listings.length),l=listings[i];
-  if(Math.random()>=purchaseChance(l.good,l.size,l.gold))return;
-  supplies.Gold+=l.gold;
-  if(--l.lots===0)listings.splice(i,1);
+  if(scouting||!site.saleShares)return;
+  const available=[];
+  for(const good of stallControls.keys()){
+    const percent=site.saleShares[good];
+    if(!Number.isInteger(percent)||percent<1||percent>100)continue;
+    const {amount,gold}=stallOffer(good,percent,supplies[good]);
+    if(gold>0)available.push({good,gold,amount});
+  }
+  if(!available.length||Math.random()>=visitorChance)return;
+  const {good,amount,gold}=available[Math.floor(Math.random()*available.length)];
+  delete site.saleShares[good];
+  supplies[good]-=amount;
+  supplies.Gold+=gold;
   updateStock();
-  scoutNotice('Sold '+l.size+' '+l.good+' · +'+l.gold+' Gold');
+  scoutNotice('Sold '+amount+' '+good+' · +'+gold+' Gold');
   saveGame();
 }
 
@@ -398,7 +372,7 @@ function advanceShoppers(dt,markets){
     u.position.copy(u.stops[0]);
     u.rotation.y=-villageBridges[entry].side*Math.PI/2;
     u.visible=true;u.wait=0;u.destination=null;u.route=[];
-    u.pace=2.2+Math.random()*.8;
+    u.pace=1.1+Math.random()*.2;
     u.market=Math.random()<.78?markets[Math.floor(Math.random()*markets.length)]:null;
     u.index=1;
     visitorDelay=5+Math.random()*12;

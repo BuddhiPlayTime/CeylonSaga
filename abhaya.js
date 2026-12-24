@@ -20,18 +20,18 @@ function storyAnimator(model,names){
         const walkPeriod=actions[1].getClip().duration/3;
         const runPeriod=actions[2].getClip().duration;
         const cadence=T.MathUtils.lerp(1/walkPeriod,1/runPeriod,running);
-        const rate=cadence*T.MathUtils.clamp(velocity/T.MathUtils.lerp(2.3,5,running),.6,1.25);
+        const rate=cadence*T.MathUtils.clamp(velocity/T.MathUtils.lerp(1.9,4.1,running),.6,1.55);
         actions[1].timeScale=walkPeriod*rate;
         actions[2].timeScale=runPeriod*rate;
       }else{
-        actions[1].timeScale=T.MathUtils.clamp(velocity/2.3,.55,1.4);
-        actions[2].timeScale=T.MathUtils.clamp(velocity/5,.65,1.2);
+        actions[1].timeScale=T.MathUtils.clamp(velocity/1.95,.55,1.55);
+        actions[2].timeScale=T.MathUtils.clamp(velocity/4.2,.65,1.7);
       }
     }else if(actions.length===2){
       const gallop=moving*(.18+.82*running);
       actions[0].weight=1-gallop;
       actions[1].weight=gallop;
-      actions[1].timeScale=actions[1].getClip().duration/.46666667*T.MathUtils.clamp(velocity/5,.65,1.2);
+      actions[1].timeScale=actions[1].getClip().duration/.46666667*T.MathUtils.clamp(velocity/4.2,.65,1.7);
     }
     mixer.update(dt);
   };

@@ -47,7 +47,7 @@ function scoutingView(data){
     return site;
   });
   const palace=sites.find(s=>s.kind===palaceKind);
-  requireValid(palace&&Array.isArray(data.units)&&data.units.length>=3);
+  requireValid(palace&&Array.isArray(data.units)&&data.units.length>=1);
   function people(list){
     requireValid(Array.isArray(list)&&list.length<=250);
     return list.map(([x,z,angle,archer,horseman,y])=>{
@@ -64,17 +64,17 @@ function scoutingView(data){
     camera:[T.MathUtils.clamp(palace.x,-47,47),T.MathUtils.clamp(palace.z,-47,47),48],
     resources:{...supplies},removed:data.removed,deposits:data.deposits};
 }
-async function findBase(){
+async function findBase(reportId=null){
   if(siege||raid||fallenPalace||placement||kind!==null||relocating||drag||fortMode)return;
   const id=++searchId;
   findBaseButton.disabled=nextBaseButton.disabled=true;
   scoutNotice('Looking for a village…');
   try{
-    const data=await fetchScoutBase(scoutToken);
+    const data=await fetchScoutBase(scoutToken,reportId);
     if(id!==searchId)return;
     if(raid||fallenPalace||placement||kind!==null||relocating||drag||fortMode||
       document.querySelector('dialog[open],main.briefing'))return scoutNotice('');
-    if(!data)return scoutNotice(scouting?'No other villages available.':'No other players have a village to scout yet.');
+    if(!data)return scoutNotice(reportId?'This attacker’s village is no longer available.':scouting?'No other villages available.':'No other players have a village to scout yet.');
     const view=scoutingView(data);
     if(!scouting){
       saveGame();
@@ -91,11 +91,12 @@ async function findBase(){
     attack.disabled=data.raidVersion!==1||!homeVillage.soldiers.length;
     attack.title=data.raidVersion!==1?'Raid setup required':!homeVillage.soldiers.length?'Train an army first':'Attack this village';
     scoutNotice('');
+    if(reportId)return true;
   }catch(error){
     if(id===searchId)scoutNotice(error.code==='PGRST202'?'Scouting needs the Supabase setup.':'Unable to load a village. Please try again.');
   }finally{
     if(id===searchId)findBaseButton.disabled=nextBaseButton.disabled=false;
   }
 }
-findBaseButton.onclick=nextBaseButton.onclick=findBase;
+findBaseButton.onclick=nextBaseButton.onclick=()=>findBase();
 document.querySelector('#returnHome').onclick=returnHome;

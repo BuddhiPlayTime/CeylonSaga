@@ -11,6 +11,11 @@ p { margin: 0; font: 13px Arial, sans-serif; color: #ded8bc; }
 #portrait {width:110px;height:120px;border:1px solid #bc995d;border-radius:7px;background:radial-gradient(#888759,#263d32);cursor:default}
 .stats {min-width:164px;font:13px/1.7 Arial,sans-serif;color:#ded8bc}
 .stats strong {font:bold 20px Georgia;color:#ffe0a1}
+.unitHeading {display:flex;align-items:center;justify-content:space-between;gap:6px}
+#killUnit {display:grid;place-items:center;width:29px;height:29px;padding:0;color:#ffd8ad;background:#562923;border:1px solid #b58056;border-radius:6px;cursor:pointer}
+#killUnit:hover:enabled {background:#962f22;border-color:#ffcc82}
+#killUnit:disabled {opacity:.45;cursor:not-allowed}
+#killUnit[hidden] {display:none}
 .stats b {float:right;color:#fff6dc}
 #activity {color:#bce39d}
 #progress {width:100%;height:8px;accent-color:#efc26b}
@@ -274,16 +279,18 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #siegeResult.lost h2 {color:#ff9381}
 #raidInbox {position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:8}
 main:is(.scouting,.raiding,.storyMode,.briefing) #raidInbox {display:none}
-#raidHistory {border-top:1px solid #ae985f75;padding:8px 0;margin:8px 0}
-#raidHistory h3 {margin:6px 0;color:#f6ce7b;font-size:16px}
-#raidHistory>div {max-height:164px;overflow:auto}
-#raidHistory p {font:14px/1.4 Arial,sans-serif;overflow-wrap:anywhere}
-#raidHistory small {display:block;opacity:.75}
+#raidRows {overflow:auto;flex:1;scrollbar-color:#bb9d62 #10241d}
+#raidRows article {display:grid;grid-template-columns:minmax(0,1fr) auto 88px;align-items:center;gap:10px;text-align:left;padding:13px 6px;border-bottom:1px solid #b9935240;overflow-wrap:anywhere}
+#raidRows article:nth-child(odd) {background:#ffffff06}
+#raidRows small {display:block;color:#c4cdb6;font:12px/1.6 Arial,sans-serif}
+#raidRows button {background:linear-gradient(#ffe4a3,#d6a353);color:#222619}
+#raidRows button:hover {filter:brightness(1.12)}
+#raidStatus {font:14px Arial;color:#f6ce7b}
 #raidHistory nav {display:flex;gap:4px;margin:8px 0}
 #raidHistory nav button {flex:1;padding:6px 3px;font-size:13px}
 #raidHistory nav button[aria-pressed=true] {color:#16251c;background:#eac377}
-#raidHistory p {padding:8px 2px;border-top:1px solid #b9935240}
-#raidHistory b {float:right;color:#b1e082}
+
+#raidHistory b {color:#b1e082}
 #raidHistory b.lost {color:#ff9884}
 #scoutNotice {bottom:138px;max-width:96vw;padding:10px;pointer-events:none}
 #scoutNotice:empty,main.scouting #stock,main.scouting #findBase {display:none}
@@ -295,23 +302,15 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 .cartOrders {width:min(300px,82vw);font:14px Arial,sans-serif;color:#d5e1bd}
 #stall {width:min(424px,85vw);font:13px Arial,sans-serif;color:#fff1c5}
 #stall h3 {display:flex;align-items:center;justify-content:space-between;gap:10px}
-#stallStock {font:12px Arial,sans-serif;color:#bee5a6}
-.stallFields {display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr auto;align-items:end;gap:6px}
-.stallFields label {min-width:0;color:#e5d3a9;font-size:12px}
-.stallFields :is(input,select) {display:block;box-sizing:border-box;width:100%;margin-top:4px;height:32px;border-radius:5px;border:1px solid #7c8055;padding:3px;background:#0a1c15;color:#fff5ce;font:bold 14px Georgia,serif}
-#stall button {font-size:13px;padding:6px 9px}
-#stallAdd {height:32px;color:#202919;background:linear-gradient(#ffe1a0,#daaa56)}
-#stallAdd:disabled {opacity:.55;cursor:default}
-#stallAdvice {margin:8px 0 4px;color:#c4dfac;font-size:12px;line-height:1.45}
-#stall {overflow:auto}
-#stallAdvice {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#stallListings {display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin}
-#stallListings:empty::before {content:"No goods listed";color:#b4c3a7;line-height:30px}
-#stallListings div {display:flex;align-items:center;gap:3px;flex:0 0 95px;height:30px;padding:2px 3px;background:#0a1c15;border:1px solid #84795188;border-radius:6px}
-#stallListings svg {width:23px;height:23px;flex:none}
-#stallListings strong {overflow:hidden;text-overflow:ellipsis;font-size:12px}
-#stallListings button {margin-left:auto;padding:0;width:22px;height:22px;flex:none;font:17px/1 Arial}
-@media(max-width:460px){.stallFields {grid-template-columns:1fr 1fr 1fr}#marketPanel:not([hidden]) {height:238px}}
+#stall h3 small {font:12px Arial,sans-serif;color:#bee5a6}
+#stallShares {display:grid;gap:3px;margin-top:6px}
+#stallShares label {display:grid;grid-template-columns:22px 40px 1fr 38px minmax(104px,auto);gap:5px;align-items:center;height:24px}
+#stallShares svg {width:22px;height:22px}
+#stallShares input {width:100%;min-width:0;margin:0;accent-color:#efc36b;cursor:pointer}
+#stallShares output {text-align:right;font-weight:bold;color:#ffda82}
+#stallShares small {text-align:right;font-size:12px;color:#c4dfac}
+@media(max-width:460px){#stallShares label{grid-template-columns:19px 1fr 35px 103px}#stallShares span{display:none}}
+@media(max-width:460px){#marketPanel:not([hidden]) {height:238px}}
 #marketPanel h3 {color:#ffe0a1;margin:0 0 6px;font-size:17px}
 #orderList {max-height:calc(100% - 26px);overflow:auto}
 #orderList div {display:flex;align-items:center;justify-content:space-between;border-top:1px solid #84795188;padding:7px 0;gap:10px;font:14px Arial;color:#fff1c5}
@@ -498,7 +497,7 @@ main.palaceDown :is(#buildingUpgrades,#palaceCommands,#armyCommands,#marketPanel
   #story.victorious .raidVictory,.raidVictory::before {animation:none}
 }
 
-#campaignButton,#rankButton,#exitReplay {
+#campaignButton,:is(#rankButton,#raidLogButton),#exitReplay {
   position:absolute;right:calc(2% + 45px);top:140px;height:36px;
   background:#14281ff5;color:#ffe1a0;border-color:#cfaf70;
   box-shadow:0 4px 16px #0005;font-size:14px;padding:6px 10px;z-index:5;
@@ -600,25 +599,32 @@ main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:
 #xpBar::-webkit-progress-value {background:linear-gradient(90deg,#c88731,#ffe198)}
 #xpBar::-moz-progress-bar {background:linear-gradient(90deg,#c88731,#ffe198)}
 #story.tutorial .mission {top:96px}
-#settingsButton,#campaignButton,#rankButton {
+#settingsButton,#campaignButton,:is(#rankButton,#raidLogButton) {
   top:96px;width:39px;height:37px;padding:0;color:#ffe1a0;font-size:23px;
 }
 #campaignButton {right:calc(2% + 47px)}
 #rankButton {right:calc(2% + 94px)}
-#rankButton svg {vertical-align:middle}
-main:is(.scouting,.raiding,.raidReplay) #rankButton {display:none}
-#rankBoard {
+#raidLogButton {right:calc(2% + 141px)}
+#findIdle {position:absolute;top:96px;right:calc(2% + 188px);z-index:5;width:39px;height:37px;padding:0;background:#14281ff5;color:#ffe1a0;border-color:#cfaf70}
+#findIdle svg {vertical-align:middle}
+#findIdle span {position:absolute;bottom:-5px;right:-5px;min-width:17px;padding:2px 3px;border-radius:10px;background:#f4cd7d;color:#13271e;font:bold 12px Arial}
+#findIdle:disabled {opacity:.6;cursor:default}
+#findIdle:enabled:hover {background:#354e39}
+main:is(.scouting,.raidReplay,.briefing) #findIdle {display:none}
+:is(#rankButton,#raidLogButton) svg {vertical-align:middle}
+main:is(.scouting,.raiding,.raidReplay) :is(#rankButton,#raidLogButton) {display:none}
+:is(#rankBoard,#raidHistory) {
   width:min(530px,95vw);height:min(660px,90dvh);padding:20px;
   color:#fff0cd;background:radial-gradient(ellipse at top,#294838,#10241d 70%);
   border:1px solid #d2ab64;border-radius:12px;text-align:center;
   box-shadow:inset 0 0 0 5px #0a191480,0 18px 70px #0009;
 }
-#rankBoard[open] {display:flex;flex-direction:column;gap:10px}
-#rankBoard::backdrop {background:#06120ec2;backdrop-filter:blur(3px)}
-#rankBoard form {position:absolute;right:12px;top:12px}
-#rankBoard button {padding:6px 10px;font-size:14px}
-#rankBoard button:disabled {opacity:.45;cursor:default}
-#rankTitle {margin:0;font:bold clamp(22px,5vw,30px) Georgia,serif}
+:is(#rankBoard,#raidHistory)[open] {display:flex;flex-direction:column;gap:10px}
+:is(#rankBoard,#raidHistory)::backdrop {background:#06120ec2;backdrop-filter:blur(3px)}
+:is(#rankBoard,#raidHistory) form {position:absolute;right:12px;top:12px}
+:is(#rankBoard,#raidHistory) button {padding:6px 10px;font-size:14px}
+:is(#rankBoard,#raidHistory) button:disabled {opacity:.45;cursor:default}
+#rankTitle,#raidTitle {margin:0;font:bold clamp(22px,5vw,30px) Georgia,serif}
 #rankSummary {font:14px Arial;color:#efce89}
 #rankRows {flex:1;min-height:0;overflow:auto;scrollbar-color:#bc9a5e #12261f;border-block:1px solid #977848}
 #rankRows li {display:grid;align-items:center;grid-template-columns:48px 46px 1fr auto;gap:10px;padding:9px 7px;border-bottom:1px solid #b89c6338}
@@ -631,10 +637,10 @@ main:is(.scouting,.raiding,.raidReplay) #rankButton {display:none}
 #rankRows .rank1 {color:#ffd165}
 #rankRows .rank2 {color:#dae4eb}
 #rankRows .rank3 {color:#e9a579}
-#rankBoard footer {display:flex;justify-content:space-between}
+:is(#rankBoard,#raidHistory) footer {display:flex;justify-content:space-between}
 #rankMine {background:#edcb81;color:#17261d}
 @media(max-width:470px){
-  #rankBoard {padding:14px 9px}
+  :is(#rankBoard,#raidHistory) {padding:14px 9px}
   #rankRows li {grid-template-columns:36px 40px 1fr auto;gap:6px;font-size:13px}
   #rankRows .royalPortrait {width:38px;height:38px}
   #rankRows .playerDetails {font-size:15px}
@@ -657,7 +663,7 @@ main:is(.scouting,.raiding,.raidReplay) #rankButton {display:none}
     25% {transform:scale(1.16);box-shadow:0 0 10px #ffc451}
   }
 }
-:is(#settingsButton,#campaignButton,#rankButton):is(:hover,:focus-visible)::after {
+:is(#settingsButton,#campaignButton,#rankButton,#raidLogButton,#findIdle):is(:hover,:focus-visible)::after {
   content:attr(aria-label);position:absolute;right:0;top:calc(100% + 6px);
   padding:6px 10px;background:#10251e;border:1px solid #cfaf70;border-radius:5px;
   font:bold 14px Georgia,serif;pointer-events:none;box-shadow:0 3px 8px #0006;

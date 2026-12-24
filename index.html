@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=raid-2">
+  <link rel="stylesheet" href="style.css?v=idle-1">
 </head>
 <body>
   <div id="loginGate">
@@ -180,6 +180,34 @@
         <path fill="#69441a" stroke="none" d="m16 6 1.4 3 3.3.4-2.4 2.3.6 3.3-2.9-1.6-2.9 1.6.6-3.3-2.4-2.3 3.3-.4Z"/>
       </svg>
     </button>
+    <button id="findIdle" aria-label="Find idle villager" disabled>
+      <svg viewBox="0 0 32 32" width="27" height="27" fill="#eab75f" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="13" cy="12" r="5"/>
+        <path d="M3 27v-2q0-7 10-7t10 7v2Z"/>
+        <path d="M4 10l9-7 9 7Z" fill="#ac682d"/>
+        <circle cx="23" cy="20" r="6" fill="#10291d"/>
+        <path d="M23 16v4l3 1" fill="none"/>
+      </svg>
+      <span aria-hidden="true">0</span>
+    </button>
+    <button id="raidLogButton" aria-label="Raid log" aria-haspopup="dialog" aria-controls="raidHistory" hidden>
+      <svg width="25" height="25" viewBox="0 0 32 32" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+        <g fill="#dfaa54"><path d="M3 3l6 2 15 17-2 2L5 9Z M29 3l-6 2L8 22l2 2L27 9Z"/></g>
+        <path d="M5 19l8 8m-4-4-6 6m24-10-8 8m4-4 6 6" stroke-linecap="round" stroke-width="3"/>
+      </svg>
+    </button>
+    <dialog id="raidHistory" aria-labelledby="raidTitle">
+      <form method="dialog"><button aria-label="Close raid log">×</button></form>
+      <div class="chapterLabel">CeylonSaga</div>
+      <h2 id="raidTitle">Raid Log</h2>
+        <nav aria-label="Raid log filters">
+          <button aria-pressed="true">All</button>
+          <button aria-pressed="false">Attacks</button>
+          <button aria-pressed="false">Defences</button>
+        </nav>
+        <div id="raidRows"></div>
+      <footer id="raidStatus" role="status"></footer>
+    </dialog>
     <dialog id="rankBoard" aria-labelledby="rankTitle">
       <form method="dialog"><button aria-label="Close rankings">×</button></form>
       <div class="chapterLabel">CeylonSaga</div>
@@ -212,14 +240,6 @@
       </div>
       <p id="accountEmailDisplay"></p>
       <p id="cloudStatus" role="status" aria-live="polite"></p>
-      <section id="raidHistory" hidden><h3>Raid log</h3>
-        <nav aria-label="Raid log filters">
-          <button aria-pressed="true">All</button>
-          <button aria-pressed="false">Attacks</button>
-          <button aria-pressed="false">Defences</button>
-        </nav>
-        <div></div>
-      </section>
       <div id="accountActions">
         <button id="signOutButton">Sign out</button>
       </div>
@@ -288,16 +308,8 @@
         <div id="orderList"></div>
         </div>
         <form id="stall">
-          <h3>Sell to visitors <small id="stallStock"></small></h3>
-          <div class="stallFields">
-            <label>Goods<select id="stallGood"><option>Food</option><option>Stone</option><option>Wood</option><option>Coal</option></select></label>
-            <label>Per sale<input id="stallSize" type="number" min="1" required value="10"></label>
-            <label>Gold<input id="stallGold" type="number" min="1" max="10000" required value="1"></label>
-            <label>Batches<input id="stallLots" type="number" min="1" required value="1"></label>
-            <button id="stallAdd">List</button>
-          </div>
-          <div id="stallAdvice"></div>
-          <div id="stallListings"></div>
+          <h3>Sell to visitors <small>40% buy chance</small></h3>
+          <div id="stallShares"></div>
         </form>
       </section>
       <div id="crew"></div>
@@ -305,7 +317,13 @@
     <section id="build" hidden aria-label="Selected villager">
       <canvas id="portrait" width="220" height="240" aria-label="Villager portrait"></canvas>
       <div class="stats">
-        <strong id="unitName"></strong>
+        <div class="unitHeading"><strong id="unitName"></strong>
+          <button type="button" id="killUnit" aria-label="Kill selected unit" title="Kill selected unit">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M12 2C6 2 2 5.8 2 11c0 3 1.6 5.1 5 6v4h2.5v-3h1.6v3h1.8v-3h1.6v3H17v-4c3.4-.9 5-3 5-6 0-5.2-4-9-10-9ZM8 9a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5Zm8 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5Zm-4 4-1.5 3h3Z"/>
+            </svg>
+          </button>
+        </div>
         <div id="activity"></div>
         <progress id="progress" max="100" hidden></progress>
         <div>Speed <b id="unitSpeed">5 units/s</b></div>
@@ -331,7 +349,7 @@
   </main>
   <template id="gameScripts">
   <script src="build/three.min.js"></script>
-  <script src="terrain.js?v=village-junction-1"></script>
+  <script src="terrain.js?v=build-boundary-1"></script>
   <script src="forest.js?v=spacing-1"></script>
   <script src="build/villager.js"></script>
   <script src="build/villager-textures.js"></script>
@@ -344,15 +362,15 @@
   <script src="build/story-motion.js"></script>
   <script src="build/sumitta.js"></script>
   <script src="build/tissa.js"></script>
-  <script src="abhaya.js?v=campaign-4"></script>
+  <script src="abhaya.js?v=stride-1"></script>
   <script src="build/horse.js"></script>
   <script src="build/mahanaga.js"></script>
   <script src="build/assaguththa.js?v=1"></script>
   <script src="build/cavalry.js?v=1"></script>
   <script src="mounted.js?v=horseman-1"></script>
-  <script src="villagers.js?v=raid-1"></script>
+  <script src="villagers.js?v=flank-1"></script>
   <script src="paddies.js?v=bridges-1"></script>
-  <script src="buildings.js?v=horseman-1"></script>
+  <script src="buildings.js?v=sell-share-1"></script>
   <script src="build/granary.js"></script>
   <script src="build/granary2.js"></script>
   <script src="granary.js?v=campaign-4"></script>
@@ -371,20 +389,20 @@
   <script src="build/barrack2.js"></script>
   <script src="build/market2.js?v=1"></script>
   <script src="build/market1.js?v=1"></script>
-  <script src="game.js?v=raid-2"></script>
+  <script src="game.js?v=idle-1"></script>
   <script src="walls.js?v=gift-1"></script>
-  <script src="market.js?v=bridge-trade-1"></script>
+  <script src="market.js?v=sell-share-1"></script>
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=gift-2"></script>
   <script src="crossing.js?v=formation-1"></script>
   <script src="build/wolf.js?v=1"></script>
-  <script src="wolf.js?v=3"></script>
-  <script src="prologue.js?v=breach-1"></script>
-  <script src="tutorial.js?v=horseman-1"></script>
-  <script src="saves.js?v=presets-1"></script>
-  <script src="scout.js?v=raid-1"></script>
+  <script src="wolf.js?v=stride-1"></script>
+  <script src="prologue.js?v=flank-1"></script>
+  <script src="tutorial.js?v=flank-1"></script>
+  <script src="saves.js?v=sell-share-1"></script>
+  <script src="scout.js?v=revenge-1"></script>
   <script src="raid-effects.js?v=1"></script>
-  <script src="pvp.js?v=2"></script>
+  <script src="pvp.js?v=landing-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js?v=campaign-4"></script>
@@ -405,6 +423,6 @@
     })();
   </script>
   <script src="music.js?v=campaign-4"></script>
-  <script src="cloud-save.js?v=raid-2"></script>
+  <script src="cloud-save.js?v=revenge-1"></script>
 </body>
 </html>

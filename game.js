@@ -213,7 +213,7 @@ function frame(now){
     requestAnimationFrame(frame);
     return;
   }
-  if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('#rankBoard').open||document.querySelector('main').classList.contains('briefing')){
+  if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('#rankBoard').open||document.querySelector('#raidHistory').open||document.querySelector('main').classList.contains('briefing')){
     requestAnimationFrame(frame);
     return;
   }
@@ -245,6 +245,7 @@ function frame(now){
     }
   }
   if(scouting&&siege?.active)advanceSiege(dt);
+  if(!scouting)updateIdleCount();
   if(scouting&&siege?.effects)siege.effects.update(dt);
   advanceGates(dt);
   for(const unit of allUnits())animateUnit(unit,dt);
@@ -447,6 +448,33 @@ const allUnits=()=>villagers.concat(soldiers.filter(u=>u.hp!==0));
 const population=()=>villagers.length+soldiers.length;
 const villagers=[spawnVillager(-3,2),spawnVillager(0,3),spawnVillager(3,2)];
 let selected=null;
+const idleButton=document.querySelector('#findIdle');
+let idleCount=-1;
+function idleVillager(unit){
+  return free(unit)&&unit.visible&&unit!==villagers[palaceRepair?.index];
+}
+function updateIdleCount(){
+  let count=0;
+  for(const unit of villagers)if(idleVillager(unit))count++;
+  if(count===idleCount)return;
+  idleCount=count;
+  idleButton.disabled=!count;
+  idleButton.querySelector('span').textContent=count;
+  idleButton.setAttribute('aria-label',count?'Find idle villager ('+count+')':'No idle villagers');
+}
+idleButton.onclick=()=>{
+  if(scouting||drag||placement||cavalryScene)return;
+  const idle=villagers.filter(idleVillager);
+  if(!idle.length)return updateIdleCount();
+  const unit=idle[(idle.indexOf(selected)+1)%idle.length];
+  choose(null);
+  selectVillager(unit);
+  edgePointer=null;
+  const {x,z}=unit.position;
+  move(x-focus.x,z-focus.z);
+  // Keep villagers near the map edge visible above the selection panel.
+  span=Math.max(span,Math.abs(z-focus.z)*3.2);
+};
 const buttons=[...document.querySelectorAll('[data-kind]')];
 const supplies={Wood:150,Stone:100,Food:80,Coal:40,Gold:30};
 const costs=buildings.map(b=>b.cost);
@@ -524,7 +552,7 @@ const hint=document.querySelector('#hint');
 let placement=null;
 const pad=new T.Mesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:.66}));
 scene.add(pad);
-let kind=null,pointer=null,turn=0;
+let kind=null,pointer=null,turn=0,buildBoundary;
 let relocating=null;
 const relocateButton=document.querySelector('#relocate');
 const buildingInfo=document.querySelector('#buildingInfo');
@@ -572,15 +600,21 @@ function choose(next){
   dirty=true;
 }
 function blocked(x,z,w,d){
-  if(villageBridges.some(b=>Math.abs(b.x-x)<b.w+w+1&&Math.abs(b.z-z)<b.d+d))return true;
+  if(villageBridges.some(b=>Math.abs(b.x-x)<b.w+w+bridgeClearance&&Math.abs(b.z-z)<b.d+d))return true;
   if(wallOverlap(x,z,w,d))return true;
   if(stones.some(s=>!s.cleared&&Math.abs(s.x-x)<w+2.2&&Math.abs(s.z-z)<d+2.2))return true;
   if(allUnits().some(({position:p})=>Math.abs(p.x-x)<w+.45&&Math.abs(p.z-z)<d+.45))return true;
-  if(Math.abs(x)+w>60||Math.abs(z)+d>60)return true;
+  if(Math.abs(x)+w>buildExtent||Math.abs(z)+d>buildExtent)return true;
   if(touchesRiver(x,z,w,d))return true;
   return placed.some(b=>b!==relocating&&Math.abs(x-b.x)<w+b.w&&Math.abs(z-b.z)<d+b.d);
 }
 function preview(){
+  const showBoundary=!scouting&&(kind!==null||!!fortMode);
+  if(showBoundary&&!buildBoundary){
+    buildBoundary=createBuildBoundary();
+    scene.add(buildBoundary);
+  }
+  if(buildBoundary)buildBoundary.visible=showBoundary;
   pad.visible=false;
   if(fortMode){
     if(pointer&&!drag)fortPreview(pointer);
@@ -703,7 +737,7 @@ canvas.onpointerup=e=>{
     return;
   }
   const unit=pickVillager(e);
-  selectVillager(unit);
+  selectGroup(clickedUnits(e,unit,allUnits()),true);
   if(!unit){
     const piece=pickFort(e);
     if(piece)selectFort(piece);

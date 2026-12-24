@@ -163,7 +163,6 @@ document.querySelector('#demolish').onclick=()=>{
   paintFoundation(null);
   for(const remaining of placed)paintFoundation(remaining);
   for(const [resource,n] of refund)supplies[resource]+=n;
-  for(const listing of site.listings||[])supplies[listing.good]+=listing.size*listing.lots;
   demolitionDust(site);
   if(site.kind===marketKind)updateMarketQuest();
   if(site.kind===barrackKind)updateArmyQuest();

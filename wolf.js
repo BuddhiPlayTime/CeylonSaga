@@ -85,7 +85,7 @@ function createWolfPack(){
       const snap=Math.sin(Math.PI*bite)**2;
       const pace=Math.max(speed/wolf.scale.x,Math.min(1.6,Math.abs(turn)*2));
       stride=T.MathUtils.damp(stride,Math.min(1,pace/3.6),15,dt);
-      phase+=dt*(6+pace*2.6)*stride;
+      phase+=dt*(6+pace*3.3)*stride;
       const bob=stride*(.012*Math.cos(2*phase)-.02)-.035*snap;
       hips.position.set(rest.x,rest.y+bob,rest.z+.07*snap);
       for(const leg of legs)leg(phase,stride,bob);

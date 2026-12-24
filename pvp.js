@@ -32,6 +32,23 @@ function selectInvaders(list){
     u.marker.visible=u.ring.visible&&!!u.route.length&&!u.order;
   }
 }
+function stageInvaders(bridge,army){
+  const grids=new Map(),reserved=new Set();
+  for(const unit of army){
+    unit.awaitingOrders=true;
+    // Search from the bridge for reachable ground, without planning a breach.
+    const path=findRoute(unit,null,null,(x,z)=>{
+      const inland=bridge.start-bridge.side*x;
+      return inland>=2&&inland<=14&&Math.abs(z-bridge.z)<=10&&
+        !reserved.has(x+','+z)&&!touchesRiver(x,z,.45,.45);
+    },null,grids);
+    if(!path)continue;
+    const spot=path[0];
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)
+      reserved.add((spot.x+dx)+','+(spot.z+dz));
+    assignRoute(unit,path);
+  }
+}
 raidUI('deployArmy').onclick=()=>{
   if(!siege)return;
   if(siege.started)return selectInvaders(siege.army.filter(u=>u.hp));
@@ -43,7 +60,7 @@ raidUI('deployArmy').onclick=()=>{
     const u=spawnSoldier(b.side*(b.start+1+row*spacing),b.z+(i%4-1.5)*1.1,role);
     u.invader=true;
     u.rotation.y=-b.side*Math.PI/2;
-    u.order=siege.palace;
+    u.order=null;
     u.hp=u.maxHP=120;
     siege.army.push(u);
   }
@@ -56,11 +73,12 @@ raidUI('deployArmy').onclick=()=>{
   for(const site of placed)site.hp=site.maxHP=buildingHealth(site);
   for(const wall of walls.values())wall.maxHP=wall.hp;
   siege.active=siege.started=true;
+  stageInvaders(b,siege.army);
   selectInvaders(siege.army.slice());
   bridgeChoices.hidden=true;
   raidUI('deployArmy').textContent='Select army';
   raidUI('withdrawArmy').textContent='Retreat';
-  raidUI('siegeHint').textContent='Click or drag to select · Right-click to move or attack';
+  raidUI('siegeHint').textContent='Troops will hold near the bridge · Right-click to move or attack';
   renderer.shadowMap.needsUpdate=dirty=true;
 };
 function selectSiege(e){
@@ -79,7 +97,7 @@ function selectSiege(e){
       if(d<best&&d<Math.max(14,innerHeight/span*1.3)){list[0]=u;best=d;}
     }
   }
-  selectInvaders(list);
+  selectInvaders(drag.moved?list:clickedUnits(e,list[0],siege.army));
 }
 function siegeTarget(e){
   if(!e||e.target!==canvas)return null;
@@ -101,6 +119,7 @@ function orderSiege(e){
   if(!selection.length)return;
   const target=siegeTarget(e);
   for(const u of selection){
+    u.awaitingOrders=false;
     u.order=target;
     u.manual=!!target;
     u.blocker=u.pursuing=null;
@@ -159,14 +178,14 @@ function removeShot(arrow){
   arrow.material.dispose();
 }
 function siegeCombat(u,dt,grids){
-  if(!u.hp)return;
+  if(!u.hp||u.awaitingOrders)return;
   u.cooldown=Math.max(0,(u.cooldown||0)-dt);
   u.repath=(u.repath||0)-dt;
   if(u.order&&!u.order.hp){u.order=null;u.manual=false;u.blocker=null;}
   if(u.blocker&&!u.blocker.hp)u.blocker=null;
   if(u.invader&&!u.order&&u.route.length&&!u.pursuing)return;
   const allies=u.invader?siege.army:soldiers;
-  const near=nearestHostile(u,u.invader?soldiers:siege.army,u.archer?10:u.invader?5:14);
+  const near=nearestHostile(u,u.invader?soldiers:siege.army,u.position.y>0?10:combatResponseRange);
   const target=u.blocker||(u.manual?u.order:near||u.order);
   if(!target){
     if(u.pursuing){assignRoute(u,[]);u.pursuing=null;}
@@ -177,7 +196,7 @@ function siegeCombat(u,dt,grids){
   const inRange=(x,z)=>siegeDistance(x,z,target)<=reach;
   if(!inRange(p.x,p.z)){
     if(p.y>0||u.fallSpeed!==undefined)return;
-    if(u.pursuing===target&&(u.repath>0||(!target.position&&u.route.length)))return;
+    if(u.pursuing===target&&(u.repath>0||(!target.position&&u.route.length&&!u.detourDelay)))return;
     const free=(x,z)=>inRange(x,z)&&!allies.some(a=>{
       if(a===u||!a.hp)return false;
       const slot=a.route[0]||a.position;
@@ -194,7 +213,8 @@ function siegeCombat(u,dt,grids){
     }
     // When all attack slots are reserved, wait nearby instead of stopping on the bridge.
     if(!route&&!u.blocker)route=findRoute(u,null,null,(x,z)=>
-      siegeDistance(x,z,target)<=reach+3,null,grids);
+      siegeDistance(x,z,target)<=reach+3&&!allies.some(a=>a!==u&&a.hp&&
+        Math.hypot((a.route[0]||a.position).x-x,(a.route[0]||a.position).z-z)<1.2),null,grids);
     assignRoute(u,route||[]);
     u.marker.visible=false;
     u.pursuing=target;
@@ -327,20 +347,38 @@ raidUI('endSiege').onclick=()=>{
 
 function startRaidInbox(){
   const badge=raidUI('raidInbox'),history=raidUI('raidHistory');
-  const account=raidUI('accountPanel');
+  const opener=raidUI('raidLogButton'),status=raidUI('raidStatus');
+  opener.hidden=false;
+  async function revenge(report){
+    if(!soldiers.length){status.textContent='Train an army before seeking revenge.';return;}
+    if(raid||fallenPalace||placement||kind!==null||relocating||drag||fortMode||scouting){
+      status.textContent='Finish your current action before seeking revenge.';return;
+    }
+    history.close();
+    if(await findBase(report.id))raidUI('attackVillage').click();
+  }
   const tabs=[...history.querySelectorAll('nav button')];
   let busy=false,filter=0,reports=[];
   function render(){
     tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',i===filter));
-    const list=history.querySelector('div');
+    const list=raidUI('raidRows');
     const rows=reports.filter(r=>!filter||r.attacking===(filter===1));
     list.replaceChildren(...rows.map(report=>{
-      const line=document.createElement('p'),result=document.createElement('b');
+      const line=document.createElement('article'),result=document.createElement('b');
       result.textContent=report.won?'Victory':'Defeat';
       result.classList.toggle('lost',!report.won);
       const date=document.createElement('small');
       date.textContent=new Date(report.created_at).toLocaleString();
-      line.append(result,(report.attacking?'Attack · ':'Defence · ')+report.opponent,date);
+      const opponent=document.createElement('div');
+      opponent.append((report.attacking?'Attack · ':'Defence · ')+report.opponent,date);
+      line.append(opponent,result);
+      if(!report.attacking&&report.won===false){
+        const button=document.createElement('button');
+        button.textContent='Revenge';
+        button.title='Choose a bridge to attack '+report.opponent;
+        button.onclick=()=>revenge(report);
+        line.append(button);
+      }
       return line;
     }));
     if(!rows.length)list.textContent=filter===1?'No attacks yet.':filter===2?'No defences yet.':'No raids yet.';
@@ -351,27 +389,32 @@ function startRaidInbox(){
     busy=true;
     try{
       reports=await getRaidReports();
-      history.hidden=false;
+      status.textContent='';
       render();
       const unread=reports.filter(r=>!r.seen);
       badge.textContent='⚔ '+unread.length+' new raid report'+(unread.length===1?'':'s');
       badge.hidden=!unread.length;
-      if(!account.hidden&&filter!==1&&unread.length){
+      if(history.open&&filter!==1&&unread.length){
         await readRaidReports(unread.map(r=>r.id));
         badge.hidden=true;
       }
     }catch(error){
-      if(error.code==='PGRST205'||error.code==='42P01')clearInterval(timer);
+      status.textContent='Could not refresh raid reports. Try again shortly.';
     }finally{busy=false;}
   }
-  badge.onclick=()=>{
-    filter=2;
+  function openLog(tab){
+    if(!savesReady||scouting||raid||placement||drag)return;
+    keys.clear();edgePointer=null;
+    filter=tab;
     render();
-    if(account.hidden)raidUI('accountButton').click();
-    else refresh();
-    history.scrollIntoView({block:'nearest'});
-  };
-  raidUI('accountButton').addEventListener('click',()=>{if(!account.hidden)refresh();});
+    history.showModal();
+    raidUI('raidRows').scrollTop=0;
+    refresh();
+  }
+  history.onkeydown=e=>e.stopPropagation();
+  history.onclose=()=>{keys.clear();edgePointer=null;};
+  opener.onclick=()=>openLog(0);
+  badge.onclick=()=>openLog(2);
   window.addEventListener('raidRecorded',refresh);
   const timer=setInterval(refresh,30000);
   refresh();

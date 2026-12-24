@@ -481,7 +481,7 @@ function startGranaryTutorial(){
 
   function begin(){
     if(stale())return;
-    if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('#rankBoard').open||scouting||placement||drag||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden){
+    if(document.querySelector('#journey').open||document.querySelector('#campaignBook').open||document.querySelector('#rankBoard').open||document.querySelector('#raidHistory').open||scouting||placement||drag||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden){
       tutorialTimer=setTimeout(begin,500);
       return;
     }
@@ -884,7 +884,7 @@ function raidApproach(start,palace){
 function scheduleRaid(){
   setTimeout(function begin(){
     if(raid||!missionActive(granaryTutorial)||!['towerBuilt','raid','raidLost'].includes(granaryTutorial))return;
-    if(document.querySelector('#journey').open||document.querySelector('#rankBoard').open||scouting||drag||placement||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden)
+    if(document.querySelector('#journey').open||document.querySelector('#rankBoard').open||document.querySelector('#raidHistory').open||scouting||drag||placement||kind!==null||!graphicsPanel.hidden||!document.querySelector('#accountPanel').hidden)
       return setTimeout(begin,500);
     const story=document.querySelector('#story'),main=story.parentElement;
     const palace=placed.find(b=>b.kind===palaceKind);
@@ -1079,6 +1079,7 @@ function separateRaidFighters(foes,dt){
   const fighters=[...foes,...soldiers.filter(u=>u.hp>0)];
   for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
     const a=fighters[i],b=fighters[j];
+    if(!!a.forestEnemy!==!!b.forestEnemy)continue;
     // Siege positions already have spacing. Avoid pushing fighters off their final step.
     if(a.breachSpot&&b.breachSpot)continue;
     if(a.position.y>0||b.position.y>0)continue;
@@ -1098,7 +1099,7 @@ function separateRaidFighters(foes,dt){
 function raidPath(u,target,palace,inReach,free,grids){
   if(u.forestEnemy&&walls.size){
     // Trace the direct approach, then reserve an attack position on the near side.
-    const origin={position:u.position,raidVisitor:u.raidVisitor,planBreach:true};
+    const origin={position:u.position,raidVisitor:u.raidVisitor,planBreach:true,actor:u};
     const path=findRoute(origin,null,palace?target:null,(x,z)=>inReach(x,z)&&free(x,z),null,grids);
     if(path)for(let i=path.length-1;i>=0;i--){
       const p=path[i],prev=path[i+1]||u.position;
@@ -1127,7 +1128,7 @@ function raidMelee(u,target,dt,grids){
   const close=inReach(p.x,p.z)&&free(p.x,p.z);
   u.repath=(u.repath||0)-dt;
   if(!close){
-    if(u.pursuing!==target||(u.repath<=0&&(!palace||!u.route.length))){
+    if(u.pursuing!==target||(u.repath<=0&&(!palace||!u.route.length||u.detourDelay>0))){
       // Reserve a reachable flank or wait outside melee until a place opens.
       const path=raidPath(u,target,palace,inReach,free,grids)||
         (u.forestEnemy&&walls.size?breachRoute(u):null);
@@ -1219,8 +1220,15 @@ function advanceRaid(dt){
     }
     if(u.raidTarget&&!foes.includes(u.raidTarget)){u.raidTarget=null;assignRoute(u,[]);}
     if(!u.raidTarget&&!u.pursuing&&u.route.length)continue;
-    const target=u.raidTarget||foes.filter(f=>f.hp>0&&raidDistance(u,f)<(u.archer?10:4))
-      .sort((a,b)=>raidDistance(u,a)-raidDistance(u,b))[0];
+    let target=u.raidTarget;
+    if(!target){
+      let best=combatResponseRange;
+      for(const foe of foes){
+        if(foe.hp<=0)continue;
+        const distance=raidDistance(u,foe);
+        if(distance<=best){best=distance;target=foe;}
+      }
+    }
     if(target)raidMelee(u,target,dt,grids);
   }
   advanceArchers(dt);

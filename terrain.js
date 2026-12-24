@@ -6,13 +6,62 @@ function river(side,z){
   // Keep the western channel beyond the western meadow.
   return {x:side<0?Math.min(center,-58-width):center,width};
 }
+const buildExtent=60,bankClearance=.65,bridgeClearance=1;
 function touchesRiver(x,z,w,d){
   if(Math.abs(x)+w<52)return false;
   for(let row=Math.floor(z-d);row<=Math.ceil(z+d);row++){
     const bank=river(Math.sign(x),row);
-    if(Math.abs(x-bank.x)<=w+bank.width+.65)return true;
+    if(Math.abs(x-bank.x)<=w+bank.width+bankClearance)return true;
   }
   return false;
+}
+function createBuildBoundary(){
+  const size=192,scale=8;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=size*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  ctx.translate(size/2,size/2);
+  const outline=new Path2D();
+  // Trace the inner bank, stepping around each bridge's protected approach.
+  for(const side of [-1,1]){
+    const breaks=new Set();
+    for(let z=-buildExtent;z<=buildExtent;z++)breaks.add(z);
+    for(const b of villageBridges)if(b.side===side){
+      breaks.add(b.z-b.d);breaks.add(b.z+b.d);
+    }
+    const rows=[...breaks].sort((a,b)=>side*(b-a));
+    for(const [i,z] of rows.entries()){
+      const bank=river(side,z);
+      const edge=Math.min(buildExtent,Math.abs(bank.x)-bank.width-bankClearance);
+      for(const adjacent of [rows[i-1],rows[i+1]]){
+        const mid=(z+adjacent)/2;
+        const bridge=villageBridges.find(b=>b.side===side&&Math.abs(mid-b.z)<b.d);
+        outline.lineTo(side*(bridge?Math.min(edge,bridge.start-bridgeClearance):edge),z);
+      }
+    }
+  }
+  outline.closePath();
+  const outside=new Path2D(outline);
+  outside.rect(-size/2,-size/2,size,size);
+  ctx.fillStyle='rgba(160,25,14,.23)';
+  ctx.fill(outside,'evenodd');
+  ctx.lineJoin='round';
+  for(const [width,color] of [[.62,'rgba(70,15,5,.75)'],[.38,'#ff542b'],[.18,'#fff1a5']]){
+    if(width===.18)ctx.setLineDash([1.1,.45]);
+    ctx.lineWidth=width;
+    ctx.strokeStyle=color;
+    ctx.stroke(outline);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  const mesh=new T.Mesh(new T.PlaneGeometry(size,size),new T.MeshBasicMaterial({
+    map,transparent:true,depthTest:false,depthWrite:false,fog:false
+  }));
+  mesh.rotation.x=-Math.PI/2;
+  mesh.position.y=.12;
+  mesh.renderOrder=50;
+  return mesh;
 }
 function createRivers(scene){
   const positions=[],colors=[],indices=[];

@@ -52,8 +52,8 @@
       }catch{onlineBadge.hidden=true;}
     });
   }
-  window.fetchScoutBase=async token=>{
-    const {data,error}=await client.rpc('scout_base',{after_base:token});
+  window.fetchScoutBase=async (token,reportId)=>{
+    const {data,error}=reportId?await client.rpc('revenge_base',{report_id:reportId}):await client.rpc('scout_base',{after_base:token});
     if(error)throw error;
     return data;
   };
@@ -391,6 +391,12 @@
     panel.hidden=!panel.hidden;
     el('accountButton').setAttribute('aria-expanded',String(!panel.hidden));
   };
+  document.addEventListener('pointerdown',event=>{
+    const panel=el('accountPanel'),button=el('accountButton');
+    if(panel.hidden||panel.contains(event.target)||button.contains(event.target))return;
+    panel.hidden=true;
+    button.setAttribute('aria-expanded','false');
+  },true);
   window.expeditionStatus=async()=>{
     const {data,error}=await client.rpc('expedition_status');
     if(error||!data)throw error||new Error('Missing cooldowns');

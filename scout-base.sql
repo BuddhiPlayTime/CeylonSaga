@@ -1,6 +1,16 @@
 -- Run once in Supabase SQL Editor as the project owner.
 begin;
-create or replace function public.scout_base(after_base text default null)
+create table if not exists public.raid_reports (
+  id uuid primary key,
+  defender uuid not null references auth.users(id) on delete cascade,
+  attacker uuid not null references auth.users(id) on delete cascade,
+  attacker_name text not null,
+  attacker_won boolean not null,
+  created_at timestamptz not null default now(),
+  seen boolean not null default false,
+  check (attacker <> defender)
+);
+create or replace function public.raid_view(after_base text, revenge_id uuid)
 returns jsonb language sql stable security definer set search_path = ''
 as $scout$
   with candidates as (
@@ -9,6 +19,10 @@ as $scout$
     from public.player_saves s
     join auth.users u on u.id = s.user_id
     where auth.uid() is not null and s.user_id <> auth.uid()
+      and (revenge_id is null or exists (
+        select 1 from public.raid_reports r where r.id=revenge_id
+          and r.defender=auth.uid() and r.attacker=s.user_id and r.attacker_won
+      ))
       and s.save_data->>'version' = '1'
       and s.save_data->'sites' @> '[{"kind":5}]'::jsonb
   ), chosen as (
@@ -39,19 +53,20 @@ as $scout$
       from jsonb_array_elements(village->'soldiers') as army(u))
   ) from chosen;
 $scout$;
+revoke all on function public.raid_view(text,uuid) from public,anon,authenticated;
+
+create or replace function public.revenge_base(report_id uuid)
+returns jsonb language sql stable strict security definer set search_path=''
+as $revenge$ select public.raid_view(null,report_id); $revenge$;
+revoke all on function public.revenge_base(uuid) from public,anon;
+grant execute on function public.revenge_base(uuid) to authenticated;
+
+create or replace function public.scout_base(after_base text default null)
+returns jsonb language sql stable security definer set search_path=''
+as $normal$ select public.raid_view(after_base,null); $normal$;
 revoke all on function public.scout_base(text) from public, anon;
 grant execute on function public.scout_base(text) to authenticated;
 
-create table if not exists public.raid_reports (
-  id uuid primary key,
-  defender uuid not null references auth.users(id) on delete cascade,
-  attacker uuid not null references auth.users(id) on delete cascade,
-  attacker_name text not null,
-  attacker_won boolean not null,
-  created_at timestamptz not null default now(),
-  seen boolean not null default false,
-  check (attacker <> defender)
-);
 create index if not exists raid_reports_inbox on public.raid_reports(defender,created_at desc);
 alter table public.raid_reports add column if not exists defender_name text;
 create index if not exists raid_reports_outbox on public.raid_reports(attacker,created_at desc);

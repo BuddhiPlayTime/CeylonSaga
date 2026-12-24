@@ -410,7 +410,7 @@ function startPrologue(complete,trip=null){
     }
   }
   const fighters=[...units,...wolves];
-  const expeditionArmy=new Set(trip?units:[]);
+  const expeditionArmy=new Set(units);
   for(const actor of [guide,...fighters])actor.traverse(mesh=>{
     if(mesh.isMesh&&mesh.geometry.type!=='RingGeometry'&&(mesh.isSkinnedMesh||wolves.includes(actor)))mesh.castShadow=true;
   });
@@ -476,12 +476,54 @@ function startPrologue(complete,trip=null){
     actor.opponent=enemy;
     actor.holding=false;
   }
+  // Trail movement is continuous. When the direct step is occupied, search a
+  // small neighbourhood, keeping the first waypoint even if it leads backwards.
+  function steerPastFighters(actor,delta,dt){
+    const p=actor.position,side=expeditionArmy.has(actor);
+    const obstacles=fighters.filter(other=>other!==actor&&other.hp&&!other.fort&&
+      (side!==expeditionArmy.has(other)||other.holding)&&p.distanceToSquared(other.position)<81);
+    if(!obstacles.length){actor.bypass=null;return delta;}
+    const clear=(x,z)=>{
+      if(Math.abs(x)>bridgeLimit(z)&&Math.abs(x)>Math.abs(p.x))return false;
+      if(serpentPass&&Math.abs(z-outpostZ)<2.9&&ramparts.some(w=>w.hp&&Math.abs(w.position.x-x)<2))return false;
+      return !obstacles.some(o=>{
+        const q=o.position,d=(x-q.x)**2+(z-q.z)**2;
+        return d<1.45**2&&d<p.distanceToSquared(q)-1e-6;
+      });
+    };
+    const step=Math.min(1,1/Math.max(.001,delta.length()));
+    if(clear(p.x+delta.x*step,p.z+delta.z*step)){actor.bypass=null;return delta;}
+    if(actor.bypass&&(actor.bypass.ttl-=dt)>0&&clear(actor.bypass.x,actor.bypass.z)){
+      const via=delta.set(actor.bypass.x-p.x,0,actor.bypass.z-p.z);
+      if(via.lengthSq()>.01)return via;
+      return via.set(0,0,0);
+    }
+    const queue=[{x:0,z:0}],seen=new Set([0]);
+    let best=delta.lengthSq(),waypoint=null;
+    for(let i=0;i<queue.length;i++){
+      const node=queue[i];
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const x=node.x+dx,z=node.z+dz,key=x*16+z;
+        if(Math.abs(x)>6||Math.abs(z)>6||seen.has(key))continue;
+        seen.add(key);
+        if(!clear(p.x+x,p.z+z))continue;
+        const first=node.first||{x:p.x+x,z:p.z+z};
+        queue.push({x,z,first});
+        const score=(delta.x-x)**2+(delta.z-z)**2;
+        if(score<best){best=score;waypoint=first;}
+      }
+    }
+    actor.bypass={...(waypoint||p),ttl:.25};
+    if(!waypoint&&actor.opponent)reservePosition(actor,actor.opponent);
+    return delta.set(actor.bypass.x-p.x,0,actor.bypass.z-p.z);
+  }
   function separateFighters(){
     const alive=fighters.filter(actor=>actor.hp&&!actor.fort);
     for(let pass=0;pass<3;pass++){
       for(let i=0;i<alive.length;i++){
         for(let j=i+1;j<alive.length;j++){
           const a=alive[i],b=alive[j];
+          if(expeditionArmy.has(a)!==expeditionArmy.has(b))continue;
           // Village formation slots are closer than melee separation. Only
           // push two allies apart while both are actively engaging enemies.
           if(expeditionArmy.has(a)&&expeditionArmy.has(b)&&
@@ -555,7 +597,12 @@ function startPrologue(complete,trip=null){
     actor.holding=range<=reach+(actor.holding ? .45 : .15)&&
       (actor.holding||approach.length()<.45||range<reach);
     const moving=!actor.holding;
-    const facing=moving?approach:delta;
+    if(moving)steerPastFighters(actor,approach,dt);
+    if(moving&&!approach.lengthSq()){
+      if(actor.soldier){actor.route.length=0;animateUnit(actor,dt);}
+      return;
+    }
+    const facing=moving&&approach.lengthSq()?approach:delta;
     const turn=actor.animateWolf?actor.face(facing,dt):0;
     if(!actor.animateWolf)actor.rotation.y=Math.atan2(facing.x,facing.z);
     actor.cooldown=Math.max(0,actor.cooldown-dt);
@@ -787,6 +834,7 @@ function startPrologue(complete,trip=null){
     }
     chosen.forEach((unit,i)=>{
       unit.crossing=null;
+      unit.bypass=null;
       unit.marching=march;
       unit.attackOrder=null;
       if(fighting){
@@ -867,7 +915,7 @@ function startPrologue(complete,trip=null){
       const ray=new T.Raycaster();
       ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),view);
       const hit=ray.intersectObjects(units,true).find(h=>h.object.visible);
-      chosen=units.filter(unit=>hit&&unit.getObjectById(hit.object.id));
+      chosen=clickedUnits(e,units.find(unit=>hit&&unit.getObjectById(hit.object.id)),units);
     }else{
       chosen=units.filter(unit=>{
         const point=unit.position.clone();
@@ -1006,6 +1054,9 @@ function startPrologue(complete,trip=null){
     const previousTravel=travel;
     advanceArrows(dt);
     advancePack(dt);
+    // Help against active enemies without pulling the next patrol.
+    const threats=trip?wolves.filter(enemy=>enemy.hp>0&&!enemy.fort&&
+      nearest(enemy,units).range<(enemy.bossName?15:12)):wolves;
     for(const wolf of wolves)if(wolf.animateWolf&&wolf.visible){
       wolf.animateWolf(dt,wolf.wolfSpeed||0);
       wolf.wolfSpeed=0;
@@ -1029,8 +1080,10 @@ function startPrologue(complete,trip=null){
       unit.engaging=false;
       if(fighting&&!unit.movingAway){
         if(!unit.attackOrder?.hp)unit.attackOrder=null;
-        const enemy=unit.attackOrder||(unit.opponent?.hp?unit.opponent:nearest(unit,wolves).enemy);
-        const engageRange=unit.holdGround ? (unit===horse?2.7:2.2) : 11;
+        const nearby=nearest(unit,wolves);
+        const assist=nearby.range<11?nearby:nearest(unit,threats);
+        const enemy=unit.attackOrder||(unit.opponent?.hp?unit.opponent:assist.enemy);
+        const engageRange=unit.holdGround ? (unit===horse?2.7:2.2) : combatResponseRange;
         const across=enemy&&serpentPass&&!enemy.fort&&
           (enemy.position.z-outpostZ)*(unit.position.z-outpostZ)<0;
         if(across&&unit.attackOrder&&breached())targets.set(unit,enemy.position.clone());
@@ -1055,15 +1108,17 @@ function startPrologue(complete,trip=null){
       const target=destination&&throughOutpost(unit,destination);
       if(target){
         const delta=target.clone().sub(unit.position);
+        const remaining=delta.length();
+        if(fighting)steerPastFighters(unit,delta,dt);
         const length=delta.length();
         const speed=unit===horse?T.MathUtils.clamp(length*1.7,1.8,5):unit.horseman?8:5;
         const distance=Math.min(length,dt*speed);
-        unit.rotation.y=Math.atan2(delta.x,delta.z);
+        if(distance)unit.rotation.y=Math.atan2(delta.x,delta.z);
         unit.position.addScaledVector(delta.normalize(),distance);
         const limit=bridgeLimit(unit.position.z);
         unit.position.x=T.MathUtils.clamp(unit.position.x,-limit,limit);
         if(unit===horse)travel+=distance;
-        if(distance===length&&target===destination){
+        if(distance===length&&target===destination&&remaining<=distance+.001){
           targets.delete(unit);
           unit.movingAway=false;
         }
