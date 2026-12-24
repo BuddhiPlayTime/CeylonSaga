@@ -19,6 +19,9 @@
     return {xp:xpRewards[road],finished:true};
   };
   window.replayMission=async id=>{
+    if(['forest','pass'].includes(id)){
+      sessionStorage.setItem('ceylonSaga.devArmy',JSON.stringify(snapshot().soldiers));
+    }
     location.search='?dev=true&mission='+(['forest','pass'].includes(id)?'firstExpedition&replay='+id:id);
   };
   try{
@@ -329,6 +332,11 @@
         [-4,12,'Stairs'],[8,4,'Wall'],[8,0,'Wall']].map(([x,z,type])=>({x,z,type,dir:0,hp:type==='Tower'?900:600}));
       data.soldiers=Array.from({length:6},(_,i)=>({x:i*1.6-7,z:17,angle:Math.PI,archer:true,route:[]}));
       data.removed=trees.flatMap((t,i)=>data.removed.includes(i)||data.walls.some(w=>overlapsTree(t,{...w,w:2,d:2}))?[i]:[]);
+    }
+    if(data&&['forest','pass'].includes(params.get('replay'))){
+      const army=JSON.parse(sessionStorage.getItem('ceylonSaga.devArmy'));
+      sessionStorage.removeItem('ceylonSaga.devArmy');
+      if(Array.isArray(army)&&army.length)data.soldiers=army;
     }
     el('loginGate').hidden=true;
     document.querySelector('main').hidden=false;

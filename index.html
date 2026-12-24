@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=horseman-1">
+  <link rel="stylesheet" href="style.css?v=troops-1">
 </head>
 <body>
   <div id="loginGate">
@@ -107,6 +107,15 @@
         <button data-road="forest">Forest Trail · 350 m · 2 bosses</button>
         <button data-road="pass">Serpent Pass · 500 m · Outpost &amp; 2 bosses</button>
       </div>
+      <section id="expeditionParty" hidden aria-label="Choose troops">
+        <div id="partyRows"></div>
+        <div class="partySummary">
+          <strong id="partyTotal" aria-live="polite"></strong>
+          <button id="clearParty">Clear</button>
+          <button id="fillParty">Fill</button>
+        </div>
+        <button id="departJourney">Start expedition</button>
+      </section>
       <button id="leaveJourney">Cancel</button>
     </dialog>
     <span id="onlinePlayers" hidden><b id="onlineCount"></b> online</span>
@@ -314,7 +323,7 @@
   <script src="build/assaguththa.js?v=1"></script>
   <script src="build/cavalry.js?v=1"></script>
   <script src="mounted.js?v=horseman-1"></script>
-  <script src="villagers.js?v=horseman-1"></script>
+  <script src="villagers.js?v=horseman-4"></script>
   <script src="paddies.js?v=bridges-1"></script>
   <script src="buildings.js?v=horseman-1"></script>
   <script src="build/granary.js"></script>
@@ -341,9 +350,11 @@
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=gift-2"></script>
   <script src="crossing.js?v=formation-1"></script>
-  <script src="prologue.js?v=horseman-1"></script>
+  <script src="build/wolf.js?v=1"></script>
+  <script src="wolf.js?v=3"></script>
+  <script src="prologue.js?v=breach-1"></script>
   <script src="tutorial.js?v=horseman-1"></script>
-  <script src="saves.js?v=horseman-1"></script>
+  <script src="saves.js?v=presets-1"></script>
   <script src="scout.js?v=horseman-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -365,6 +376,6 @@
     })();
   </script>
   <script src="music.js?v=campaign-4"></script>
-  <script src="cloud-save.js?v=siege-3"></script>
+  <script src="cloud-save.js?v=presets-1"></script>
 </body>
 </html>

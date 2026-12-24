@@ -715,6 +715,16 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #routes button {display:block;width:100%;margin:10px 0;color:#ffdb91}
 #journey button:disabled {opacity:.55}
 #leaveJourney {margin-top:10px}
+#journey {box-sizing:border-box;max-height:92dvh;overflow-y:auto}
+#partyRows>div,.partySummary {display:flex;gap:6px;align-items:center;padding:10px 0;border-top:1px solid #d2ab6444}
+#partyRows label,.partySummary strong {flex:1;text-align:left;color:#ffdf98}
+#partyRows small {display:block;margin-top:4px;color:#c1d7b2;font:13px Arial,sans-serif}
+#partyRows input {width:3em;padding:6px 0;text-align:center;appearance:textfield;border:1px solid #998354;background:#0c2119;color:#fff3cf;border-radius:5px;font:bold 17px Georgia}
+#partyRows input::-webkit-inner-spin-button,#partyRows input::-webkit-outer-spin-button {appearance:none;margin:0}
+#partyRows button {width:34px;height:34px;padding:0;font-size:20px}
+#partyRows [data-empty] {opacity:.55}
+#journey #departJourney {width:100%;padding:11px;background:#ecc575;color:#17291d;font-weight:bold}
+@media(max-width:400px){#journey{padding:16px}.partySummary button{padding:6px}}
 
 #build .buildCount {position:absolute;right:4px;top:4px;padding:2px 4px;border-radius:4px;background:#102219e6;font:bold 12px Georgia,serif;color:#ffe099}
 #build [data-kind]:disabled {cursor:default}

@@ -360,9 +360,10 @@ function showPortrait(military=!!selected?.soldier){
     militaryCamera.position.set(.42,1.94,2.15);
     militaryCamera.lookAt(0,1.89,0);
     let cavalryPortrait;
-    const cavalryCamera=camera.clone();
-    cavalryCamera.position.set(3.6,3.3,4.6);
-    cavalryCamera.lookAt(0,2.1,0);
+    // Keep the nearer horse's head from dominating the rider's close-up.
+    const cavalryCamera=new T.OrthographicCamera(-.66,.66,.72,-.72,.1,15);
+    cavalryCamera.position.set(2.55,3.93,6.1);
+    cavalryCamera.lookAt(0,2.70,.34);
     portraitView=(military=!!selected?.soldier)=>{
       const kind=selectedBuilding?.kind;
       const mounted=kind===stableKind||selected?.horseman;

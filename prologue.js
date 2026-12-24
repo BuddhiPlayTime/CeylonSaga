@@ -115,6 +115,7 @@ function startPrologue(complete,trip=null){
     return 3*Math.sin(z*.16)*Math.min(1,Math.abs(z-bridgeZ)/10,Math.abs(z-entranceZ)/6);
   }
   function bridgeLimit(z){
+    if(serpentPass&&Math.abs(z-outpostZ)<8)return 21;
     if(trip)return Math.min(11,halfWidth+Math.max(0,Math.abs(z-bridgeZ)-6));
     return Math.min(trip?11:7,2.8+Math.max(0,Math.abs(z-bridgeZ)-6));
   }
@@ -185,34 +186,13 @@ function startPrologue(complete,trip=null){
   horse.ring.scale.setScalar(1.4);
   horse.add(horse.ring);
   const units=trip?escort:[horse,...escort],targets=new Map();
-  function spawnWolf(side){
-    const wolf=new T.Group();
-
+  const wolfPack=createWolfPack();
+  function spawnWolf(){
+    const wolf=wolfPack.spawn();
     world.add(wolf);
-    const coat=side<0?0x53545a:0x76695e;
-    const fur=0x332f33;
-    function body(color,x,y,z,w,h,d){
-      return part(wolf,ball,color,x,y,z,w,h,d);
-    }
-    body(coat,0,.82,0,.44,.46,.94);
-    body(fur,0,1.04,-.15,.36,.29,.78);
-    body(0xccc1a5,0,.91,.57,.39,.49,.38);
-    body(coat,0,1.28,.76,.44,.43,.47);
-    body(0xc5b9a5,0,1.15,1.15,.24,.18,.32);
-    body(0x201d1e,0,1.2,1.43,.15,.12,.12);
-    body(coat,0,.68,-1.12,.21,.22,.67).rotation.x=-.48;
-    wolf.legs=[];
-    for(const sign of [-1,1]){
-      part(wolf,new T.ConeGeometry(.19,.52,4),fur,sign*.25,1.68,.69,1,1,1);
-      body(0xffb331,sign*.22,1.36,1.12,.065,.055,.045);
-      for(const end of [-1,1]){
-        const leg=body(coat,sign*.26,.43,end*.54,.14,.46,.16);
-        wolf.legs.push({leg,phase:sign*end});
-      }
-    }
     return wolf;
   }
-  const wolves=trip?[]:[spawnWolf(-1),spawnWolf(1),spawnWolf(-1),spawnWolf(1)];
+  const wolves=trip?[]:Array.from({length:4},spawnWolf);
   function placePack(){
     wolves.forEach((wolf,i)=>wolf.position.set(i%2?5:-5,0,ambushZ-Math.floor(i/2)*3));
   }
@@ -236,19 +216,22 @@ function startPrologue(complete,trip=null){
       const count=serpentPass?(index===2?4:3):2;
       for(let i=0;i<count;i++){
         const bandit=serpentPass?(index%2===1||index===2||i%2===1):index===1;
-        const enemy=bandit?forestFighter():spawnWolf(i%2?1:-1);
+        const enemy=bandit?forestFighter():spawnWolf();
         enemy.position.set(roadX(z)+(i-(count-1)/2)*2.5,0,z);
         wolves.push(enemy);
       }
     });
   }
-  const gates=[],dust=[];
+  const gates=[],dust=[],ramparts=[];
+  const outpostZ=spawnZ-200-2.2;
+  const breached=()=>ramparts.some(piece=>piece.hp===0);
+  const currentGate=()=>gates.find(g=>g.boss.hp&&(!g.boss.fort||!breached()));
   if(forestTrail){
     const rock=new T.DodecahedronGeometry(1);
     for(const distance of [150,300]){
       const z=spawnZ-distance;
       const ranger=distance===300;
-      const boss=ranger?forestFighter(true):spawnWolf(-1);
+      const boss=ranger?forestFighter(true):spawnWolf();
       boss.bossName=ranger?'Forest Ranger':'Wolf Boss';
       boss.position.set(roadX(z),0,z);
       boss.scale.setScalar(ranger?1.35:1.85);
@@ -274,30 +257,32 @@ function startPrologue(complete,trip=null){
     }
   }
   if(serpentPass){
-    const outpost=new T.Group();
-    outpost.position.set(roadX(spawnZ-200),0,spawnZ-200);
-    outpost.bossName='Outpost Wall';
-    outpost.fort=true;
-    world.add(outpost);
-    const wall=new T.Group();
-    wall.position.z=outpost.position.z;
-    world.add(wall);
-    const stake=new T.CylinderGeometry(.37,.44,1,8);
+    const layout=new Map();
+    for(let i=-3;i<=3;i++){
+      const type=i===0?'Gate':Math.abs(i)===3?'Tower':'Wall';
+      layout.set(wallKey(i*4,0),{x:i*4,z:0,dir:0,type});
+    }
+    for(const tile of layout.values()){
+      const mesh=new T.Mesh(wallShape(tile,wallMask(tile,layout)),rampartMaterial);
+      mesh.position.set(roadX(spawnZ-200)+tile.x,0,outpostZ);
+      mesh.castShadow=mesh.receiveShadow=true;
+      if(tile.type==='Gate')gateDoors(mesh,tile,rampartMaterial);
+      world.add(mesh);
+      const piece=new T.Group();
+      piece.position.set(mesh.position.x,0,outpostZ+2.2);
+      piece.fort=true;
+      piece.wall=mesh;
+      piece.tile=tile;
+      piece.layout=layout;
+      world.add(piece);
+      ramparts.push(piece);
+      wolves.push(piece);
+      if(tile.type==='Gate'){
+        piece.bossName='Outpost Wall';
+        gates.push({boss:piece,distance:200});
+      }
+    }
     const spike=new T.ConeGeometry(.39,.9,8);
-    for(let i=-15;i<=15;i++){
-      const h=3.1+.3*Math.cos(i*4);
-      part(wall,stake,i%2?0x744320:0x925a30,i*.8,h/2,0,1,h,1).castShadow=true;
-      part(wall,spike,0xd09355,i*.8,h+.4,0,1,1,1);
-    }
-    for(const y of [.7,2.4])part(wall,box,0x49281b,0,y,.45,25,.34,.32);
-    for(const side of [-1,1]){
-      const x=outpost.position.x+side*3;
-      part(wall,box,0x4b301c,x,3,0,.5,6,.5);
-      part(wall,box,0x94271d,x,4.5,.55,1.6,2.6,.1);
-      part(wall,ball,0xefbc5a,x,4.6,.65,.48,.48,.1);
-    }
-    wolves.push(outpost);
-    gates.push({boss:outpost,wall,distance:200});
     for(const distance of [250,500]){
       const king=distance===500;
       const boss=new T.Group(),neck=new T.Group();
@@ -336,15 +321,66 @@ function startPrologue(complete,trip=null){
       gates.push({boss,distance});
     }
   }
-  function updateGates(dt){
-    for(const {boss,wall} of gates){
-      if(boss.hp||!wall?.visible)continue;
+  function collapse(wall,width,count){
       wall.visible=false;
-      if(boss.arrow)boss.arrow.visible=false;
-      for(let i=0;i<65;i++){
-        const puff=part(world,ball,[0xc99d63,0x94724a,0xe2ba84][i%3],Math.random()*24-12,.7,wall.position.z,.2,.2,.2);
+      renderer.shadowMap.needsUpdate=true;
+      for(let i=0;i<count;i++){
+        const puff=part(world,ball,[0xc99d63,0x94724a,0xe2ba84][i%3],wall.position.x+(Math.random()-.5)*width,.7,wall.position.z,.2,.2,.2);
         dust.push({puff,age:0,velocity:new T.Vector3(Math.random()*6-3,3+Math.random()*6,Math.random()*9-4.5)});
       }
+  }
+  // Approach the opening on the near side, then clear the far edge before
+  // steering back toward the formation slot. Keep the same gap mid-crossing.
+  function throughOutpost(unit,goal){
+    if(!serpentPass||!breached())return goal;
+    const p=unit.position,dz=p.z-outpostZ;
+    const side=Math.sign(dz)||1;
+    if(unit.crossing){
+      const {exit}=unit.crossing;
+      if(Math.abs(p.z-exit.z)>.05)return exit;
+      unit.crossing=null;
+      return goal;
+    }
+    if(Math.abs(dz)>7)return goal;
+    if(unit.marching&&side<0){
+      if(goal.z>outpostZ-3)return new T.Vector3(goal.x,0,outpostZ-3.4);
+      return goal;
+    }
+    if((goal.z-outpostZ)*side>=3)return goal;
+    if(!unit.marching&&Math.abs(goal.z-outpostZ)<3){
+      if(ramparts.some(w=>!w.hp&&Math.abs(goal.x-w.position.x)<=1.35)){
+        if(Math.abs(p.x-goal.x)>.12&&Math.abs(dz)>=2.95)
+          return new T.Vector3(goal.x,0,outpostZ+side*3.4);
+        return goal;
+      }
+      goal.z=outpostZ+side*3.4;
+      return goal;
+    }
+    const gap=ramparts.filter(w=>!w.hp).reduce((a,b)=>
+      Math.abs(a.position.x-p.x)<=Math.abs(b.position.x-p.x)?a:b);
+    const x=gap.position.x+(units.indexOf(unit)%3-1)*.82;
+    if(Math.abs(p.x-x)>.12&&Math.abs(dz)>=2.94)
+      return new T.Vector3(x,0,outpostZ+side*3.4);
+    const exit=new T.Vector3(x,0,outpostZ-side*3.4);
+    unit.crossing={exit};
+    return exit;
+  }
+  function updateGates(dt){
+    for(const piece of ramparts){
+      if(piece.hp||!piece.wall.visible)continue;
+      collapse(piece.wall,4,24);
+      piece.layout.delete(wallKey(piece.tile.x,0));
+      for(const other of ramparts){
+        if(other.hp)other.wall.geometry=wallShape(other.tile,wallMask(other.tile,piece.layout));
+      }
+      for(const unit of units){
+        if(unit.opponent?.fort&&!unit.attackOrder?.hp)disengage(unit);
+      }
+    }
+    for(const {boss,wall} of gates){
+      if(boss.hp||!wall?.visible)continue;
+      if(boss.arrow)boss.arrow.visible=false;
+      collapse(wall,24,65);
     }
     for(let i=dust.length-1;i>=0;i--){
       const d=dust[i];
@@ -354,9 +390,15 @@ function startPrologue(complete,trip=null){
       d.puff.scale.setScalar(1.25*Math.sin(Math.PI*Math.min(1,d.age)));
       if(d.age>=1){world.remove(d.puff);dust.splice(i,1);}
     }
-    const gate=gates.find(g=>g.boss.hp);
+    if(breached())for(const unit of units){
+      const p=unit.position,dz=p.z-outpostZ;
+      if(Math.abs(dz)>=2.95)continue;
+      if(ramparts.some(w=>!w.hp&&Math.abs(p.x-w.position.x)<=1.35))continue;
+      p.z=outpostZ+(Math.sign(dz)||1)*2.95;
+    }
+    const gate=currentGate();
     if(!gate)return;
-    const boundary=gate.wall?gate.wall.position.z+(gate.boss.fort?1.2:2.3):spawnZ-gate.distance-3;
+    const boundary=gate.boss.fort?gate.boss.position.z+1.2:gate.wall?gate.wall.position.z+2.3:spawnZ-gate.distance-3;
     for(const unit of units){
       if(!unit.hp||unit.position.z>boundary)continue;
       unit.position.z=boundary;
@@ -389,6 +431,7 @@ function startPrologue(complete,trip=null){
   function nearest(actor,opponents){
     let enemy=null,range=Infinity;
     for(const other of opponents){
+      if(other.fort&&(!other.bossName||breached()))continue;
       const distance=actor.position.distanceTo(other.position);
       if(other.hp>0&&distance<range){
         enemy=other;
@@ -461,7 +504,7 @@ function startPrologue(complete,trip=null){
   const flights=[];
   function defeatActor(actor){
     if(actor.forestEnemy)fallForestEnemy(actor,u=>{u.visible=false;});
-    else actor.visible=false;
+    else if(!actor.animateWolf)actor.visible=false;
   }
   function advanceArrows(dt){
     for(let i=flights.length-1;i>=0;i--){
@@ -487,6 +530,10 @@ function startPrologue(complete,trip=null){
       reservePosition(actor,enemy);
     }
     const delta=enemy.position.clone().sub(actor.position);
+    if(enemy.fort&&actor.position.z<outpostZ){
+      delta.z=outpostZ-2.2-actor.position.z;
+      actor.slot.z=-Math.abs(actor.slot.z);
+    }
     const range=delta.length();
     if(actor.archer&&range<=10){
       actor.route.length=0;
@@ -509,7 +556,8 @@ function startPrologue(complete,trip=null){
       (actor.holding||approach.length()<.45||range<reach);
     const moving=!actor.holding;
     const facing=moving?approach:delta;
-    actor.rotation.y=Math.atan2(facing.x,facing.z);
+    const turn=actor.animateWolf?actor.face(facing,dt):0;
+    if(!actor.animateWolf)actor.rotation.y=Math.atan2(facing.x,facing.z);
     actor.cooldown=Math.max(0,actor.cooldown-dt);
     if(moving){
       if(actor===horse&&actor.windingUp){
@@ -517,16 +565,18 @@ function startPrologue(complete,trip=null){
         actor.cooldown=0;
         actor.cancelSwing();
       }
-      const stride=Math.min(approach.length(),dt*(beast?4:actor.horseman?8:5));
+      const stride=Math.min(approach.length(),dt*(beast?4:actor.horseman?8:5)*Math.max(0,Math.cos(turn)));
+      if(actor.animateWolf)actor.wolfSpeed=dt?stride/dt:0;
       actor.position.addScaledVector(approach.normalize(),stride);
       if(actor===horse)travel+=stride;
     }else if(actor===horse&&!actor.cooldown&&!actor.windingUp){
       actor.swing();
       actor.windingUp=true;
       actor.cooldown=.32;
-    }else if(!actor.cooldown){
+    }else if(!actor.cooldown&&turn<.25){
       if(actor===horse)actor.windingUp=false;
       actor.cooldown=beast ? 1.2 : actor===horse ? .63 : .95;
+      actor.bite?.();
       enemy.hp=Math.max(0,enemy.hp-(actor.serpent?(actor.king?23:18):actor.bossName?13:beast?(serpentPass?12:9):19));
       if(!enemy.hp)defeatActor(enemy);
     }
@@ -536,10 +586,7 @@ function startPrologue(complete,trip=null){
       actor.speed=moving?4:0;
       if(!moving&&!actor.attack)actor.attack='attack1';
       animateUnit(actor,dt);
-    }else if(beast){
-      for(const {leg,phase} of actor.legs)leg.rotation.x=moving?phase*Math.sin(last*.018)*.65:0;
-      actor.rotation.x=-Math.max(0,actor.cooldown-1)*.75;
-    }else{
+    }else if(!beast){
       reveal(actor.position);
       if(actor!==horse){
         actor.route.length=moving?1:0;
@@ -585,7 +632,13 @@ function startPrologue(complete,trip=null){
             continue;
           }
         }
-        if(near.range<(enemy.bossName?15:12))fight(enemy,near.enemy,dt);
+        const range=enemy.bossName?15:12;
+        // Keep the same combat slot when two soldiers are nearly equidistant.
+        const current=enemy.animateWolf&&enemy.opponent?.hp>0?enemy.opponent:null;
+        if(current&&enemy.position.distanceTo(current.position)<Math.min(range,near.range+1.5)){
+          fight(enemy,current,dt);
+        }else if(near.range<range)fight(enemy,near.enemy,dt);
+        else if(enemy.animateWolf)disengage(enemy);
         else if(enemy.soldier){
           enemy.route.length=0;
           animateUnit(enemy,dt);
@@ -665,7 +718,7 @@ function startPrologue(complete,trip=null){
       point.y=actor.serpent||actor.fort?5.8:actor.bossName?4.4:actor===horse||actor.horseman?3.65:2.6;
       point.project(view);
       const x=(1+point.x)*innerWidth/2-19,y=(1-point.y)*innerHeight/2;
-      if(actor.bossName){
+      if(actor.bossName&&(!actor.fort||!breached())){
         screen.save();
         screen.font='bold 15px Georgia';
         screen.textAlign='center';
@@ -703,12 +756,18 @@ function startPrologue(complete,trip=null){
   let hoverPoint=null;
   function wolfAt(e){
     if(!e||step>=0||packDefeated||!chosen.some(u=>u.hp))return null;
-    let wolf=enemyUnderPointer(e,wolves,view,scale);
+    let wolf=enemyUnderPointer(e,serpentPass?wolves.filter(w=>!w.fort):wolves,view,scale);
     if(!wolf&&serpentPass){
       const x=centerX+(e.clientX-innerWidth/2)/scale;
       const z=center+(e.clientY-innerHeight/2)/(scale*.8);
-      wolf=wolves.find(u=>u.hp&&((u.fort&&Math.abs(x)<12.5&&z>=u.position.z-4&&z<=u.position.z+.7)||
-        (u.serpent&&Math.abs(x-u.position.x)<1.8&&z>=u.position.z-4&&z<=u.position.z+1.8)));
+      if(Math.abs(x-roadX(spawnZ-200))<14.5&&Math.abs(z-outpostZ)<9){
+        const ray=new T.Raycaster();
+        ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),view);
+        const intact=ramparts.filter(p=>p.hp>0);
+        const hit=ray.intersectObjects(intact.map(p=>p.wall),true)[0];
+        if(hit)wolf=intact.find(p=>p.wall===hit.object||p.wall.getObjectById(hit.object.id));
+      }
+      wolf??=wolves.find(u=>u.hp&&u.serpent&&Math.abs(x-u.position.x)<1.8&&z>=u.position.z-4&&z<=u.position.z+1.8);
     }
     if(!wolf)return null;
     const p=wolf.position;
@@ -727,6 +786,7 @@ function startPrologue(complete,trip=null){
       x=T.MathUtils.clamp(x,-room,room);
     }
     chosen.forEach((unit,i)=>{
+      unit.crossing=null;
       unit.marching=march;
       unit.attackOrder=null;
       if(fighting){
@@ -788,6 +848,7 @@ function startPrologue(complete,trip=null){
         if(wolf){
           fighting=true;
           for(const u of chosen.filter(u=>u.hp)){
+            u.crossing=null;
             u.marching=false;
             targets.delete(u);
             disengage(u);
@@ -922,6 +983,7 @@ function startPrologue(complete,trip=null){
         daylight.shadow.dispose();
         crossing?.dispose();
         renderer.shadowMap.needsUpdate=true;
+        wolfPack.dispose();
         horse.dispose();
         guide.dispose();
         complete();
@@ -944,6 +1006,10 @@ function startPrologue(complete,trip=null){
     const previousTravel=travel;
     advanceArrows(dt);
     advancePack(dt);
+    for(const wolf of wolves)if(wolf.animateWolf&&wolf.visible){
+      wolf.animateWolf(dt,wolf.wolfSpeed||0);
+      wolf.wolfSpeed=0;
+    }
     for(const unit of units){
       if(!unit.hp){
         if(unit.archer){
@@ -965,7 +1031,10 @@ function startPrologue(complete,trip=null){
         if(!unit.attackOrder?.hp)unit.attackOrder=null;
         const enemy=unit.attackOrder||(unit.opponent?.hp?unit.opponent:nearest(unit,wolves).enemy);
         const engageRange=unit.holdGround ? (unit===horse?2.7:2.2) : 11;
-        if(enemy&&(unit.attackOrder||unit.position.distanceTo(enemy.position)<engageRange)){
+        const across=enemy&&serpentPass&&!enemy.fort&&
+          (enemy.position.z-outpostZ)*(unit.position.z-outpostZ)<0;
+        if(across&&unit.attackOrder&&breached())targets.set(unit,enemy.position.clone());
+        if(enemy&&!across&&!unit.crossing&&(unit.attackOrder||unit.position.distanceTo(enemy.position)<engageRange)){
           unit.engaging=true;
           fight(unit,enemy,dt);
           continue;
@@ -982,7 +1051,8 @@ function startPrologue(complete,trip=null){
         const z=Math.max(bridgeZ,group.z+slot.z);
         targets.set(unit,new T.Vector3(roadX(group.z)+slot.x,0,z));
       }
-      const target=targets.get(unit);
+      const destination=targets.get(unit);
+      const target=destination&&throughOutpost(unit,destination);
       if(target){
         const delta=target.clone().sub(unit.position);
         const length=delta.length();
@@ -993,7 +1063,7 @@ function startPrologue(complete,trip=null){
         const limit=bridgeLimit(unit.position.z);
         unit.position.x=T.MathUtils.clamp(unit.position.x,-limit,limit);
         if(unit===horse)travel+=distance;
-        if(distance===length){
+        if(distance===length&&target===destination){
           targets.delete(unit);
           unit.movingAway=false;
         }
@@ -1009,8 +1079,8 @@ function startPrologue(complete,trip=null){
     if(trip){
       chosen=chosen.filter(u=>u.hp);
       const alive=units.filter(u=>u.hp);
-      const gate=gates.find(g=>g.boss.hp);
-      const goal=gate?(gate.boss.fort?'Destroy the ':'Defeat the ')+gate.boss.bossName+' at '+gate.distance+' m':'Reach the treasure';
+      const gate=currentGate();
+      const goal=gate?(gate.boss.fort?'Breach one outpost section':'Defeat the '+gate.boss.bossName)+' at '+gate.distance+' m':'Reach the treasure';
       objective.textContent=goal+' · '+alive.length+' / '+units.length+' alive';
       if(!alive.length||!gate&&alive.some(u=>u.position.distanceTo(guide.position)<=3)){
         step=0;
@@ -1119,7 +1189,7 @@ function startPrologue(complete,trip=null){
       screen.strokeRect(...rect);
     }
     drawHealth();
-    const destination=gates.find(g=>g.boss.hp)?.boss||guide;
+    const destination=currentGate()?.boss||guide;
     const markerGap=destination===guide?gap:nearest(destination,units).range;
     const markerY=innerHeight/2+(destination.position.z-center)*scale*.8;
     waypoint.hidden=!trip&&fighting&&units.some(unit=>unit.hp&&Math.abs(unit.position.z-ambushZ)<17);

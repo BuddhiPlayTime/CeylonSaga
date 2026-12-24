@@ -278,7 +278,8 @@ function completeMission(){
 function saveGame(){
   if(savesReady&&!scouting)queueCloudSave({...snapshot(),prologueCompleted:true,campaignVersion:2,completedMissions:[...completedMissions],granaryTutorial,raidState:raidSnapshot(),palaceRepair:palaceRepair&&structuredClone(palaceRepair)});
 }
-async function startGame(data){
+async function startGame(data,account='local-dev'){
+  partyProfile=account;
 
   loadCampaign(data);
   playerXP=savedXP(data);
@@ -292,10 +293,12 @@ async function startGame(data){
     history.replaceState(history.state,'',url);
   }
   if(arrived&&data.soldiers?.length&&['forest','pass'].includes(replay)&&!remainingExpeditionTime(replay)){
+    let status;
     try{
-      const status=await expeditionStatus();
-      if(!status[replay])return beginExpedition(data,replay);
+      status=await expeditionStatus();
     }catch(error){console.warn('Expedition status unavailable',error)}
+    const party=readExpeditionParty(replay,data.soldiers);
+    if(status&&!status[replay]&&party)return beginExpedition(party,replay);
     startVillage(data);
     document.querySelector('#expeditions').click();
     return;
@@ -529,7 +532,122 @@ const journeyInfo=document.querySelector('#journeyInfo');
 const leaveJourney=document.querySelector('#leaveJourney');
 let routeTimer;
 const routeButtons=journey.querySelectorAll('[data-road]');
-for(const button of routeButtons)button.dataset.label=button.textContent;
+const expeditionLimits={forest:15,pass:20};
+const partyKey='ceylonSaga.expeditionParty';
+let partyProfile;
+const presetKey=road=>partyKey+'.preset.v1.'+partyProfile+'.'+road;
+function readPartyPreset(road){
+  try{
+    const counts=JSON.parse(localStorage.getItem(presetKey(road)));
+    if(Array.isArray(counts)&&counts.length===troopTypes.length&&
+      counts.every(n=>Number.isSafeInteger(n)&&n>=0))return counts;
+  }catch{}
+  return troopTypes.map(()=>0);
+}
+const partyPanel=document.querySelector('#expeditionParty');
+const routesPanel=document.querySelector('#routes');
+const depart=document.querySelector('#departJourney');
+const troopTypes=['Swordsmen','Archers','Horsemen'];
+const troopIndex=u=>u.horseman?2:u.archer?1:0;
+let pickedRoad,routeSummary,departing=false;
+for(const button of routeButtons)button.dataset.label=button.textContent+' · Max '+expeditionLimits[button.dataset.road];
+
+// Carry counts across the route reload. Only the freshly loaded army supplies units.
+function readExpeditionParty(road,army){
+  let pick;
+  try{
+    pick=JSON.parse(sessionStorage.getItem(partyKey));
+    sessionStorage.removeItem(partyKey);
+  }catch{return null;}
+  const counts=pick?.counts;
+  if(pick?.road!==road||!Array.isArray(counts)||counts.length!==troopTypes.length||
+    !counts.every(n=>Number.isSafeInteger(n)&&n>=0))return null;
+  const total=counts.reduce((a,b)=>a+b,0);
+  if(!total||total>expeditionLimits[road])return null;
+  const party=army.filter(unit=>{
+    const i=troopIndex(unit);
+    if(!counts[i])return false;
+    counts[i]--;
+    return true;
+  });
+  return party.length===total?party:null;
+}
+const partyRows=troopTypes.map((name,i)=>{
+  const row=document.createElement('div');
+  const input=document.createElement('input');
+  input.type='number';
+  input.min=0;
+  input.value=0;
+  input.id='partyCount'+i;
+  const label=document.createElement('label');
+  label.htmlFor=input.id;
+  label.textContent=name;
+  const stock=document.createElement('small');
+  label.append(stock);
+  function step(delta){
+    const button=document.createElement('button');
+    button.textContent=delta>0?'+':'−';
+    button.setAttribute('aria-label',(delta>0?'Add ':'Remove ')+name);
+    button.onclick=()=>{input.value=Number(input.value)+delta;updateParty(i);};
+    return button;
+  }
+  const minus=step(-1),plus=step(1);
+  input.oninput=()=>updateParty(i);
+  input.onblur=()=>{if(!input.value)input.value=0;};
+  row.append(label,minus,input,plus);
+  document.querySelector('#partyRows').append(row);
+  return {row,input,stock,minus,plus,available:0};
+});
+const partyCounts=()=>partyRows.map(r=>Number(r.input.value));
+function updateParty(changed,remember=changed!==undefined){
+  const cap=expeditionLimits[pickedRoad];
+  if(changed!==undefined){
+    const {input,available}=partyRows[changed];
+    const others=partyCounts().reduce((sum,n,i)=>i===changed?sum:sum+n,0);
+    if(input.value!=='')input.value=T.MathUtils.clamp(Math.floor(Number(input.value)),0,Math.min(available,cap-others));
+  }
+  const counts=partyCounts(),total=counts.reduce((a,b)=>a+b,0);
+  // Only edits replace the preset. A temporary troop shortage must not erase it.
+  if(remember){
+    try{localStorage.setItem(presetKey(pickedRoad),JSON.stringify(counts));}
+    catch{journeyInfo.textContent='Browser storage unavailable. This selection won’t be remembered.';}
+  }
+  partyRows.forEach(({input,minus,plus,available},i)=>{
+    input.max=Math.min(available,cap-total+counts[i]);
+    input.disabled=departing||!available;
+    minus.disabled=departing||!counts[i];
+    plus.disabled=departing||counts[i]>=available||total>=cap;
+  });
+  document.querySelector('#partyTotal').textContent=total+' / '+cap+' troops';
+  document.querySelector('#clearParty').disabled=departing||!total;
+  document.querySelector('#fillParty').disabled=departing||total>=Math.min(cap,soldiers.length);
+  depart.disabled=departing||total<1||total>cap;
+  leaveJourney.disabled=departing;
+}
+function fillParty(){
+  let left=expeditionLimits[pickedRoad]-partyCounts().reduce((a,b)=>a+b,0);
+  while(left>0){
+    const row=partyRows.find(r=>Number(r.input.value)<r.available);
+    if(!row)break;
+    row.input.value=Number(row.input.value)+1;
+    left--;
+  }
+  updateParty(undefined,true);
+}
+document.querySelector('#fillParty').onclick=fillParty;
+document.querySelector('#clearParty').onclick=()=>{
+  partyRows.forEach(r=>r.input.value=0);
+  updateParty(undefined,true);
+};
+function showRoutes(){
+  pickedRoad=null;
+  partyPanel.hidden=true;
+  routesPanel.hidden=false;
+  journey.querySelector('h2').textContent='Expeditions';
+  journeyInfo.textContent=routeSummary;
+  leaveJourney.textContent='Cancel';
+  refreshRoutes();
+}
 function refreshRoutes(){
   for(const button of routeButtons){
     const left=remainingExpeditionTime(button.dataset.road);
@@ -542,6 +660,7 @@ document.querySelector('#expeditions').onclick=async()=>{
   if(!savesReady||scouting||raid||placement||drag)return;
   keys.clear();
   edgePointer=null;
+  showRoutes();
   for(const b of routeButtons)b.disabled=true;
   journeyInfo.textContent='Checking expedition availability…';
   journey.showModal();
@@ -556,31 +675,56 @@ document.querySelector('#expeditions').onclick=async()=>{
     journeyInfo.textContent='Cannot check expedition availability. Reopen Expeditions to retry.';
     return;
   }
-  journeyInfo.textContent=soldiers.length
+  routeSummary=soldiers.length
     ?'Army size · '+soldiers.length+'. Get one soldier past wolves and raiders to the chest for gold and supplies. All troops return after the expedition.'
-    :'Train at least one soldier at the Barrack to begin.';
-  refreshRoutes();
+    :'Train at least one unit at the Barrack or Stable to begin.';
+  showRoutes();
   clearInterval(routeTimer);
   routeTimer=setInterval(refreshRoutes,1000);
 };
-leaveJourney.onclick=()=>journey.close();
+leaveJourney.onclick=()=>pickedRoad?showRoutes():journey.close();
+journey.oncancel=e=>{if(departing)e.preventDefault();};
 journey.onkeydown=e=>e.stopPropagation();
-for(const button of journey.querySelectorAll('[data-road]')){
-  button.onclick=async()=>{
+for(const button of routeButtons){
+  button.onclick=()=>{
     if(remainingExpeditionTime(button.dataset.road))return refreshRoutes();
-    clearInterval(routeTimer);
-    for(const b of journey.querySelectorAll('button'))b.disabled=true;
-    journeyInfo.textContent='Saving your village…';
-    const error=await replayMission(button.dataset.road);
-    if(error){
-      journeyInfo.textContent=error;
-      leaveJourney.disabled=false;
-      refreshRoutes();
-      routeTimer=setInterval(refreshRoutes,1000);
-    }
+    pickedRoad=button.dataset.road;
+    routesPanel.hidden=true;
+    partyPanel.hidden=false;
+    journey.querySelector('h2').textContent=pickedRoad==='forest'?'Forest Trail':'Serpent Pass';
+    journeyInfo.textContent='Choose up to '+expeditionLimits[pickedRoad]+' troops for this expedition.';
+    leaveJourney.textContent='Back to routes';
+    const preset=readPartyPreset(pickedRoad);
+    let remaining=expeditionLimits[pickedRoad];
+    partyRows.forEach((r,i)=>{
+      r.available=soldiers.filter(u=>troopIndex(u)===i).length;
+      r.stock.textContent=r.available+' available';
+      r.row.toggleAttribute('data-empty',!r.available);
+      const count=Math.min(preset[i],r.available,remaining);
+      r.input.value=count;
+      remaining-=count;
+    });
+    updateParty();
   };
 }
-function beginExpedition(data,road){
+depart.onclick=async()=>{
+  if(depart.disabled||!pickedRoad||departing)return;
+  departing=true;
+  updateParty();
+  journeyInfo.textContent='Saving your village…';
+  try{
+    sessionStorage.setItem(partyKey,JSON.stringify({road:pickedRoad,counts:partyCounts()}));
+    const error=await replayMission(pickedRoad);
+    if(!error)return;
+    journeyInfo.textContent=error;
+  }catch{
+    journeyInfo.textContent='Could not prepare your expedition. Check browser storage and retry.';
+  }
+  try{sessionStorage.removeItem(partyKey);}catch{}
+  departing=false;
+  updateParty();
+};
+function beginExpedition(party,road){
   const exit=document.querySelector('#exitReplay');
   exit.hidden=false;
   exit.textContent='Retreat';
@@ -613,5 +757,5 @@ function beginExpedition(data,road){
       }finally{leaveJourney.disabled=false;}
     }
     await bank();
-  },{road,count:data.soldiers.length,army:data.soldiers});
+  },{road,count:party.length,army:party});
 }

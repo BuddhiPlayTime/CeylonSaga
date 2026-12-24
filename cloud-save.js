@@ -295,7 +295,7 @@
         if(pending)throw Error('Your recent village changes are stored on this device. Reconnect and retry to sync them.');
       }
       progress(97,'Preparing the map…');
-      await startGame(village);
+      await startGame(village,owner);
       el('accountEmailDisplay').textContent=user.email;
       el('accountButton').title='Account · '+name;
       progress(100,'Ready to play');
