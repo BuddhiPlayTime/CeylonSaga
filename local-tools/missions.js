@@ -18,6 +18,37 @@
     history.replaceState(null,'',home);
     return {xp:xpRewards[road],finished:true};
   };
+  const simulate=params.get('devVillage')==='true';
+  window.devSimulatedVillage=()=>{
+    const kind=type=>buildings.findIndex(item=>item.name===type);
+    const specs=[
+      ['Royal Palace',0,-5,2],['House',-13,-12,2],['House',13,-12,2],
+      ['Granary',-19,4,2],['Lumber Camp',18,10,2],['Stone Quarry',25,-9,2],
+      ['House',-25,-13,2],['House',13,0,2],
+      ['Watchtower',-8,11,2],['Watchtower',8,11,2],['Barrack',-10,-28,2],
+      ['Marketplace',10,-28,1],['Stable',24,-27,2],['Ballista Tower',-25,-28,1]
+    ];
+    const sites=specs.map(([name,x,z,level])=>({
+      kind:kind(name),x,z,angle:0,height:1,level,
+      growth:name==='Granary'?[1,1,1,1]:undefined
+    }));
+    // Scout expects compact position tuples, not save-game objects.
+    const units=Array.from({length:10},(_,i)=>[(i%5-2)*1.6,4+Math.floor(i/5)*1.6,0]);
+    const soldiers=Array.from({length:24},(_,i)=>[
+      (i%6-2.5)*2.4,16+Math.floor(i/6)*2.6,Math.PI,i%12>=6,i>=12
+    ]);
+    const clearings=sites.map(({kind,x,z})=>{
+      const [width,depth]=buildings[kind].size;
+      return {x,z,w:width/2,d:depth/2};
+    });
+    clearings.push({x:0,z:5,w:5,d:3},{x:0,z:20,w:8,d:6});
+    const removed=trees.flatMap((tree,i)=>clearings.some(area=>overlapsTree({...tree,cleared:false},area))?[i]:[]);
+    const deposits=stones.map(node=>clearings.some(a=>
+      Math.abs(node.x-a.x)<a.w+2&&Math.abs(node.z-a.z)<a.d+2)?0:6);
+    return {token:'developer-player-1',ownerName:'SinhaFury',playerXP:840,
+      sites,units,soldiers,walls:[],removed,deposits};
+  };
+  window.fetchScoutBase=async(token,reportId)=>simulate&&!reportId?window.devSimulatedVillage():null;
   window.replayMission=async id=>{
     if(['forest','pass'].includes(id)){
       sessionStorage.setItem('ceylonSaga.devArmy',JSON.stringify(snapshot().soldiers));
@@ -53,11 +84,12 @@
       b.onclick=action;
       parent.append(b);
     }
-    const play=id=>location.search='?dev=true&mission='+encodeURIComponent(id);
+  const play=id=>location.search='?dev=true&mission='+encodeURIComponent(id);
     if(!mission){
       status.textContent='Temporary village · Cloud saves disabled';
       card.append(picker);
       button(card,'Start mission',()=>play(picker.value));
+      button(card,'Simulate player village',()=>location.search='?dev=true&devVillage=true&mission=food');
       button(card,'Try fortifications',()=>location.search='?dev=true&mission=food&walls=1');
       button(card,'Return to normal login',()=>location.assign(location.pathname));
       return;
@@ -65,7 +97,7 @@
     const tools=document.createElement('aside');
     tools.style.cssText='position:fixed;bottom:4px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:5px';
     button(tools,'Dev · Missions',()=>location.search='?dev=true');
-    button(tools,'Restart',()=>params.has('walls')?location.reload():play(mission.id));
+    button(tools,'Restart',()=>simulate||params.has('walls')?location.reload():play(mission.id));
     document.body.append(tools);
     // Sample only the shared world renderer, excluding UI portrait renders.
     const stats=document.createElement('aside');
@@ -266,7 +298,7 @@
       if(frames&&swordCalls)stats.textContent+='\nSword anim  '+(swordTime/frames).toFixed(2)+' ms/frame';
       resetSample();
     },500);
-    for(const id of ['findBase','rankButton','accountPanel'])el(id).hidden=true;
+    for(const id of ['rankButton','accountPanel'])el(id).hidden=true;
     el('accountButton').disabled=true;
     el('playerDisplayName').textContent='Local test';
     const index=campaignChapters.indexOf(mission);
@@ -341,7 +373,42 @@
     el('loginGate').hidden=true;
     document.querySelector('main').hidden=false;
     resize();
+    el('findBase').hidden=!simulate;
+    if(simulate){
+      data.completedMissions=campaignChapters.map(m=>m.id);
+      data.granaryTutorial='raidWon';
+      el('nextBase').hidden=el('attackVillage').hidden=true;
+    }
     await startGame(data);
+    if(simulate){
+      await findBase();
+      if(scouting){
+        const preview=window.devSimulatedVillage();
+        const village={...scoutingView(preview),ownerName:preview.ownerName,playerXP:preview.playerXP};
+        const payload=JSON.stringify(village).replaceAll("'","''");
+        const sql=`-- Create senaka-bot@example.invalid in Supabase Authentication first.
+with inserted as (
+  insert into public.player_saves(user_id,save_data,updated_at)
+  select id, '${payload}'::jsonb, now()
+  from auth.users
+  where email='senaka-bot@example.invalid'
+  on conflict (user_id) do nothing
+  returning save_data
+)
+select save_data->>'ownerName' as player, save_data->>'playerXP' as xp,
+  jsonb_array_length(save_data->'sites') as buildings,
+  jsonb_array_length(save_data->'units') as villagers,
+  jsonb_array_length(save_data->'soldiers') as soldiers
+from inserted;`;
+        button(tools,'Download village SQL',()=>{
+          const link=document.createElement('a');
+          link.href=URL.createObjectURL(new Blob([sql],{type:'text/plain'}));
+          link.download='sinhafury-village.sql';
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+        });
+      }
+    }
     if(params.has('walls')){
       selectGroup(soldiers);
       const bridge=document.createElement('select');

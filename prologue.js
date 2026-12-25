@@ -214,9 +214,9 @@ function startPrologue(complete,trip=null){
     const camps=trip.road==='pass'?[437,367,324,178,95,48]:[285,135];
     camps.forEach((distance,index)=>{
       const z=bridgeZ+distance;
-      const count=serpentPass?(index===2?8:6):2;
+      const count=serpentPass?(index===2?4:3):2;
       for(let i=0;i<count;i++){
-        const originalIndex=serpentPass?Math.floor(i/2):i;
+        const originalIndex=i;
         const bandit=serpentPass?(index%2===1||index===2||originalIndex%2===1):index===1;
         const enemy=bandit?forestFighter():spawnWolf();
         const columns=serpentPass?Math.ceil(count/2):count;

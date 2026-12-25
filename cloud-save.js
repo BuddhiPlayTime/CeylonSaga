@@ -2,7 +2,7 @@
   if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&
     new URLSearchParams(location.search).get('dev')==='true'){
     const script=document.createElement('script');
-    script.src='local-tools/missions.js?v=troops-1';
+    script.src='local-tools/missions.js?v=scout-2';
     script.onerror=()=>document.getElementById('loginStatus').textContent='Local mission tools could not load.';
     document.body.append(script);
     return;
