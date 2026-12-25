@@ -256,6 +256,7 @@ function showMarket(site,info){
 const stall=document.querySelector('#stall');
 const stallControls=new Map();
 const visitorChance=.4;
+const visitorGoldPerThousand={Wood:20,Stone:25,Food:20,Coal:35};
 function saleSurplus(site,good){
   const keep=site.saleMinimums?.[good];
   return Number.isSafeInteger(keep)&&keep>=0?Math.max(0,Math.floor(supplies[good])-keep):0;
@@ -305,7 +306,7 @@ function displayStall(site){
     if(control.keep===keep&&control.stock===stock&&control.site===site)continue;
     if(control.site!==site||control.keep!==keep)control.input.value=keep??'';
     control.site=site;control.stock=stock;control.keep=keep;
-    control.input.title=stock+' '+good+' in storage · '+tradeRates[good]+' per Gold · Clear to stop selling';
+    control.input.title=stock+' '+good+' in storage · '+visitorGoldPerThousand[good]+' Gold per 1,000 · Clear to stop selling';
     control.detail.textContent=keep==null?stock+' stored':saleSurplus(site,good)+' for sale';
   }
 }
@@ -319,10 +320,10 @@ function shopAt(site){
   if(!available.length||Math.random()>=visitorChance)return;
   const {good,surplus}=available[Math.floor(Math.random()*available.length)];
   const amount=1+Math.floor(Math.random()*Math.min(1000,surplus));
-  // 40 ticks per gold represents all four exchange rates exactly.
-  const credit=(site.saleCredit||0)+amount*(40/tradeRates[good]);
-  const gold=Math.floor(credit/40);
-  site.saleCredit=credit%40;
+  // Calculate in thousandths, retaining the existing save unit of 1/40 Gold.
+  const credit=Math.round((site.saleCredit||0)*25)+amount*visitorGoldPerThousand[good];
+  const gold=Math.floor(credit/1000);
+  site.saleCredit=(credit%1000)/25;
   supplies[good]-=amount;
   supplies.Gold+=gold;
   updateStock();

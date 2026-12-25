@@ -366,6 +366,12 @@
       </div>
     </section>
   </main>
+  <div id="movePing" hidden aria-hidden="true" style="position:fixed;pointer-events:none;z-index:55;width:38px;height:30px;filter:drop-shadow(0 1px 2px #152113)">
+    <svg viewBox="0 0 38 30" width="38" height="30" fill="none" stroke="#ffe697" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 11 Q1 15 6 19 M32 11 Q37 15 32 19 M13 5 Q19 2 25 5 M13 25 Q19 28 25 25"/>
+      <path fill="#ffcf64" d="M19 12 23 15 19 18 15 15Z"/>
+    </svg>
+  </div>
   <template id="gameScripts">
   <script src="build/three.min.js"></script>
   <script src="terrain.js?v=build-boundary-1"></script>
@@ -379,6 +385,7 @@
   <script src="build/abhaya.js"></script>
   <script src="build/abhaya-textures.js"></script>
   <script src="build/story-motion.js"></script>
+  <script src="build/troop-deaths.js?v=1"></script>
   <script src="build/sumitta.js"></script>
   <script src="build/tissa.js"></script>
   <script src="abhaya.js?v=stride-1"></script>
@@ -387,8 +394,8 @@
   <script src="build/assaguththa.js?v=1"></script>
   <script src="build/cavalry.js?v=1"></script>
   <script src="build/horseArcher.js?v=1"></script>
-  <script src="mounted.js?v=horse-archer-1"></script>
-  <script src="villagers.js?v=detour-1"></script>
+  <script src="mounted.js?v=troop-death-1"></script>
+  <script src="villagers.js?v=troop-death-1"></script>
   <script src="paddies.js?v=bridges-1"></script>
   <script src="buildings.js?v=horse-archer-1"></script>
   <script src="build/granary.js"></script>
@@ -414,8 +421,8 @@
   <script src="build/ballista.js?v=foundation-v2"></script>
   <script src="ballista.js?v=minimum-range-2"></script>
   <script src="game.js?v=settings-dismiss-1"></script>
-  <script src="walls.js?v=timber-fall-1"></script>
-  <script src="market.js?v=reserve-2"></script>
+  <script src="walls.js?v=move-ping-1"></script>
+  <script src="market.js?v=visitor-rates-1"></script>
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=gift-2"></script>
   <script src="crossing.js?v=formation-1"></script>
@@ -423,12 +430,12 @@
   <script src="wolf.js?v=gait-blend-1"></script>
   <script src="build/serphant.js?v=1"></script>
   <script src="build/basilisk.js?v=1"></script>
-  <script src="prologue.js?v=detour-1"></script>
-  <script src="tutorial.js?v=detour-1"></script>
-  <script src="saves.js?v=pass-30"></script>
+  <script src="prologue.js?v=troop-death-1"></script>
+  <script src="tutorial.js?v=troop-death-1"></script>
+  <script src="saves.js?v=move-ping-1"></script>
   <script src="scout.js?v=scout-log-1"></script>
   <script src="raid-effects.js?v=1"></script>
-  <script src="pvp.js?v=detour-1"></script>
+  <script src="pvp.js?v=troop-death-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js?v=campaign-4"></script>

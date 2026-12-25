@@ -132,16 +132,46 @@ function createMountedRider(riderName,manager){
   // Store the saddle centre in spine coordinates so it follows every gait.
   group.updateMatrixWorld(true);
   const saddle=spine.worldToLocal(new T.Vector3(0,2.12,-.06));
-  group.animate=(dt,speed)=>{
-    mount.animate(dt,speed);
-    rider.animate(dt,speed);
-    animateWeapon(dt);
+  function alignRider(){
     seat.copy(saddle);
     spine.localToWorld(seat);
     pelvis.getWorldPosition(hips);
     group.worldToLocal(seat);
     group.worldToLocal(hips);
     rider.pivot.position.add(seat.sub(hips));
+  }
+  group.beginDeath=()=>{
+    group.cancelSwing();
+    const mixer=new T.AnimationMixer(group);
+    const horseClip=T.AnimationClip.parse(storyMotion.horseDeath);
+    const riderClip=T.AnimationClip.parse(storyMotion[ranged?'horseArcherDeath':
+      riderName==='cavalry'?'cavalryDeath':'riderDeathA']);
+    for(const [clip,root] of [[horseClip,mount.model],[riderClip,rider.model]]){
+      const action=mixer.clipAction(clip,root).setLoop(T.LoopOnce,1);
+      action.clampWhenFinished=true;
+      action.setDuration(horseClip.duration).fadeIn(.1).play();
+    }
+    return {
+      update(dt){
+        mixer.update(dt);
+        // The saddle rolls below ground as the horse falls onto its side.
+        mount.pivot.position.y=.21*T.MathUtils.smoothstep(mixer.time,.25,.62);
+        alignRider();
+        rider.pivot.position.y+=(ranged?.45:.51)*T.MathUtils.smoothstep(mixer.time,.49,.67);
+        return mixer.time>=horseClip.duration;
+      },
+      reset(){
+        mixer.stopAllAction();
+        mount.pivot.position.y=0;
+        group.animate(0,0);
+      }
+    };
+  };
+  group.animate=(dt,speed)=>{
+    mount.animate(dt,speed);
+    rider.animate(dt,speed);
+    animateWeapon(dt);
+    alignRider();
   };
   group.animate(0,0);
   group.dispose=()=>{

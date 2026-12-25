@@ -29,7 +29,6 @@ function selectInvaders(list){
   selection=list;
   for(const u of siege.army){
     u.ring.visible=list.includes(u);
-    u.marker.visible=u.ring.visible&&!!u.route.length&&!u.order;
   }
 }
 function stageInvaders(bridge,army){
@@ -159,7 +158,7 @@ function siegeDamage(target,amount){
   }else if(target.mesh){
     breakFort(target);
   }else{
-    target.visible=target.marker.visible=false;
+    fallTroop(target);
     assignRoute(target,[]);
     if(target.invader)selection=selection.filter(u=>u!==target);
   }
@@ -226,7 +225,6 @@ function siegeCombat(u,dt,grids){
       siegeDistance(x,z,target)<=reach+3&&!allies.some(a=>a!==u&&a.hp&&
         Math.hypot((a.route[0]||a.position).x-x,(a.route[0]||a.position).z-z)<1.2),null,grids);
     commitCombatRoute(u,target,route,target.position ? .45 : .95);
-    u.marker.visible=false;
     return;
   }
   u.pursuing=target;
@@ -343,7 +341,7 @@ raidUI('endSiege').onclick=()=>{
   siegeResult.close();
   selectInvaders([]);
   for(const u of siege.army){
-    scene.remove(u,u.marker);
+    scene.remove(u);
     if(u.horseman)u.bodyGroup.dispose();
     else u.traverse(m=>m.skeleton?.dispose());
   }

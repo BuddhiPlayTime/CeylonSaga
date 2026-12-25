@@ -979,7 +979,7 @@ function hitDefender(unit,damage){
     unit.stagger=.35;
     return;
   }
-  unit.visible=unit.marker.visible=unit.ring.visible=false;
+  fallTroop(unit);
   unit.raidTarget=unit.pursuing=null;
   assignRoute(unit,[]);
   if(selection.includes(unit))selectGroup(selection.filter(other=>other!==unit));
@@ -1044,13 +1044,11 @@ function projectRaidLabels(){
   }
 }
 function removeVisitor(u){
-  scene.remove(u,u.marker);
+  scene.remove(u);
   u.label?.remove();
   u.traverse(m=>m.skeleton?.dispose());
-  for(const m of [u.marker,u.ring]){
-    m.geometry.dispose();
-    m.material.dispose();
-  }
+  u.ring.geometry.dispose();
+  u.ring.material.dispose();
 }
 function raidTargetAt(e){
   if(!raid||!raidInCombat()||!selection.some(u=>u.soldier))return null;
@@ -1323,6 +1321,7 @@ function advanceRaid(dt){
   raid.bars=null;
   cooldowns.clear();
   for(const u of soldiers){
+    reviveTroop(u);
     u.visible=true;
     delete u.hp;
     u.raidTarget=u.pursuing=null;

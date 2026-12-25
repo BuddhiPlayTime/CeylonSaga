@@ -697,6 +697,7 @@ function fortOrder(e){
     if(!path){scoutNotice('No connected route · Build stairs beside the wall');continue;}
     u.pursuing=u.raidTarget=null;
     assignRoute(u,path);
+    if(!departure)showMovePing(camera,onDeck?p.x:ground.x,onDeck?p.z:ground.z,goal.y);
     u.fortDelay=departure;
     departure+=.28;
   }

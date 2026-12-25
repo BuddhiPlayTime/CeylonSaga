@@ -1,3 +1,22 @@
+// One short, world-anchored acknowledgement per player order.
+function showMovePing(view,x,z,y=0){
+  const node=document.getElementById('movePing');
+  const point=new T.Vector3(x,y+.08,z);
+  const start=performance.now();
+  cancelAnimationFrame(showMovePing.frame);
+  function draw(now){
+    const t=Math.max(0,(now-start)/620);
+    if(t>=1){node.hidden=true;return;}
+    point.set(x,y+.08,z).project(view);
+    node.hidden=false;
+    node.style.left=(1+point.x)*innerWidth/2+'px';
+    node.style.top=(1-point.y)*innerHeight/2+'px';
+    node.style.opacity=.94*(1-T.MathUtils.smoothstep(t,.32,1));
+    node.style.transform='translate(-50%,-50%) scale('+(1+.36*(1-t)**4)+')';
+    showMovePing.frame=requestAnimationFrame(draw);
+  }
+  draw(start);
+}
 const mountedTroopSpeed=6.4;
 function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false,horseman=false){
   const unit=new T.Group();
@@ -33,8 +52,7 @@ function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false,horseman
   unit.ring=ring(horseman?1.24:.94,0x9eff59);
   unit.ring.position.y=.06;
   unit.add(unit.ring);
-  unit.marker=ring(.6,0xffde71);
-  scene.add(unit,unit.marker);
+  scene.add(unit);
   return unit;
 }
 
@@ -66,7 +84,6 @@ function selectGroup(units,byType=false){
   selection=units;
   for(const unit of units){
     unit.ring.visible=true;
-    unit.marker.visible=!!unit.route.length;
   }
   const panel=document.querySelector('#groupPanel');
   panel.hidden=false;
@@ -107,7 +124,6 @@ function selectVillager(unit){
   updateStock();
   for(const v of allUnits()){
     v.ring.visible=v===unit;
-    v.marker.visible=v===unit&&v.route.length>0;
   }
   dirty=true;
 }
@@ -171,12 +187,14 @@ function orderGroup(e){
     assignRoute(unit,path);
     unit.unreachable=false;
   }
+  if(assigned.length)showMovePing(camera,x,z);
 }
 function orderMove(unit,e){
   const x=Math.round(focus.x+(e.clientX-innerWidth/2)*span/innerHeight);
   const z=Math.round(focus.z+(e.clientY-innerHeight/2)*span/innerHeight/.8);
   routeTo(unit,{x,z});
   unit.unreachable=!unit.route.length;
+  if(!unit.unreachable)showMovePing(camera,x,z);
 }
 
 // Search a one-unit grid. Ignore canopy overhangs, but avoid trunks and foundations.
@@ -208,8 +226,6 @@ function assignRoute(unit,route,combat=false){
   if(!combat)unit.combatPlan=null;
   unit.fortDelay=0;
   unit.route=route;
-  unit.marker.visible=selection.includes(unit)&&route.length>0;
-  if(route.length)unit.marker.position.set(route[0].x,(route[0].y||0)+.07,route[0].z);
   dirty=true;
 }
 const villageWalkRadius=60;
@@ -397,7 +413,6 @@ function advanceVillagers(dt,actors=allUnits()){
       const dx=ahead.x-startX,dz=ahead.z-startZ;
       if(dx*dx+dz*dz>1e-6)unit.desiredYaw=Math.atan2(dx,dz);
     }
-    if(!unit.route.length)unit.marker.visible=false;
 
   }
   return moving;
@@ -582,8 +597,12 @@ killUnitButton.onclick=()=>{
   if(unit.work)releaseWorker(unit);
   if(!unit.soldier&&palaceRepair&&index<palaceRepair.index)palaceRepair.index--;
   unit.hp=0;
-  unit.visible=false;
-  scene.remove(unit,unit.marker);
+  if(unit.soldier)fallTroop(unit,u=>{
+    scene.remove(u);
+    if(u.horseman)u.bodyGroup.dispose();
+    else u.traverse(m=>m.skeleton?.dispose());
+  });
+  else scene.remove(unit);
   roster.splice(index,1);
   renderer.shadowMap.needsUpdate=dirty=true;
   updateStock();
@@ -694,6 +713,46 @@ function forestMotions(unit){
   }
   return forestClips[role]=clips;
 }
+function reviveTroop(unit){
+  if(!unit.deathPlayback)return;
+  unit.deathPlayback.reset();
+  unit.deathPlayback=null;
+  unit.motion=unit.action=null;
+  unit.visible=true;
+}
+function fallTroop(unit,finish){
+  if(unit.deathPlayback)return;
+  unit.attack=null;
+  unit.ring.visible=false;
+  if(unit.route)unit.route.length=0;
+  const mounted=unit.horseman?unit.bodyGroup:unit;
+  let playback;
+  if(mounted.beginDeath)playback=mounted.beginDeath();
+  else{
+    const clip=(unit.archer?archerMotions:motions).die;
+    unit.mixer.stopAllAction();
+    const action=unit.mixer.clipAction(clip).reset().setLoop(T.LoopOnce,1);
+    action.clampWhenFinished=true;
+    action.play();
+    playback={
+      update(dt){unit.mixer.update(dt);return action.time>=clip.duration;},
+      reset(){action.stop();}
+    };
+  }
+  unit.deathPlayback=playback;
+  let last=performance.now();
+  function tick(now){
+    if(unit.deathPlayback!==playback||!unit.parent)return;
+    const done=playback.update(Math.max(0,now-last)/1000);
+    last=now;
+    dirty=true;
+    if(done){
+      unit.visible=false;
+      finish?.(unit);
+    }else requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
 function fallForestEnemy(unit,finish){
   if(unit.motion==='die')return;
   unit.mixer.stopAllAction();
@@ -734,6 +793,7 @@ function strideSpeed(unit,dt){
   return unit.gaitSpeed;
 }
 function animateUnit(unit,dt){
+  if(unit.deathPlayback)return;
   if(Number.isFinite(unit.desiredYaw))turnUnit(unit,unit.desiredYaw,dt);
   const speed=strideSpeed(unit,dt);
   if(unit.horseman){

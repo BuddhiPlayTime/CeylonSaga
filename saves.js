@@ -143,7 +143,7 @@ function restoreGame(data){
   }
   while(villagers.length>data.units.length){
     const unit=villagers.pop();
-    scene.remove(unit,unit.marker);
+    scene.remove(unit);
   }
   data.units.forEach((saved,i)=>{
     if(!villagers[i])villagers.push(spawnVillager(saved.x,saved.z));
@@ -177,7 +177,7 @@ function restoreGame(data){
     }
   });
   for(const unit of soldiers){
-    scene.remove(unit,unit.marker);
+    scene.remove(unit);
     if(unit.horseman)unit.bodyGroup.dispose();
   }
   soldiers.length=0;

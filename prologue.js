@@ -267,7 +267,7 @@ function startPrologue(complete,trip=null){
   const formation=trip?slots.map(p=>[roadX(spawnZ)+p.x,p.z]):[[-2,2],[2,2],[0,3.6]];
   const escort=formation.map(([x,z],index)=>{
     const unit=spawnSoldier(x,z+spawnZ,trip?.army[index]);
-    company.add(unit,unit.marker);
+    company.add(unit);
     unit.rotation.y=Math.PI;
     unit.speed=unit.horseman?mountedTroopSpeed:5;
     return unit;
@@ -292,7 +292,6 @@ function startPrologue(complete,trip=null){
   }
   function forestFighter(ranger=false){
     const enemy=spawnForestEnemy(0,0,ranger);
-    scene.remove(enemy.marker);
     world.add(enemy);
     enemy.ring.visible=true;
     enemy.ring.material.color.setHex(0xe63e28);
@@ -931,6 +930,7 @@ function startPrologue(complete,trip=null){
   const flights=[];
   function defeatActor(actor){
     if(actor.forestEnemy)fallForestEnemy(actor,u=>{u.visible=false;});
+    else if(expeditionArmy.has(actor))fallTroop(actor);
     else if(actor.serpent)actor.die();
     else if(!actor.animateWolf)actor.visible=false;
   }
@@ -1043,7 +1043,7 @@ function startPrologue(complete,trip=null){
             if(delta.length()<=dt*22||!arrow.target.hp){
               arrow.visible=false;
               arrow.target.hp=Math.max(0,arrow.target.hp-12);
-              if(!arrow.target.hp)arrow.target.visible=false;
+              if(!arrow.target.hp)defeatActor(arrow.target);
             }else{
               arrow.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
               arrow.position.addScaledVector(delta,dt*22);
@@ -1113,6 +1113,7 @@ function startPrologue(complete,trip=null){
           actor.route.length=0;
           animateUnit(actor,0);
         }
+        reviveTroop(actor);
         actor.visible=true;
         actor.hp=actor.maxHp;
         actor.cooldown=0;
@@ -1137,6 +1138,7 @@ function startPrologue(complete,trip=null){
         unit.movingAway=false;
         unit.holdGround=false;
         if(!unit.hp){
+          reviveTroop(unit);
           unit.hp=1;
           unit.visible=true;
         }
@@ -1219,6 +1221,7 @@ function startPrologue(complete,trip=null){
       const room=Math.min(...offsets.map(p=>bridgeLimit(z+p.z)-Math.abs(p.x)));
       x=T.MathUtils.clamp(x,-room,room);
     }
+    if(chosen.length)showMovePing(view,x,z);
     chosen.forEach((unit,i)=>{
       unit.crossing=null;
       unit.bypass=null;
@@ -1504,21 +1507,7 @@ function startPrologue(complete,trip=null){
       wolf.wolfSpeed=0;
     }
     for(const unit of units){
-      if(!unit.hp){
-        if(unit.archer&&!unit.horseman){
-          if(unit.motion!=='die'){
-            unit.mixer.stopAllAction();
-            unit.action=unit.mixer.clipAction(archerMotions.die).reset().setLoop(T.LoopOnce,1);
-            unit.action.clampWhenFinished=true;
-            unit.action.play();
-            unit.motion='die';
-            unit.ring.visible=false;
-          }
-          unit.mixer.update(dt);
-          unit.visible=unit.action.time<archerMotions.die.duration;
-        }
-        continue;
-      }
+      if(!unit.hp)continue;
       unit.engaging=false;
       if(unit.opponent&&!unit.opponent.hp)disengage(unit);
       if(fighting&&!unit.movingAway){
@@ -1601,7 +1590,7 @@ function startPrologue(complete,trip=null){
         return;
       }
     }
-    if(!trip)horse.animate(dt,dt>0?(travel-previousTravel)/dt:0);
+    if(!trip&&!horse.deathPlayback)horse.animate(dt,dt>0?(travel-previousTravel)/dt:0);
     const guideX=guide.position.x,guideZ=guide.position.z;
     const survivors=units.filter(unit=>unit.hp>0);
     const gap=Math.min(...survivors.map(unit=>unit.position.distanceTo(guide.position)));
@@ -1676,20 +1665,6 @@ function startPrologue(complete,trip=null){
     screen.globalCompositeOperation='destination-out';
     screen.drawImage(fog,innerWidth/2-(24+centerX)*scale,innerHeight/2-(48+center)*scale*.8,48*scale,(south+48)*scale*.8);
     screen.globalCompositeOperation='source-over';
-    // Project the base movement ring above fog without revealing the destination.
-    const marker=escort[0].marker;
-    const {innerRadius,outerRadius}=marker.geometry.parameters;
-    screen.strokeStyle='#'+marker.material.color.getHexString();
-    screen.lineWidth=(outerRadius-innerRadius)*scale;
-    const radius=(outerRadius+innerRadius)*scale/2;
-    for(const unit of chosen){
-      const target=targets.get(unit);
-      if(!target)continue;
-      const point=target.clone().setY(.07).project(view);
-      screen.beginPath();
-      screen.ellipse((1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2,radius,radius*.8,0,0,Math.PI*2);
-      screen.stroke();
-    }
     if(start&&!panning){
       screen.fillStyle='#adff5b24';
       screen.strokeStyle='#edffb5';
