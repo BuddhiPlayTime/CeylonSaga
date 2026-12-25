@@ -269,6 +269,12 @@ function blockedBattleStep(unit,blockers,x,z){
     return next<1.06**2&&next<(p.x-q.x)**2+(p.z-q.z)**2-1e-7;
   });
 }
+function turnUnit(unit,yaw,dt){
+  const diff=yaw-unit.rotation.y;
+  const angle=Math.atan2(Math.sin(diff),Math.cos(diff));
+  const limit=(unit.horseman?6:9)*dt;
+  unit.rotation.y+=T.MathUtils.clamp(angle*(1-Math.exp(-15*dt)),-limit,limit);
+}
 function advanceVillagers(dt,actors=allUnits()){
   let moving=false;
   for(const unit of actors){
@@ -315,7 +321,7 @@ function advanceVillagers(dt,actors=allUnits()){
           }
           break;
         }
-        unit.rotation.y=Math.atan2(dx,dz);
+
         unit.position.x+=dx*step/distance;
         unit.position.y+=dy*step/distance;
         unit.position.z+=dz*step/distance;
@@ -324,6 +330,12 @@ function advanceVillagers(dt,actors=allUnits()){
       if(step===distance)unit.route.pop();
     }
     unit.speed=dt?Math.hypot(unit.position.x-startX,unit.position.z-startZ)/dt:0;
+    if(unit.speed>.01){
+      // Look ahead a few steps so crossing a grid corner doesn't flip the heading.
+      const ahead=unit.route.at(-Math.min(3,unit.route.length))||unit.position;
+      const dx=ahead.x-startX,dz=ahead.z-startZ;
+      if(dx*dx+dz*dz>1e-6)unit.desiredYaw=Math.atan2(dx,dz);
+    }
     if(!unit.route.length)unit.marker.visible=false;
 
   }
@@ -519,7 +531,7 @@ function advanceBuild(unit,dt){
     if(!plantPaddy(unit,job,dt))return;
   }else{
   job.elapsed+=dt;
-  unit.rotation.y=Math.atan2(job.site.x-unit.position.x,job.site.z-unit.position.z);
+  unit.desiredYaw=Math.atan2(job.site.x-unit.position.x,job.site.z-unit.position.z);
   job.model.scale.y=.06+.94*Math.min(1,job.elapsed/job.duration);
   job.site.health=Math.max(1,Math.floor(maxHealth[job.site.kind]*Math.min(1,job.elapsed/job.duration)));
   if(job.elapsed<job.duration)return;
@@ -637,6 +649,7 @@ function strideSpeed(unit,dt){
   return unit.gaitSpeed;
 }
 function animateUnit(unit,dt){
+  if(Number.isFinite(unit.desiredYaw))turnUnit(unit,unit.desiredYaw,dt);
   const speed=strideSpeed(unit,dt);
   if(unit.horseman){
     if(unit.route.length&&unit.attack){

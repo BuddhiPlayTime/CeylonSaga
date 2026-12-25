@@ -207,7 +207,7 @@ function startGiftForKing(stage){
       path.getPointAt(t,unit.position);
       if(bridgePassage(unit.position.x,unit.position.z))unit.position.y=.11;
       const direction=path.getTangentAt(t);
-      unit.rotation.y=Math.atan2(direction.x,direction.z);
+      turnUnit(unit,Math.atan2(direction.x,direction.z),dt);
       unit.animate(dt,speed);
     });
     advanceGates(dt,riders);
@@ -791,7 +791,7 @@ function advanceRepair(dt){
     advanceVillagers(dt,[u]);
     u.route=paused;
   }else{
-    u.rotation.y=Math.atan2(fallenPalace.x-u.position.x,fallenPalace.z-u.position.z);
+    u.desiredYaw=Math.atan2(fallenPalace.x-u.position.x,fallenPalace.z-u.position.z);
     palaceRepair.elapsed+=dt;
   }
   if(raid)raid.story.querySelector('#objective').textContent=repairStatus();
@@ -1129,6 +1129,11 @@ function raidMelee(u,target,dt,grids){
   u.repath=(u.repath||0)-dt;
   if(!close){
     if(u.pursuing!==target||(u.repath<=0&&(!palace||!u.route.length||u.detourDelay>0))){
+      const slot=u.route[0];
+      if(u.pursuing===target&&slot&&!u.detourDelay&&inReach(slot.x,slot.z)&&free(slot.x,slot.z)){
+        u.repath=.25;
+        return;
+      }
       // Reserve a reachable flank or wait outside melee until a place opens.
       const path=raidPath(u,target,palace,inReach,free,grids)||
         (u.forestEnemy&&walls.size?breachRoute(u):null);
@@ -1140,7 +1145,7 @@ function raidMelee(u,target,dt,grids){
   }
   u.pursuing=target;
   if(u.route.length)assignRoute(u,[]);
-  u.rotation.y=Math.atan2(q.x-p.x,q.z-p.z);
+  u.desiredYaw=Math.atan2(q.x-p.x,q.z-p.z);
   if(raid.cooldowns.has(u))return;
   raid.cooldowns.set(u,1.2);
   u.attack='attack1';
@@ -1223,7 +1228,12 @@ function advanceRaid(dt){
     if(!u.raidTarget&&!u.pursuing&&u.route.length)continue;
     let target=u.raidTarget;
     if(!target){
+      const current=u.pursuing;
       let best=combatResponseRange;
+      if(current?.hp>0&&foes.includes(current)&&raidDistance(u,current)<=best){
+        target=current;
+        best=raidDistance(u,current)-1.5;
+      }
       for(const foe of foes){
         if(foe.hp<=0)continue;
         const distance=raidDistance(u,foe);

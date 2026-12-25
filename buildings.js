@@ -400,7 +400,7 @@ function advanceHarvest(unit,dt){
     return;
   }
   const node=work.node;
-  unit.rotation.y=Math.atan2(node.x-unit.position.x,node.z-unit.position.z);
+  unit.desiredYaw=Math.atan2(node.x-unit.position.x,node.z-unit.position.z);
   const mining=work.camp.resource==='Stone';
   work.state=mining?'Mining':'Chopping';
   work.timer+=dt;

@@ -481,7 +481,7 @@ function nextFortSite(unit,queue){
 function advanceFortBuild(unit,job,dt){
   const site=walls.get(job.fortQueue[0]);
   if(!site?.pending)return nextFortSite(unit,job.fortQueue);
-  unit.rotation.y=Math.atan2(site.x-unit.position.x,site.z-unit.position.z);
+  unit.desiredYaw=Math.atan2(site.x-unit.position.x,site.z-unit.position.z);
   job.elapsed+=dt;
   const previous=site.progress||0;
   site.progress=Math.min(1,job.elapsed/job.duration);
@@ -770,7 +770,7 @@ function siegeTick(u){
   if(!w)return false;
   if(u.route.length)return true;
   const spot=u.breachSpot;
-  u.rotation.y=spot?.facing??Math.atan2(w.x-u.position.x,w.z-u.position.z);
+  u.desiredYaw=spot?.facing??Math.atan2(w.x-u.position.x,w.z-u.position.z);
   if(!spot?.target||Math.hypot(u.position.x-spot.x,u.position.z-spot.z)>.45){
     if(spot?.target||u.breachCount!==raid.foes.length){
       u.breach=u.breachSpot=u.pursuing=null;
@@ -793,7 +793,7 @@ function defendFromWall(u,foes){
   const target=u.raidTarget&&near(u.raidTarget)?u.raidTarget:foes.find(near);
   if(!target)return;
   const p=u.position;
-  u.rotation.y=Math.atan2(target.position.x-p.x,target.position.z-p.z);
+  u.desiredYaw=Math.atan2(target.position.x-p.x,target.position.z-p.z);
   raid.cooldowns.set(u,1.2);
   u.attack='attack1';
   shootRaidArrow(p.x,p.y+1.6,p.z,target,17);

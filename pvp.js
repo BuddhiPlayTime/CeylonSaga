@@ -185,7 +185,12 @@ function siegeCombat(u,dt,grids){
   if(u.blocker&&!u.blocker.hp)u.blocker=null;
   if(u.invader&&!u.order&&u.route.length&&!u.pursuing)return;
   const allies=u.invader?siege.army:soldiers;
-  const near=nearestHostile(u,u.invader?soldiers:siege.army,u.position.y>0?10:combatResponseRange);
+  const enemies=u.invader?soldiers:siege.army;
+  const range=u.position.y>0?10:combatResponseRange;
+  const current=u.pursuing;
+  const retain=current?.hp>0&&enemies.includes(current)&&siegeDistance(u.position.x,u.position.z,current)<=range;
+  const near=retain?nearestHostile(u,enemies,siegeDistance(u.position.x,u.position.z,current)-1.5)||current:
+    nearestHostile(u,enemies,range);
   const target=u.blocker||(u.manual?u.order:near||u.order);
   if(!target){
     if(u.pursuing){assignRoute(u,[]);u.pursuing=null;}
@@ -202,6 +207,11 @@ function siegeCombat(u,dt,grids){
       const slot=a.route[0]||a.position;
       return Math.hypot(slot.x-x,slot.z-z)<1.2;
     });
+    const slot=u.route[0];
+    if(slot&&u.pursuing===target&&!u.detourDelay&&free(slot.x,slot.z)){
+      u.repath=.35;
+      return;
+    }
     let route=findRoute(u,null,null,free,null,grids);
     if(!route&&u.invader&&!target.mesh&&walls.size){
       const plan=findRoute({position:p,planBreach:true},null,null,inRange,null,grids);
@@ -223,7 +233,7 @@ function siegeCombat(u,dt,grids){
   }
   u.pursuing=target;
   if(u.route.length)assignRoute(u,[]);
-  u.rotation.y=Math.atan2(q.x-p.x,q.z-p.z);
+  u.desiredYaw=Math.atan2(q.x-p.x,q.z-p.z);
   if(u.cooldown)return;
   u.attack='attack1';
   u.cooldown=1.2;

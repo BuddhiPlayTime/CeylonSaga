@@ -150,6 +150,7 @@ function restoreGame(data){
     const unit=villagers[i];
     unit.position.set(saved.x,0,saved.z);
     unit.rotation.y=saved.angle;
+    unit.desiredYaw=undefined;
     unit.built=saved.built;
     unit.job=unit.work=null;
     unit.unreachable=false;
@@ -188,6 +189,7 @@ function restoreGame(data){
       unit.visible=unit.hp>0;
     }
     unit.rotation.y=saved.angle;
+    unit.desiredYaw=undefined;
     assignRoute(unit,saved.route.map(p=>({...p})));
     soldiers.push(unit);
   }

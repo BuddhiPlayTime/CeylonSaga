@@ -492,12 +492,13 @@ function startPrologue(complete,trip=null){
       });
     };
     const step=Math.min(1,1/Math.max(.001,delta.length()));
-    if(clear(p.x+delta.x*step,p.z+delta.z*step)){actor.bypass=null;return delta;}
     if(actor.bypass&&(actor.bypass.ttl-=dt)>0&&clear(actor.bypass.x,actor.bypass.z)){
-      const via=delta.set(actor.bypass.x-p.x,0,actor.bypass.z-p.z);
-      if(via.lengthSq()>.01)return via;
-      return via.set(0,0,0);
+      const dx=actor.bypass.x-p.x,dz=actor.bypass.z-p.z;
+      if(dx*dx+dz*dz>.01)return delta.set(dx,0,dz);
+      if(actor.bypass.wait)return delta.set(0,0,0);
     }
+    actor.bypass=null;
+    if(clear(p.x+delta.x*step,p.z+delta.z*step))return delta;
     const queue=[{x:0,z:0}],seen=new Set([0]);
     let best=delta.lengthSq(),waypoint=null;
     for(let i=0;i<queue.length;i++){
@@ -513,7 +514,7 @@ function startPrologue(complete,trip=null){
         if(score<best){best=score;waypoint=first;}
       }
     }
-    actor.bypass={...(waypoint||p),ttl:.25};
+    actor.bypass={...(waypoint||p),wait:!waypoint,ttl:waypoint ? .4:.2};
     if(!waypoint&&actor.opponent)reservePosition(actor,actor.opponent);
     return delta.set(actor.bypass.x-p.x,0,actor.bypass.z-p.z);
   }
@@ -580,7 +581,7 @@ function startPrologue(complete,trip=null){
     if(actor.archer&&range<=10){
       actor.route.length=0;
       actor.holding=true;
-      actor.rotation.y=Math.atan2(delta.x,delta.z);
+      turnUnit(actor,Math.atan2(delta.x,delta.z),dt);
       actor.cooldown=Math.max(0,actor.cooldown-dt);
       if(!actor.cooldown){
         const arrow=part(world,shaft,0xffda64,actor.position.x,1.6,actor.position.z,1,1,1);
@@ -604,7 +605,7 @@ function startPrologue(complete,trip=null){
     }
     const facing=moving&&approach.lengthSq()?approach:delta;
     const turn=actor.animateWolf?actor.face(facing,dt):0;
-    if(!actor.animateWolf)actor.rotation.y=Math.atan2(facing.x,facing.z);
+    if(!actor.animateWolf)turnUnit(actor,Math.atan2(facing.x,facing.z),dt);
     actor.cooldown=Math.max(0,actor.cooldown-dt);
     if(moving){
       if(actor===horse&&actor.windingUp){
@@ -666,7 +667,7 @@ function startPrologue(complete,trip=null){
             enemy.cooldown=Math.max(0,enemy.cooldown-dt);
             enemy.route.length=0;
             if(near.range<11){
-              enemy.rotation.y=Math.atan2(near.enemy.position.x-enemy.position.x,near.enemy.position.z-enemy.position.z);
+              turnUnit(enemy,Math.atan2(near.enemy.position.x-enemy.position.x,near.enemy.position.z-enemy.position.z),dt);
               if(!enemy.cooldown&&!arrow.visible){
                 arrow.position.copy(enemy.position).y=1.9;
                 arrow.target=near.enemy;
@@ -1113,7 +1114,7 @@ function startPrologue(complete,trip=null){
         const length=delta.length();
         const speed=unit===horse?T.MathUtils.clamp(length*1.7,1.8,5):unit.horseman?8:5;
         const distance=Math.min(length,dt*speed);
-        if(distance)unit.rotation.y=Math.atan2(delta.x,delta.z);
+        if(distance)turnUnit(unit,Math.atan2(delta.x,delta.z),dt);
         unit.position.addScaledVector(delta.normalize(),distance);
         const limit=bridgeLimit(unit.position.z);
         unit.position.x=T.MathUtils.clamp(unit.position.x,-limit,limit);
@@ -1167,12 +1168,12 @@ function startPrologue(complete,trip=null){
         const slope=(roadX(guideZ)-roadX(guideZ-.1))/.1;
         const z=Math.max(entranceZ,guideZ-guideVelocity*dt/Math.hypot(1,slope));
         const x=roadX(z);
-        guide.rotation.y=Math.atan2(x-guide.position.x,z-guide.position.z);
+        turnUnit(guide,Math.atan2(x-guide.position.x,z-guide.position.z),dt);
         guide.position.set(x,0,z);
         arrived=z===entranceZ;
       }else{
         guideVelocity=0;
-        guide.rotation.y=0;
+        turnUnit(guide,0,dt);
       }
       objective.textContent=arrived?'Join Abhaya at the Royal Palace':waiting?'Abhaya is waiting · Move closer':'Follow Abhaya · Stay within 7 m';
     }
