@@ -1,3 +1,4 @@
+requireGameOrigin();
 // Both river meshes and placement checks use these bank positions.
 function river(side,z){
   const bend=3.1*Math.sin(z*.089+side)+1.25*Math.sin(z*.21);

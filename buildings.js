@@ -1,3 +1,4 @@
+requireGameOrigin();
 let selectedBuilding=null,outline=null,attackRangeMarker=null;
 const maxHealth=[500,700,1000,600,800,2500,1200,900,1200,1100];
 let buildingRenderer;

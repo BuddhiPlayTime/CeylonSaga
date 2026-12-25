@@ -1,3 +1,4 @@
+requireGameOrigin();
 function createWatchtower(){
   const geometry=new T.BufferGeometry();
   for(const [name,data] of Object.entries(watchtowerAsset.attrs)){

@@ -1,3 +1,4 @@
+requireGameOrigin();
 function createHorseman(manager){
   return createMountedRider('cavalry',manager);
 }

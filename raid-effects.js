@@ -1,3 +1,4 @@
+requireGameOrigin();
 // Raid-only geometry. Never replace materials on the shared building models.
 function createRaidEffects(){
   const root=new T.Group(),fires=new Map();

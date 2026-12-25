@@ -1,3 +1,4 @@
+requireGameOrigin();
 // Fortifications share a four-unit grid. A stair points from its foot toward a deck.
 const walls=new Map(), wallHeight=3.2;
 const wallDirs=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -50,6 +51,7 @@ function timberGrain(){
   return map;
 }
 const rampartMaterial=new T.MeshStandardMaterial({map:timberGrain(),vertexColors:true,roughness:.84,flatShading:true,side:T.DoubleSide});
+const villageCollapses=createCollapseEffects(scene,camera);
 const wallShapes=new Map();
 function wallShape(w,mask){
   const key=[w.type,w.dir,mask].join('/');
@@ -296,6 +298,7 @@ function refreshWalls(){
   dirty=true;
 }
 function restoreWalls(list=[]){
+  villageCollapses.clear();
   for(const w of walls.values())scene.remove(w.mesh);
   walls.clear();
   for(const {x,z,type,dir,hp,pending,progress} of list)walls.set(wallKey(x,z),{x,z,type,dir,hp,pending,progress});
@@ -751,8 +754,8 @@ function breakFort(w){
     else queue.splice(queue.indexOf(key),1);
     updateStock();
   }
+  if(!w.pending||w.progress>0)villageCollapses.breakTimbers(w.mesh);
   scene.remove(w.mesh);
-  demolitionDust({...w,w:2,d:2});
   const above=p=>p.y>0&&Math.round(p.x/4)*4===w.x&&Math.round(p.z/4)*4===w.z;
   for(const u of [...villagers,...soldiers,...(raid?.foes||[])]){
     if(above(u.position)){

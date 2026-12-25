@@ -1,3 +1,4 @@
+requireGameOrigin();
 (async()=>{
   if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname))return;
   const params=new URLSearchParams(location.search);
@@ -62,7 +63,7 @@
         script.async=false;
         script.onload=resolve;
         script.onerror=()=>reject(Error('Cannot load '+source.src));
-        script.src=source.src;
+        script.src=source.getAttribute('src');
         document.body.append(script);
       })));
     const mission=campaignChapters.find(m=>m.id===params.get('mission'));

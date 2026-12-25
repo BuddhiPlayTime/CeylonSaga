@@ -1,3 +1,4 @@
+requireGameOrigin();
 let scouting=false;
 let homeVillage=null,scoutToken=null,searchId=0,noticeTimer;
 const findBaseButton=document.querySelector('#findBase');

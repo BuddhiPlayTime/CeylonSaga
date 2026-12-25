@@ -1,3 +1,4 @@
+requireGameOrigin();
 function createCouncilHall(part,box,ball,guide){
   const hall=new T.Scene();
   hall.background=new T.Color(0x25120e);

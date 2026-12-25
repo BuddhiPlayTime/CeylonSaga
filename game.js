@@ -1,3 +1,4 @@
+requireGameOrigin();
 const T = THREE, canvas = document.querySelector('#game');
 const renderer = new T.WebGLRenderer({canvas, antialias:true});
 const drawUnitOutlines=(()=>{
@@ -218,6 +219,7 @@ function frame(now){
     return;
   }
   advanceDemolitionDust(dt);
+  if(villageCollapses.update(dt))dirty=true;
   const x=keys.has('KeyD')-keys.has('KeyA'),z=keys.has('KeyS')-keys.has('KeyW');
   if(edgePointer&&!drag&&!placement&&graphicsPanel.hidden){
     const {clientX:px,clientY:py}=edgePointer;

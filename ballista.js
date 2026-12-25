@@ -1,3 +1,4 @@
+requireGameOrigin();
 const ballistaKind=9;
 const ballistaMinimumRange=15;
 const ballistaMaximumRange=23;

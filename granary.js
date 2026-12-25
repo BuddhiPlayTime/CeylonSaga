@@ -1,3 +1,4 @@
+requireGameOrigin();
 function createGranary(){
   const geometry=new T.BufferGeometry();
   for(const [name,data] of Object.entries(granaryAsset.attrs)){

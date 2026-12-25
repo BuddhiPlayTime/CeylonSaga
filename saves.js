@@ -1,3 +1,4 @@
+requireGameOrigin();
 const saveKey='TalesOfLanka.save.v1';
 const xpRewards={place:15,upgrade:30,palace:60,villager:5,soldier:10,mission:75,forest:50,pass:90};
 let playerXP=0,expeditionClaims={};

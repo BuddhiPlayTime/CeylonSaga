@@ -1,3 +1,4 @@
+requireGameOrigin();
 const marketPanel=document.querySelector('#marketPanel');
 const orderList=document.querySelector('#orderList');
 const tradeRates={Wood:10,Stone:8,Food:10,Coal:4};

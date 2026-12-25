@@ -1,3 +1,4 @@
+requireGameOrigin();
 function storyAnimator(model,names){
   const mixer=new T.AnimationMixer(model);
   const actions=names.map(name=>{

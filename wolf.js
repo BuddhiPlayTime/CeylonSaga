@@ -1,3 +1,4 @@
+requireGameOrigin();
 function createWolfPack(){
   const loader=new T.TextureLoader();
   const maps=wolfAsset.images.map(src=>{

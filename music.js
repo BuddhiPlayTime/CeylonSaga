@@ -1,3 +1,4 @@
+requireGameOrigin();
 // Original eight-bar themes. Each bar holds a bass note and a short flute phrase.
 const mapMusic=(()=>{
   const themes={

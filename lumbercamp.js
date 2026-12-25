@@ -1,3 +1,4 @@
+requireGameOrigin();
 function createLumberCamp(){
   const geometry=new T.BufferGeometry();
   for(const [name,data] of Object.entries(lumberCampAsset.attrs)){

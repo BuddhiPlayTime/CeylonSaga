@@ -1,3 +1,4 @@
+requireGameOrigin();
 // Scouting owns the disposable village. Invaders never join its saved army.
 let siege=null;
 const raidUI=id=>document.getElementById(id);

@@ -1,3 +1,4 @@
+requireGameOrigin();
 // One short, world-anchored acknowledgement per player order.
 function showMovePing(view,x,z,y=0){
   const node=document.getElementById('movePing');

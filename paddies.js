@@ -1,3 +1,4 @@
+requireGameOrigin();
 let riceShapes;
 function riceGeometry(){
   // Each clump is shared by the plants in every field.

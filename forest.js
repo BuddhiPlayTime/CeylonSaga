@@ -1,3 +1,4 @@
+requireGameOrigin();
 // A shared cutout for each curved spray of foliage. The white corner tints the wood.
 function broadleafMap(species){
   const jack=species==='Jackfruit',rubber=species==='Rubber',teak=species==='Teak';

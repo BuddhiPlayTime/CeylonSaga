@@ -1,3 +1,4 @@
+requireGameOrigin();
 const chapterSpeech=document.querySelector('#speech');
 const chapterPortraits=new Map([
   ['General Assaguththa',{

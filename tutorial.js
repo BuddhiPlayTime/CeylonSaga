@@ -1,3 +1,4 @@
+requireGameOrigin();
 let granaryTutorial='intro';
 const partTwoVoice=new Audio();
 const partTwoFolders={

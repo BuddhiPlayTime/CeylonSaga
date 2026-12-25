@@ -374,8 +374,8 @@
   </div>
   <template id="gameScripts">
   <script src="build/three.min.js"></script>
-  <script src="terrain.js?v=build-boundary-1"></script>
-  <script src="forest.js?v=spacing-1"></script>
+  <script src="terrain.js?v=build-boundary-1-lock1"></script>
+  <script src="forest.js?v=spacing-1-lock1"></script>
   <script src="build/villager.js"></script>
   <script src="build/villager-textures.js"></script>
   <script src="build/army-v2.js?v=sword-root-2"></script>
@@ -388,29 +388,29 @@
   <script src="build/troop-deaths.js?v=1"></script>
   <script src="build/sumitta.js"></script>
   <script src="build/tissa.js"></script>
-  <script src="abhaya.js?v=stride-1"></script>
+  <script src="abhaya.js?v=stride-1-lock1"></script>
   <script src="build/horse.js"></script>
   <script src="build/mahanaga.js"></script>
   <script src="build/assaguththa.js?v=1"></script>
   <script src="build/cavalry.js?v=1"></script>
   <script src="build/horseArcher.js?v=1"></script>
-  <script src="mounted.js?v=troop-death-1"></script>
-  <script src="villagers.js?v=troop-death-1"></script>
-  <script src="paddies.js?v=bridges-1"></script>
-  <script src="buildings.js?v=horse-archer-1"></script>
+  <script src="mounted.js?v=troop-death-1-lock1"></script>
+  <script src="villagers.js?v=troop-death-1-lock1"></script>
+  <script src="paddies.js?v=bridges-1-lock1"></script>
+  <script src="buildings.js?v=horse-archer-1-lock1"></script>
   <script src="build/granary.js"></script>
   <script src="build/granary2.js"></script>
-  <script src="granary.js?v=campaign-4"></script>
+  <script src="granary.js?v=campaign-4-lock1"></script>
   <script src="build/house.js"></script>
   <script src="build/house2.js?v=2"></script>
   <script src="build/lumbercamp.js"></script>
   <script src="build/lumbercamp2-v3.js?v=4"></script>
-  <script src="lumbercamp.js?v=campaign-4"></script>
+  <script src="lumbercamp.js?v=campaign-4-lock1"></script>
   <script src="build/watchtower.js"></script>
-  <script src="watchtower.js?v=campaign-4"></script>
+  <script src="watchtower.js?v=campaign-4-lock1"></script>
   <script src="build/stonequarry.js"></script>
   <script src="build/stonequarry2.js"></script>
-  <script src="stonequarry.js?v=quarry-3"></script>
+  <script src="stonequarry.js?v=quarry-3-lock1"></script>
   <script src="build/royalpalace.js?v=3"></script>
   <script src="build/barrack.js"></script>
   <script src="build/stable.js?v=f71f7147"></script>
@@ -419,28 +419,50 @@
   <script src="build/market2.js?v=1"></script>
   <script src="build/market1.js?v=1"></script>
   <script src="build/ballista.js?v=foundation-v2"></script>
-  <script src="ballista.js?v=minimum-range-2"></script>
-  <script src="game.js?v=settings-dismiss-1"></script>
-  <script src="walls.js?v=move-ping-1"></script>
-  <script src="market.js?v=visitor-rates-1"></script>
-  <script src="council.js?v=campaign-4"></script>
-  <script src="dialogue.js?v=gift-2"></script>
-  <script src="crossing.js?v=formation-1"></script>
+  <script src="ballista.js?v=minimum-range-2-lock1"></script>
+  <script src="game.js?v=village-debris-1-lock1"></script>
+  <script src="collapse.js?v=1-lock1"></script>
+  <script src="walls.js?v=village-debris-1-lock1"></script>
+  <script src="market.js?v=visitor-rates-1-lock1"></script>
+  <script src="council.js?v=campaign-4-lock1"></script>
+  <script src="dialogue.js?v=gift-2-lock1"></script>
+  <script src="crossing.js?v=formation-1-lock1"></script>
   <script src="build/wolf.js?v=animated-1"></script>
-  <script src="wolf.js?v=gait-blend-1"></script>
+  <script src="wolf.js?v=gait-blend-1-lock1"></script>
   <script src="build/serphant.js?v=1"></script>
   <script src="build/basilisk.js?v=1"></script>
-  <script src="prologue.js?v=stone-impact-1"></script>
-  <script src="tutorial.js?v=troop-death-1"></script>
-  <script src="saves.js?v=move-ping-1"></script>
-  <script src="scout.js?v=scout-log-1"></script>
-  <script src="raid-effects.js?v=1"></script>
-  <script src="pvp.js?v=troop-death-1"></script>
+  <script src="prologue.js?v=village-debris-1-lock1"></script>
+  <script src="tutorial.js?v=troop-death-1-lock1"></script>
+  <script src="saves.js?v=move-ping-1-lock1"></script>
+  <script src="scout.js?v=scout-log-1-lock1"></script>
+  <script src="raid-effects.js?v=1-lock1"></script>
+  <script src="pvp.js?v=troop-death-1-lock1"></script>
   </template>
+  <script src="origin-lock.js?v=1-lock1"></script>
+  <template id="startupScripts">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="cloud-config.js?v=campaign-4"></script>
+  <script src="cloud-config.js?v=campaign-4-lock1"></script>
+  <script src="music.js?v=campaign-4-lock1"></script>
+  <script src="cloud-save.js?v=scout-2-lock1"></script>
+  </template>
   <script>
     (()=>{
+      try {
+        requireGameOrigin();
+      } catch {
+        const link=document.createElement('a');
+        link.href='https://ceylonsaga.online/';
+        link.textContent='Play CEYLON SAGA on the official site';
+        link.style.cssText='display:block;padding:3rem;text-align:center;color:#ffe3a4;background:#13291f';
+        document.body.replaceChildren(link);
+        return;
+      }
+      for(const source of document.getElementById('startupScripts').content.querySelectorAll('script')){
+        const script=document.createElement('script');
+        script.async=false;
+        script.src=source.getAttribute('src');
+        document.body.append(script);
+      }
       const gate=document.getElementById('loginGate');
       const center=()=>{
         gate.style.removeProperty('--look-x');
@@ -455,7 +477,5 @@
       window.addEventListener('blur',center);
     })();
   </script>
-  <script src="music.js?v=campaign-4"></script>
-  <script src="cloud-save.js?v=scout-2"></script>
 </body>
 </html>
