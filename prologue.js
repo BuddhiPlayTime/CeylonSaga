@@ -214,11 +214,13 @@ function startPrologue(complete,trip=null){
     const camps=trip.road==='pass'?[437,367,324,178,95,48]:[285,135];
     camps.forEach((distance,index)=>{
       const z=bridgeZ+distance;
-      const count=serpentPass?(index===2?4:3):2;
+      const count=serpentPass?(index===2?8:6):2;
       for(let i=0;i<count;i++){
-        const bandit=serpentPass?(index%2===1||index===2||i%2===1):index===1;
+        const originalIndex=serpentPass?Math.floor(i/2):i;
+        const bandit=serpentPass?(index%2===1||index===2||originalIndex%2===1):index===1;
         const enemy=bandit?forestFighter():spawnWolf();
-        enemy.position.set(roadX(z)+(i-(count-1)/2)*2.5,0,z);
+        const columns=serpentPass?Math.ceil(count/2):count;
+        enemy.position.set(roadX(z)+(i%columns-(columns-1)/2)*2.5,0,z+Math.floor(i/columns)*2.5);
         wolves.push(enemy);
       }
     });
@@ -283,41 +285,68 @@ function startPrologue(complete,trip=null){
         gates.push({boss:piece,distance:200});
       }
     }
-    const spike=new T.ConeGeometry(.39,.9,8);
     for(const distance of [250,500]){
       const king=distance===500;
-      const boss=new T.Group(),neck=new T.Group();
+      const data=king?basiliskData:serpentData;
+      const maps=data.images.map(src=>{
+        const texture=new T.TextureLoader().load(src);
+        texture.flipY=false;
+        return texture;
+      });
+      maps[1].colorSpace=T.SRGBColorSpace;
+      const clips=data.clips.map(clip=>T.AnimationClip.parse(clip));
+      const boss=new T.Group();
       boss.position.set(roadX(spawnZ-distance),0,spawnZ-distance);
       boss.bossName=king?'Crowned Serpent':'Jade Serpent';
       boss.serpent=true;
       boss.king=king;
-      boss.add(neck);
       world.add(boss);
-      const scales=king?0x76232c:0x176346;
-      const trim=king?0xffba43:0xb5df56;
-      for(let i=0;i<30;i++){
-        const a=i*.38,r=1.75-i*.04;
-        part(boss,ball,i%5===0?trim:scales,r*Math.sin(a),.39+i*.026,r*Math.cos(a),.53,.48,.56);
+      const model=new T.ObjectLoader().parse(data.asset);
+      const mesh=model.getObjectByProperty('isSkinnedMesh',true);
+      mesh.material.dispose();
+      mesh.material=new T.MeshStandardMaterial({map:maps[1],normalMap:maps[2],
+        roughnessMap:maps[0],metalnessMap:maps[0],metalness:1,roughness:1});
+      mesh.castShadow=mesh.receiveShadow=true;
+      mesh.frustumCulled=false;
+      const size=king?18:8;
+      model.scale.setScalar(size);
+      model.position.set((king?.43:.41)*size,-(king?.044:.09)*size,king?.12*size:0);
+      boss.add(model);
+      const ring=part(boss,new T.RingGeometry(2,2.13,48),0xff6524,0,.08,0,1,1,1);
+      ring.rotation.x=-Math.PI/2;
+      if(king)ring.scale.setScalar(1.6);
+      const mixer=new T.AnimationMixer(model);
+      const actions=Object.fromEntries(clips.map(c=>[c.name,mixer.clipAction(c)]));
+      let active=actions.Idle.play(),dead=false;
+      function play(action,once=false){
+        if(active===action)return;
+        active.fadeOut(.12);
+        active=action.reset();
+        if(once){
+          active.setLoop(T.LoopOnce,1);
+          active.clampWhenFinished=true;
+        }
+        active.fadeIn(.12).play();
       }
-      for(let i=0;i<9;i++){
-        const z=.4*Math.sin(i*.7);
-        part(neck,ball,scales,0,1+i*.32,z,.56,.55,.55);
-        part(neck,ball,0xd7ad68,0,1+i*.32,z+.32,.39,.43,.29);
-      }
-      for(const side of [-1,1]){
-        part(neck,ball,scales,side*.68,3,-.38,.84,1.21,.36).rotation.z=-side*.32;
-        part(neck,ball,trim,side*.95,3.26,-.03,.24,.45,.1);
-        part(neck,ball,0xffe56b,side*.47,4,.95,.17,.13,.11);
-        part(neck,spike,0xfff4cf,side*.37,3.42,1.12,.31,.72,.31).rotation.x=Math.PI;
-        if(king)part(neck,spike,trim,side*.43,4.46,.28,.55,1,.55);
-      }
-      part(neck,ball,scales,0,3.84,.45,.83,.56,.94);
-      part(neck,ball,0x41121a,0,3.52,.82,.65,.19,.65);
-      part(boss,new T.RingGeometry(2,2.13,48),0xff6524,0,.25,0,1,1,1).rotation.x=-Math.PI/2;
-      boss.sway=()=>{
-        neck.rotation.z=Math.sin(last*.003)*.105;
-        neck.rotation.x=Math.max(0,boss.cooldown-1)*1.55;
+      actions.Bite.setDuration(1.05);
+      boss.bite=()=>{if(!dead)play(actions.Bite,true);};
+      boss.die=()=>{
+        if(dead)return;
+        dead=true;
+        ring.visible=false;
+        play(actions.Death,true);
       };
+      boss.animateSerpent=dt=>{
+        if(!dead&&(active!==actions.Bite||!active.isRunning()))
+          play(boss.sliding?actions['Side winding']:actions.Idle);
+        mixer.update(dt);
+        const ground=(king?.044:.09)+(king?.012:.055)*actions['Side winding'].getEffectiveWeight()*
+          Number(actions['Side winding'].isRunning());
+        model.position.y=-size*ground;
+        if(dead&&active.paused)boss.visible=false;
+        boss.sliding=false;
+      };
+      mixer.update(0);
       wolves.push(boss);
       gates.push({boss,distance});
     }
@@ -424,6 +453,7 @@ function startPrologue(complete,trip=null){
     if(routeTier>0&&!fighter.fort&&wolves.includes(fighter)){
       fighter.maxHp=Math.round(fighter.maxHp*(1+routeTier*.5));
     }
+    if(serpentPass&&!fighter.fort&&wolves.includes(fighter))fighter.maxHp*=fighter.bossName?10:3;
     fighter.hp=fighter.maxHp;
     fighter.cooldown=0;
   }
@@ -548,6 +578,7 @@ function startPrologue(complete,trip=null){
   const flights=[];
   function defeatActor(actor){
     if(actor.forestEnemy)fallForestEnemy(actor,u=>{u.visible=false;});
+    else if(actor.serpent)actor.die();
     else if(!actor.animateWolf)actor.visible=false;
   }
   function advanceArrows(dt){
@@ -626,10 +657,11 @@ function startPrologue(complete,trip=null){
       if(actor===horse)actor.windingUp=false;
       actor.cooldown=beast ? 1.2 : actor===horse ? .63 : .95;
       actor.bite?.();
-      enemy.hp=Math.max(0,enemy.hp-(actor.serpent?(actor.king?23:18):actor.bossName?13:beast?(serpentPass?12:9):19));
+      const damage=actor.serpent?(actor.king?23:18):actor.bossName?13:beast?(serpentPass?12:9):19;
+      enemy.hp=Math.max(0,enemy.hp-damage*(serpentPass&&actor.bossName&&!actor.fort?5:1));
       if(!enemy.hp)defeatActor(enemy);
     }
-    if(actor.serpent)actor.sway();
+    if(actor.serpent)actor.sliding=moving;
     else if(beast&&actor.soldier){
       actor.route.length=moving?1:0;
       actor.speed=moving?4:0;
@@ -650,7 +682,7 @@ function startPrologue(complete,trip=null){
         if(!enemy.hp)continue;
         const near=nearest(enemy,units);
         if(enemy.fort)continue;
-        if(enemy.serpent)enemy.sway();
+
         if(enemy.arrow&&near.enemy){
           const arrow=enemy.arrow;
           if(arrow.visible){
@@ -764,7 +796,7 @@ function startPrologue(complete,trip=null){
       if(!actor.hp)continue;
       if(trip&&wolves.includes(actor)&&nearest(actor,units).range>10)continue;
       const point=actor.position.clone();
-      point.y=actor.serpent||actor.fort?5.8:actor.bossName?4.4:actor===horse||actor.horseman?3.65:2.6;
+      point.y=actor.serpent&&actor.king?10.6:actor.serpent||actor.fort?5.8:actor.bossName?4.4:actor===horse||actor.horseman?3.65:2.6;
       point.project(view);
       const x=(1+point.x)*innerWidth/2-19,y=(1-point.y)*innerHeight/2;
       if(actor.bossName&&(!actor.fort||!breached())){
@@ -816,7 +848,7 @@ function startPrologue(complete,trip=null){
         const hit=ray.intersectObjects(intact.map(p=>p.wall),true)[0];
         if(hit)wolf=intact.find(p=>p.wall===hit.object||p.wall.getObjectById(hit.object.id));
       }
-      wolf??=wolves.find(u=>u.hp&&u.serpent&&Math.abs(x-u.position.x)<1.8&&z>=u.position.z-4&&z<=u.position.z+1.8);
+      wolf??=wolves.find(u=>u.hp&&u.serpent&&Math.abs(x-u.position.x)<(u.king?2.6:1.8)&&z>=u.position.z-(u.king?8:4)&&z<=u.position.z+1.8);
     }
     if(!wolf)return null;
     const p=wolf.position;
@@ -1056,6 +1088,7 @@ function startPrologue(complete,trip=null){
     const previousTravel=travel;
     advanceArrows(dt);
     advancePack(dt);
+    if(serpentPass)for(const boss of wolves)if(boss.serpent&&boss.visible)boss.animateSerpent(dt);
     // Help against active enemies without pulling the next patrol.
     const threats=trip?wolves.filter(enemy=>enemy.hp>0&&!enemy.fort&&
       nearest(enemy,units).range<(enemy.bossName?15:12)):wolves;
