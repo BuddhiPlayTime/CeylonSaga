@@ -120,6 +120,7 @@ function startPrologue(complete,trip=null){
     if(trip)return Math.min(11,halfWidth+Math.max(0,Math.abs(z-bridgeZ)-6));
     return Math.min(trip?11:7,2.8+Math.max(0,Math.abs(z-bridgeZ)-6));
   }
+  let animateTreasure;
   if(!trip)world.add(guide);
   else{
     story.querySelector('.chapterLabel').textContent='Expedition';
@@ -158,15 +159,109 @@ function startPrologue(complete,trip=null){
         cave.add(glow);
       }
     }
-    const chest=new T.Group();
+    animateTreasure=createExpeditionChest();
+  }
+  function createExpeditionChest(){
+    const chest=new T.Group(),lid=new T.Group();
     chest.position.z=bridgeZ;
+    chest.rotation.y=-.16;
+    lid.position.set(0,1.24,-.82);
+    chest.add(lid);
     world.add(chest);
-    part(chest,box,0x743617,0,.78,0,2.6,1.45,1.55);
-    part(chest,box,0xb56424,0,1.58,0,2.7,.42,1.65);
-    for(const x of [-1,1])part(chest,box,0xffc04b,x,.96,0,.18,1.8,1.72);
-    part(chest,box,0xffd45c,0,1.21,.87,.46,.55,.16);
-    part(chest,new T.RingGeometry(2.45,2.6,48),0xffce46,0,.24,0,1,1,1).rotation.x=-Math.PI/2;
-    world.add(new T.PointLight(0xffc34d,18,7).translateZ(bridgeZ).translateY(3));
+    const brass=0xd68a29,gold=0xffcf57,bronze=0x783814,wood=0x512416;
+    const jewel=serpentPass?0x31f4cb:0xeb3546;
+    const plank=[0x873819,0x9d451f,0x763016,0xab5224];
+    const coin=new T.CylinderGeometry(1,1,1,12);
+    const gem=new T.OctahedronGeometry(1);
+    // Bake the decorative pieces by finish, keeping the hinged lid independent.
+    const batches=new Map(),pose=new T.Object3D(),v=new T.Vector3(),tint=new T.Color();
+    function piece(parent,shape,color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+      const metal=color===brass||color===gold||color===bronze;
+      const key=(parent===lid?'lid':'coffer')+(metal?'Metal':'Matte');
+      if(!batches.has(key))batches.set(key,{parent,metal,xyz:[],rgb:[]});
+      const {xyz,rgb}=batches.get(key);
+      pose.position.set(x,y,z);
+      pose.rotation.set(rx,ry,rz);
+      pose.scale.set(w,h,d);
+      pose.updateMatrix();
+      tint.setHex(color);
+      const attr=shape.attributes.position;
+      for(let i=0;i<(shape.index?.count??attr.count);i++){
+        v.fromBufferAttribute(attr,shape.index?shape.index.getX(i):i).applyMatrix4(pose.matrix);
+        xyz.push(v.x,v.y,v.z);
+        rgb.push(tint.r,tint.g,tint.b);
+      }
+    }
+    piece(chest,box,wood,0,.56,0,2.88,.86,1.64);
+    for(let i=0;i<3;i++){
+      for(const side of [-1,1])piece(chest,box,plank[i],0,.44+i*.29,side*.79,2.94,.275,.1);
+    }
+    for(const y of [.25,1.18]){
+      piece(chest,box,bronze,0,y,0,3.1,.17,1.8);
+      piece(chest,box,gold,0,y+.04,0,3.13,.065,1.83);
+    }
+    const straps=[-1.43,-.87,.87,1.43];
+    for(const x of straps){
+      piece(chest,box,brass,x,.71,0,.18,1.08,1.79);
+      for(const y of [.42,.72,1.01])piece(chest,ball,gold,x,y,.91,.047,.047,.033);
+      piece(chest,box,bronze,x,.13,0,.22,.22,1.73);
+    }
+    // Barrel lid with curved bands and a raised lotus crest.
+    const vault=new T.SphereGeometry(1,24,8,0,Math.PI*2,0,Math.PI/2);
+    piece(lid,vault,wood,0,0,.82,1.46,.62,.84);
+    vault.dispose();
+    piece(lid,box,brass,0,0,.82,3.05,.09,1.78);
+    piece(lid,box,wood,0,-.055,.82,2.8,.045,1.52);
+    for(let i=0;i<13;i++){
+      const a=(i+.5)*Math.PI/13;
+      const y=.63*Math.sin(a),z=.82+.85*Math.cos(a);
+      const pitch=-Math.atan2(.63*Math.cos(a),.85*Math.sin(a));
+      piece(lid,box,plank[i%4],0,y,z,3,.13,.21,pitch);
+      for(const x of straps){
+        piece(lid,box,brass,x,y*1.07,.82+(z-.82)*1.06,.19,.16,.235,pitch);
+        if(i%3===1)piece(lid,ball,gold,x,y*1.21,.82+(z-.82)*1.16,.052,.052,.052);
+      }
+    }
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      piece(lid,gem,i%2?brass:gold,.38*Math.sin(a),.705,.82+.38*Math.cos(a),.11,.075,.27,0,a);
+    }
+    piece(lid,coin,bronze,0,.755,.82,.29,.1,.29);
+    piece(lid,coin,gold,0,.81,.82,.245,.07,.245);
+    piece(lid,gem,jewel,0,.87,.82,.205,.155,.205);
+    piece(lid,box,gold,0,-.14,1.77,.44,.56,.1);
+    piece(lid,box,bronze,0,-.16,1.83,.31,.34,.04);
+    piece(lid,gem,jewel,0,-.14,1.87,.13,.16,.1);
+    for(let i=0;i<85;i++){
+      const x=Math.sin(i*71)*1.14,z=Math.cos(i*31)*.54;
+      piece(chest,coin,i%3?gold:brass,x,1.04+.055*(1-Math.abs(x))+.015*Math.sin(i),z,.15,.065,.15,.3*Math.cos(i),0,.23*Math.sin(i));
+    }
+    for(let i=0;i<18;i++){
+      piece(chest,coin,i%3?gold:brass,(i%2?1:-1)*(1.22+.55*Math.sin(i*4)),.075+.025*(i%3),1.16+.39*Math.cos(i*7),.135,.055,.135,.13,0,.09);
+    }
+    coin.dispose();gem.dispose();
+    for(const [key,{parent,metal,xyz,rgb}] of batches){
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+      geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      geometry.computeVertexNormals();
+      const material=new T.MeshStandardMaterial({vertexColors:true,metalness:metal?.43:.04,roughness:metal?.32:.73});
+      shapes.add(geometry);materials.set(key,material);
+      const mesh=new T.Mesh(geometry,material);
+      mesh.castShadow=mesh.receiveShadow=true;
+      parent.add(mesh);
+    }
+    const halo=part(chest,new T.RingGeometry(2.46,2.53,64),0xffce46,0,.14,0,1,1,1);
+    halo.rotation.x=-Math.PI/2;
+    const glow=new T.PointLight(0xffb637,12,6);
+    glow.position.set(0,2.35,.45);
+    chest.add(glow);
+    return (now,distance)=>{
+      const open=1-T.MathUtils.smoothstep(distance,3,7);
+      lid.rotation.x=-1.48*open;
+      glow.intensity=11+open*21+2*Math.sin(now*.004);
+      halo.scale.setScalar(1+.035*Math.sin(now*.003));
+    };
   }
   const company=new T.Group();
   world.add(company);
@@ -229,8 +324,200 @@ function startPrologue(complete,trip=null){
   const outpostZ=spawnZ-200-2.2;
   const breached=()=>ramparts.some(piece=>piece.hp===0);
   const currentGate=()=>gates.find(g=>g.boss.hp&&(!g.boss.fort||!breached()));
+  let rockfall=null;
+  function forestRockslide(wall,distance){
+    // Bake the whole slide into one mesh, including the chips and plants.
+    const ridge=distance===300;
+    const palette=ridge?[0x4a5259,0x626b70,0x766e64,0x56575e,0x888477]:
+      [0x766e64,0x857c6b,0x656364,0x928371,0x736e69];
+    let seed=distance;
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    const vertices=[],colors=[];
+    const stone=new T.IcosahedronGeometry(1,3),chip=new T.IcosahedronGeometry(1,1);
+    const tint=new T.Color(),moss=new T.Color(ridge?0x71953e:0x78903b),vein=new T.Color(ridge?0xc5c4ac:0xe1c397);
+    function emit(v,c){
+      vertices.push(v.x,v.y,v.z);
+      colors.push(c.r,c.g,c.b);
+    }
+    const blocks=[];
+    function boulder(x,y,z,w,h,d){
+      const start=vertices.length/3;
+      const points=(w>1?stone:chip).attributes.position;
+      const base=new T.Color(palette[Math.floor(rand()*palette.length)]);
+      const yaw=rand()*6.28,tilt=rand()*.55-.275,phase=rand()*6;
+      const pivot=new T.Euler(0,yaw,tilt,'ZXY'),v=new T.Vector3();
+      for(let i=0;i<points.count;i++){
+        v.fromBufferAttribute(points,i);
+        // Clip the rounded faces into fractured slabs with uneven ledges.
+        const noise=Math.sin(v.x*5+phase)*Math.cos(v.z*6-v.y*3);
+        v.multiplyScalar(1+.085*noise);
+        v.x=Math.min(.83+v.y*.16,Math.max(-.86+v.z*.15,v.x));
+        v.y=Math.min(.78+v.x*.15-v.z*.08,Math.max(-.8,v.y));
+        v.z=Math.min(.84-v.y*.12,v.z);
+        v.applyEuler(pivot);
+        const layer=v.y+.22*v.x+.07*noise;
+        tint.copy(base).lerp(vein,Math.abs(layer-.27)<.065?.32:0);
+        if(w>.45)tint.lerp(moss,T.MathUtils.smoothstep(layer+.32*noise,.44,.87)*.86);
+        tint.multiplyScalar((.77+.32*v.y+.1*noise)*(y<.4?.78:1));
+        v.set(x+w*v.x,y+h*v.y,z+d*v.z);
+        emit(v,tint);
+      }
+      blocks.push({start,end:vertices.length/3,x,y,z,w,h});
+    }
+    for(let i=-6;i<=6;i++){
+      if(ridge){
+        // Staggered slate shelves frame a low saddle behind the ranger.
+        const x=i*1.95,z=-.32+.36*Math.cos(i*1.42);
+        const peak=Math.abs(i+3)<2||Math.abs(i-4)<2;
+        const height=1.45+rand()*.46+(peak?.7:0);
+        boulder(x,height*.54,z,1.72+rand()*.41,height,1.42);
+        boulder(x-.55,.69,z-1.02,1.27,1.25,1.03);
+        boulder(x+.35,.48,z+1.24,1.38,.87,.82);
+        boulder(x-.28,height*1.14,z+.06,1.56,.57+rand()*.28,1.12);
+        if(peak)boulder(x+.12,height*1.28,z-.34,.9,1.12,.91);
+        boulder(x-.56,.23,z+1.86,.48+rand()*.42,.42,.49);
+        continue;
+      }
+      const x=i*1.95,z=.45*Math.sin(i*1.6);
+      const h=1.25+rand()*.6+(i===-2||i===3?.95:0);
+      boulder(x,h*.56,z,1.65+rand()*.5,h,1.35+rand()*.45);
+      boulder(x+.75,.65,z-1.1,1.4,1.35,1);
+      boulder(x-.5,.42,z+1.1,.7+rand()*.65,.65+rand()*.58,.8);
+      if(i%3===0)boulder(x+.4,h*1.12,z-.2,1.1,.7,.85);
+    }
+    for(let i=0;i<105;i++){
+      const r=.08+.44*rand()**2;
+      boulder(rand()*25-12.5,r*.32,(rand()<.72?1:-1)*(1.28+rand()*1.14),r*1.3,r,r);
+    }
+    // Curved split leaves grow out of the rubble at the foot of the slide.
+    for(let i=0;i<19;i++){
+      const x=rand()*24-12,z=1.45+rand()*.48;
+      const root=new T.Vector3(x,.03,z);
+      for(let k=0;k<9;k++){
+        const a=k*2.4,len=.35+rand()*.72;
+        const tip=new T.Vector3(x+Math.cos(a)*len,.23+rand()*.52,z+Math.sin(a)*len);
+        const mid=root.clone().lerp(tip,.55);
+        mid.y+=.28;
+        const side=new T.Vector3(-Math.sin(a)*.105,-.065,Math.cos(a)*.105);
+        for(const sign of [-1,1]){
+          const edge=mid.clone().addScaledVector(side,sign);
+          emit(root,tint.setHex(0x294323));emit(edge,tint.setHex(0x63902c));emit(mid,tint.setHex(0x95b438));
+          emit(mid,tint);emit(edge,tint.setHex(0x63902c));emit(tip,tint.setHex(0xb6cb4a));
+        }
+      }
+    }
+    stone.dispose();
+    chip.dispose();
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    geometry.computeVertexNormals();
+    const material=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
+    shapes.add(geometry);
+    materials.set('forestRockslide'+distance,material);
+    const slide=new T.Mesh(geometry,material);
+    slide.castShadow=slide.receiveShadow=true;
+    wall.add(slide);
+    wall.breakApart=()=>{
+      wall.visible=false;
+      world.add(slide);
+      slide.position.copy(wall.position);
+      slide.frustumCulled=false;
+      // Keep the original rocks in one draw call while they tumble independently.
+      const {position,normal}=geometry.attributes;
+      const rest=position.array.slice(),normals=normal.array.slice();
+      const matrix=new T.Matrix4(),rotation=new T.Quaternion(),origin=new T.Vector3();
+      const scale=new T.Vector3(),point=new T.Vector3();
+      const clouds=[];
+      function plume(x,y,z,delay,impact){
+        clouds.push({x,y,z,delay,life:1.05+rand()*.75,size:(impact?1.6:2.5)+rand()*1.6,
+          dx:(rand()-.5)*3,dz:(rand()-.5)*4,dy:impact?.65:1.7,roll:rand()*6});
+      }
+      for(const b of blocks){
+        b.center=new T.Vector3(b.x,b.y,b.z);
+        const small=b.w<.7;
+        b.delay=Math.abs(b.x)*.021+rand()*.1;
+        b.vx=(b.x<0?-1:1)*(1+rand()*3);
+        b.vz=(rand()-.5)*(small?10:5);
+        b.vy=small?3+rand()*6:1+rand()*2;
+        b.spin=(rand()-.5)*(small?22:7);
+        b.axis=new T.Vector3(rand()-.5,rand()-.5,rand()-.5).normalize();
+        b.floor=b.h*.39;
+        b.bounces=0;
+        if(!small)plume(b.x,b.y,b.z,b.delay,false);
+      }
+      // Soft, irregular dust billboards with a warm sunlit edge.
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=128;
+      const ctx=canvas.getContext('2d');
+      for(let i=0;i<64;i++){
+        const a=rand()*Math.PI*2,r=rand()*39,x=64+Math.cos(a)*r,y=64+Math.sin(a)*r;
+        const gradient=ctx.createRadialGradient(x,y,0,x,y,12+rand()*13);
+        gradient.addColorStop(0,y<60?'rgba(253,220,161,.42)':'rgba(162,116,75,.42)');
+        gradient.addColorStop(1,'rgba(179,133,80,0)');
+        ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+      }
+      const map=new T.CanvasTexture(canvas);
+      map.colorSpace=T.SRGBColorSpace;
+      const haze=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity:.46});
+      const plane=new T.PlaneGeometry();
+      const mistCloud=new T.InstancedMesh(plane,haze,blocks.length*2);
+      mistCloud.frustumCulled=false;
+      mistCloud.position.copy(wall.position);
+      world.add(mistCloud);
+      const sprite=new T.Object3D();
+      let age=0;
+      rockfall={
+        dispose(){
+          world.remove(mistCloud,slide);
+          mistCloud.dispose();plane.dispose();haze.dispose();map.dispose();
+        },
+        update(dt){
+          age+=dt;
+          for(const b of blocks){
+            const time=age-b.delay;
+            if(time<=0||b.gone)continue;
+            const step=Math.min(dt,time);
+            b.vy-=19*step;
+            b.y+=b.vy*step;
+            if(b.y<b.floor){
+              b.y=b.floor;
+              if(!b.bounces&&b.w>=.7)plume(b.x+b.vx*time,b.y,b.z+b.vz*time,age,true);
+              b.vy=b.bounces++?0:-b.vy*.32;
+            }
+            const size=1-T.MathUtils.smoothstep(time,.48,1.22);
+            b.gone=size===0;
+            origin.set(b.x+b.vx*time,b.y*size,b.z+b.vz*time);
+            rotation.setFromAxisAngle(b.axis,b.spin*time);
+            matrix.compose(origin,rotation,scale.setScalar(size));
+            for(let i=b.start;i<b.end;i++){
+              point.fromArray(rest,i*3).sub(b.center).applyMatrix4(matrix).toArray(position.array,i*3);
+              point.fromArray(normals,i*3).applyQuaternion(rotation).toArray(normal.array,i*3);
+            }
+          }
+          position.needsUpdate=normal.needsUpdate=true;
+          if(age>1.6)slide.visible=false;
+          let count=0;
+          for(const c of clouds){
+            const t=(age-c.delay)/c.life;
+            if(t<0||t>=1)continue;
+            sprite.position.set(c.x+c.dx*t,c.y+c.dy*t,c.z+c.dz*t);
+            sprite.quaternion.copy(view.quaternion);
+            sprite.rotateZ(.35*Math.sin(c.roll+t*2));
+            sprite.scale.setScalar(c.size*Math.sin(Math.PI*t)**.58);
+            sprite.updateMatrix();
+            mistCloud.setMatrixAt(count++,sprite.matrix);
+          }
+          mistCloud.count=count;
+          mistCloud.instanceMatrix.needsUpdate=true;
+          if(age>1.6&&!count){this.dispose();rockfall=null;}
+        }
+      };
+      // Hide the foliage as the first rocks move.
+      geometry.setDrawRange(0,blocks[blocks.length-1].end);
+    };
+  }
   if(forestTrail){
-    const rock=new T.DodecahedronGeometry(1);
     for(const distance of [150,300]){
       const z=spawnZ-distance;
       const ranger=distance===300;
@@ -249,13 +536,7 @@ function startPrologue(complete,trip=null){
       const wall=new T.Group();
       wall.position.z=z-4;
       world.add(wall);
-      for(let i=-6;i<=6;i++){
-        const h=1.5+Math.random()*1.1;
-        const stone=part(wall,rock,[0x564f43,0x877865,0x706855][(i+6)%3],i*1.95,h*.45,Math.sin(i)*.4,1.9,h,1.55);
-        stone.rotation.set(i*.2,i*.75,.22*i);
-        stone.castShadow=true;
-        part(wall,rock,0x797362,i*1.95+.6,.4,1.35,.9,.8,.85);
-      }
+      forestRockslide(wall,distance);
       gates.push({boss,wall,distance});
     }
   }
@@ -410,8 +691,10 @@ function startPrologue(complete,trip=null){
     for(const {boss,wall} of gates){
       if(boss.hp||!wall?.visible)continue;
       if(boss.arrow)boss.arrow.visible=false;
-      collapse(wall,24,65);
+      if(wall.breakApart)wall.breakApart();
+      else collapse(wall,24,65);
     }
+    rockfall?.update(dt);
     for(let i=dust.length-1;i>=0;i--){
       const d=dust[i];
       d.age+=dt;
@@ -473,6 +756,7 @@ function startPrologue(complete,trip=null){
   }
   function disengage(actor){
     actor.opponent=null;
+    actor.bypass=null;
     actor.attack=null;
     if(actor===horse&&actor.windingUp){
       actor.windingUp=false;
@@ -512,7 +796,7 @@ function startPrologue(complete,trip=null){
   function steerPastFighters(actor,delta,dt){
     const p=actor.position,side=expeditionArmy.has(actor);
     const obstacles=fighters.filter(other=>other!==actor&&other.hp&&!other.fort&&
-      (side!==expeditionArmy.has(other)||other.holding)&&p.distanceToSquared(other.position)<81);
+      (side!==expeditionArmy.has(other)||(other.holding&&other.opponent?.hp))&&p.distanceToSquared(other.position)<81);
     if(!obstacles.length){actor.bypass=null;return delta;}
     const clear=(x,z)=>{
       if(Math.abs(x)>bridgeLimit(z)&&Math.abs(x)>Math.abs(p.x))return false;
@@ -523,6 +807,10 @@ function startPrologue(complete,trip=null){
       });
     };
     const step=Math.min(1,1/Math.max(.001,delta.length()));
+    if(delta.lengthSq()<=1&&clear(p.x+delta.x,p.z+delta.z)){
+      actor.bypass=null;
+      return delta;
+    }
     if(actor.bypass&&(actor.bypass.ttl-=dt)>0&&clear(actor.bypass.x,actor.bypass.z)){
       const dx=actor.bypass.x-p.x,dz=actor.bypass.z-p.z;
       if(dx*dx+dz*dz>.01)return delta.set(dx,0,dz);
@@ -1055,6 +1343,7 @@ function startPrologue(complete,trip=null){
         treeGeometries.forEach(geometry=>geometry.dispose());
         treeMaterials.forEach(material=>material.dispose());
         treeTextures.forEach(texture=>texture.dispose());
+        rockfall?.dispose();
         for(const shape of shapes)shape.dispose();
         for(const material of materials.values())material.dispose();
         for(const mesh of terrain.children){
@@ -1113,6 +1402,7 @@ function startPrologue(complete,trip=null){
         continue;
       }
       unit.engaging=false;
+      if(unit.opponent&&!unit.opponent.hp)disengage(unit);
       if(fighting&&!unit.movingAway){
         if(!unit.attackOrder?.hp)unit.attackOrder=null;
         const nearby=nearest(unit,wolves);
@@ -1140,7 +1430,13 @@ function startPrologue(complete,trip=null){
         targets.set(unit,new T.Vector3(roadX(group.z)+slot.x,0,z));
       }
       const destination=targets.get(unit);
-      const target=destination&&throughOutpost(unit,destination);
+      let target=destination&&throughOutpost(unit,destination);
+      if(target===destination&&target&&unit.position.distanceToSquared(target)<.12**2){
+        targets.delete(unit);
+        unit.bypass=null;
+        unit.movingAway=false;
+        target=null;
+      }
       if(target){
         const delta=target.clone().sub(unit.position);
         const remaining=delta.length();
@@ -1148,10 +1444,13 @@ function startPrologue(complete,trip=null){
         const length=delta.length();
         const speed=unit===horse?T.MathUtils.clamp(length*1.7,1.8,5):unit.horseman?8:5;
         const distance=Math.min(length,dt*speed);
-        if(distance)turnUnit(unit,Math.atan2(delta.x,delta.z),dt);
+        const oldX=unit.position.x,oldZ=unit.position.z;
         unit.position.addScaledVector(delta.normalize(),distance);
         const limit=bridgeLimit(unit.position.z);
         unit.position.x=T.MathUtils.clamp(unit.position.x,-limit,limit);
+        // Face actual travel, keeping the last heading through final slot corrections.
+        const dx=unit.position.x-oldX,dz=unit.position.z-oldZ;
+        if(remaining>.28&&dx*dx+dz*dz>1e-8)turnUnit(unit,Math.atan2(dx,dz),dt);
         if(unit===horse)travel+=distance;
         if(distance===length&&target===destination&&remaining<=distance+.001){
           targets.delete(unit);
@@ -1172,7 +1471,9 @@ function startPrologue(complete,trip=null){
       const gate=currentGate();
       const goal=gate?(gate.boss.fort?'Breach one outpost section':'Defeat the '+gate.boss.bossName)+' at '+gate.distance+' m':'Reach the treasure';
       objective.textContent=goal+' · '+alive.length+' / '+units.length+' alive';
-      if(!alive.length||!gate&&alive.some(u=>u.position.distanceTo(guide.position)<=3)){
+      const chestDistance=gate?Infinity:Math.min(...alive.map(u=>u.position.distanceTo(guide.position)));
+      animateTreasure(now,chestDistance);
+      if(!alive.length||chestDistance<=3){
         step=0;
         window.removeEventListener('keydown',blockKeys,true);
         window.removeEventListener('keyup',blockKeys,true);

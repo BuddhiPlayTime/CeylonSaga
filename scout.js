@@ -93,6 +93,7 @@ async function findBase(reportId=null){
     scoutNotice('');
     if(reportId)return true;
   }catch(error){
+    console.error('Scout village failed',error);
     if(id===searchId)scoutNotice(error.code==='PGRST202'?'Scouting needs the Supabase setup.':'Unable to load a village. Please try again.');
   }finally{
     if(id===searchId)findBaseButton.disabled=nextBaseButton.disabled=false;
