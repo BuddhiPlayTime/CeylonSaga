@@ -168,7 +168,7 @@ function siegeDamage(target,amount){
 function siegeShot(source,target,damage){
   const p=source.position||source;
   const arrow=new T.Mesh(new T.ConeGeometry(.085,1.15,5),new T.MeshBasicMaterial({color:0xffcf68}));
-  arrow.position.set(p.x,source.position?p.y+1.6:5,p.z);
+  arrow.position.set(p.x,source.position?p.y+(source.horseman?2.9:1.6):5,p.z);
   scene.add(arrow);
   siege.shots.push({arrow,target,damage});
 }
@@ -292,6 +292,7 @@ function drawSiege(){
     ctx.fill();ctx.stroke();
     return;
   }
+  if(!healthBarsOption.checked)return;
   for(const u of [...siege.army,...soldiers,...placed,...walls.values()]){
     if(!u.hp||(u.hp===u.maxHP&&(u.invader||u.mesh||u.model&&u!==siege.palace)))continue;
     const p=u.position||u;

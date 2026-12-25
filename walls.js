@@ -677,7 +677,7 @@ function walkFort(u,destination,goal){
   }
 }
 function fortOrder(e){
-  const archers=selection.filter(u=>u.archer);
+  const archers=selection.filter(u=>u.archer&&!u.horseman);
   if(!archers.length||!walls.size)return false;
   const p=mapPoint(e,wallHeight),target=wallAt(p.x,p.z);
   const onDeck=deck(target)&&(target.type!=='Corner'||cornerDepth(target,p.x,p.z)>=0);

@@ -358,7 +358,7 @@ const buildings=[
   {name:'Barrack',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:8,cost:{Wood:60,Stone:35}},
   {name:'Marketplace',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:7,cost:{Wood:50,Stone:25}},
   {name:'Stable',requiredPalace:1,limits:{1:1,2:1},size:[10,10],duration:8,cost:{Wood:60,Stone:35}},
-  {name:'Ballista Tower',requiredPalace:1,size:[6.4,6.4],duration:12,cost:{Wood:80,Stone:50,Coal:10,Gold:20}}
+  {name:'Ballista Tower',requiredPalace:2,limits:{2:1},maxLevel:1,size:[6.4,6.4],duration:12,cost:{Wood:80,Stone:50,Coal:10,Gold:20}}
 ];
 const stableKind=8;
 let stableUnlocked=false,cavalryScene=null;
@@ -852,6 +852,40 @@ function moveBuilding(site,target){
 const graphicsPanel=document.querySelector('#graphicsPanel');
 const settingsButton=document.querySelector('#settingsButton');
 const quality=document.querySelector('#quality');
+const fpsOption=document.querySelector('#showFps');
+const fpsDisplay=document.querySelector('#fpsDisplay');
+const healthBarsOption=document.querySelector('#showHealthBars');
+try{healthBarsOption.checked=localStorage.getItem('CeylonSaga.showHealthBars')!=='false'}catch{healthBarsOption.checked=true}
+healthBarsOption.onchange=()=>{
+  try{localStorage.setItem('CeylonSaga.showHealthBars',String(healthBarsOption.checked))}catch{}
+  if(!healthBarsOption.checked&&raid?.bars){
+    raid.bars.clearRect(0,0,raid.bars.canvas.width,raid.bars.canvas.height);
+    raid.barRects.length=0;
+  }
+  dirty=true;
+};
+let fpsFrames=0,fpsStart=performance.now();
+const renderScene=renderer.render.bind(renderer);
+renderer.render=(...args)=>{
+  renderScene(...args);
+  if(!fpsOption.checked)return;
+  fpsFrames++;
+  const now=performance.now(),elapsed=now-fpsStart;
+  if(elapsed>=500){
+    fpsDisplay.textContent='FPS '+Math.round(fpsFrames*1000/elapsed);
+    fpsStart=now;
+    fpsFrames=0;
+  }
+};
+try{fpsOption.checked=localStorage.getItem('CeylonSaga.showFps')==='true'}catch{}
+fpsDisplay.hidden=!fpsOption.checked;
+fpsOption.onchange=()=>{
+  fpsDisplay.hidden=!fpsOption.checked;
+  fpsFrames=0;
+  fpsStart=performance.now();
+  fpsDisplay.textContent='FPS —';
+  try{localStorage.setItem('CeylonSaga.showFps',String(fpsOption.checked))}catch{}
+};
 function toggleSettings(open){
   graphicsPanel.hidden=!open;
   settingsButton.setAttribute('aria-expanded',String(open));

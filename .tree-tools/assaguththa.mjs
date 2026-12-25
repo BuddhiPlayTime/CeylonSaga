@@ -4,9 +4,10 @@ import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 global.window={innerWidth:800,innerHeight:600,URL};
 global.document={createElementNS:()=>({addEventListener(){}})};
 const cavalry=process.argv[2]==='cavalry';
-const id=cavalry?'cavalry':'assaguththa';
-const dir=cavalry?'Units/Calvalry/':'Characters/Assaguththa/Assaguththa/';
-const bytes=fs.readFileSync(dir+(cavalry?'Calvalry.fbx':'Assaguththa.fbx'));
+const ranged=process.argv[2]==='horseArcher';
+const id=ranged?'horseArcher':cavalry?'cavalry':'assaguththa';
+const dir=ranged?'Units/CavalryArcher/':cavalry?'Units/Calvalry/':'Characters/Assaguththa/Assaguththa/';
+const bytes=fs.readFileSync(dir+(ranged?'CavalryArcher.fbx':cavalry?'Calvalry.fbx':'Assaguththa.fbx'));
 const dst=new FBXLoader().parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
 const src=new T.ObjectLoader().parse(Function(fs.readFileSync('build/mahanaga.js','utf8')+';return mahanagaAsset')());
 const motions=Function(fs.readFileSync('build/story-motion.js','utf8')+';return storyMotion')();
@@ -23,7 +24,7 @@ const textures={};
 const prefix='tripo_image_a88b33c3-93c8-46bb-b1ae-477225fc4020_0_';
 const maps={basecolor:prefix+'0',normal:'tripo_image_a88b33c3_2',roughness:prefix+'Roughness',metallic:prefix+'Metallic'};
 for(const name of ['basecolor','normal','roughness','metallic']){
-  const file=cavalry?maps[name]:'warrior_character_3d_model_'+name;
+  const file=ranged?maps[name].replace('a88b33c3-93c8-46bb-b1ae-477225fc4020','be993243-f8cb-40b7-917d-3f55a5152c22').replace('a88b33c3','be993243'):cavalry?maps[name]:'warrior_character_3d_model_'+name;
   textures[name]='data:image/jpeg;base64,'+fs.readFileSync(dir+'textures/'+file+'.jpg','base64');
 }
 // Transfer rotation in each limb's rest frame. Keep the target's bone lengths.
@@ -41,7 +42,14 @@ function axes(model,name){
 }
 const correction=name=>axes(src,name).invert().multiply(axes(dst,name));
 const clips={};
-for(const key of ['rideIdle','gallop']){
+if(ranged)for(const key of ['Combat','fire_loop_stright']){
+  const data=fs.readFileSync('Characters/MahaNaga/MahaNaga/Animations/Horseman_Archer_'+key+'.FBX');
+  const clip=new FBXLoader().parse(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'').animations[0];
+  clip.tracks=clip.tracks.filter(t=>t.name==='pelvis.position'||t.name.endsWith('.quaternion'));
+  console.log(key,clip.duration,clip.tracks.slice(0,3).map(t=>[t.name,...t.values.slice(0,4)]));
+  motions[key]=T.AnimationClip.toJSON(clip);
+}
+for(const key of ranged?['Combat','gallop','fire_loop_stright']:['rideIdle','gallop']){
   const clip=T.AnimationClip.parse(motions[key]);
   clip.name=id+'_'+key;
   clip.tracks=clip.tracks.filter(track=>dst.getObjectByName(track.name.split('.')[0]));
@@ -61,5 +69,6 @@ for(const key of ['rideIdle','gallop']){
     }
   }
   clips[clip.name]=T.AnimationClip.toJSON(clip.optimize());
+  console.log(clip.name,clip.tracks.length);
 }
 fs.writeFileSync('build/'+id+'.js','const '+id+'Asset='+JSON.stringify(asset)+','+id+'Textures='+JSON.stringify(textures)+';\nObject.assign(storyMotion,'+JSON.stringify(clips)+');\n');

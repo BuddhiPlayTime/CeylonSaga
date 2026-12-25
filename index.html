@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=reserve-2">
+  <link rel="stylesheet" href="style.css?v=profile-1">
 </head>
 <body>
   <div id="loginGate">
@@ -255,8 +255,11 @@
       <label for="musicVolume">Music volume</label>
       <input type="range" id="musicVolume" min="0" max="100" value="35">
       <label class="muteMusic"><input type="checkbox" id="musicMute"> Mute music</label>
+      <label class="muteMusic"><input type="checkbox" id="showFps"> Show FPS</label>
+      <label class="muteMusic"><input type="checkbox" id="showHealthBars"> Show health bars</label>
       <button id="settingsDone">Done</button>
     </section>
+    <div id="fpsDisplay" hidden aria-live="off">FPS —</div>
     <section id="fortPanel" hidden aria-label="Selected fortification">
       <canvas id="fortPortrait" width="220" height="240" aria-label="Selected wall piece"></canvas>
       <div><strong id="fortName"></strong>
@@ -299,6 +302,7 @@
         <h3>Army training</h3>
         <button id="trainSword"><canvas class="trainingPortrait" id="swordsmanTrainingPortrait" width="88" height="96" aria-label="Swordsman portrait"></canvas><span>Train Swordsman<small>25 Food · 10 Gold</small></span></button>
         <button id="trainArcher" hidden><canvas class="trainingPortrait" id="archerTrainingPortrait" width="88" height="96" aria-label="Archer portrait"></canvas><span>Train Archer<small>30 Food · 15 Gold</small></span></button>
+        <button id="trainHorseArcher" hidden><canvas class="trainingPortrait" id="horseArcherPortrait" width="88" height="96" aria-label="Horse Archer portrait"></canvas><span>Train Horse Archer<small>60 Food · 30 Gold</small></span></button>
         <button id="trainHorseman" hidden><canvas class="trainingPortrait" id="horsemanTrainingPortrait" width="88" height="96" aria-label="Horseman portrait"></canvas><span>Train Horseman<small>50 Food · 25 Gold</small></span></button>
         <p id="armyStatus" role="status"></p>
       </section>
@@ -310,6 +314,7 @@
         <form id="stall">
           <h3>Sell to visitors <small>40% chance · 1–1,000 per visit</small></h3>
           <div id="stallReserves"></div>
+          <p class="stallHelp">Stock above each Keep amount can be sold to visitors. Leave a field empty to turn selling off.</p>
         </form>
       </section>
       <div id="crew"></div>
@@ -368,10 +373,11 @@
   <script src="build/mahanaga.js"></script>
   <script src="build/assaguththa.js?v=1"></script>
   <script src="build/cavalry.js?v=1"></script>
-  <script src="mounted.js?v=horseman-1"></script>
-  <script src="villagers.js?v=smooth-turn-1"></script>
+  <script src="build/horseArcher.js?v=1"></script>
+  <script src="mounted.js?v=horse-archer-1"></script>
+  <script src="villagers.js?v=raid-budget-1"></script>
   <script src="paddies.js?v=bridges-1"></script>
-  <script src="buildings.js?v=smooth-turn-1"></script>
+  <script src="buildings.js?v=horse-archer-1"></script>
   <script src="build/granary.js"></script>
   <script src="build/granary2.js"></script>
   <script src="granary.js?v=campaign-4"></script>
@@ -392,22 +398,22 @@
   <script src="build/barrack2.js"></script>
   <script src="build/market2.js?v=1"></script>
   <script src="build/market1.js?v=1"></script>
-  <script src="build/ballista.js?v=c8596046"></script>
-  <script src="ballista.js?v=rotate-right-95"></script>
-  <script src="game.js?v=ballista-1"></script>
-  <script src="walls.js?v=smooth-turn-1"></script>
+  <script src="build/ballista.js?v=foundation-v2"></script>
+  <script src="ballista.js?v=minimum-range-2"></script>
+  <script src="game.js?v=profiler-removed-1"></script>
+  <script src="walls.js?v=horse-archer-1"></script>
   <script src="market.js?v=reserve-2"></script>
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=gift-2"></script>
   <script src="crossing.js?v=formation-1"></script>
   <script src="build/wolf.js?v=1"></script>
   <script src="wolf.js?v=stride-1"></script>
-  <script src="prologue.js?v=smooth-turn-1"></script>
-  <script src="tutorial.js?v=smooth-turn-1"></script>
-  <script src="saves.js?v=smooth-turn-1"></script>
+  <script src="prologue.js?v=health-bars-1"></script>
+  <script src="tutorial.js?v=raid-budget-1"></script>
+  <script src="saves.js?v=horse-archer-1"></script>
   <script src="scout.js?v=revenge-1"></script>
   <script src="raid-effects.js?v=1"></script>
-  <script src="pvp.js?v=smooth-turn-1"></script>
+  <script src="pvp.js?v=health-bars-1"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js?v=campaign-4"></script>

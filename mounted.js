@@ -35,7 +35,10 @@ function createMountedRider(riderName,manager){
     return {model,pivot,animate:storyAnimator(model,clips),dispose};
   }
   const mount=rig(horseAsset,horseTextures,.032,['horseIdle','horseWalk','horseRun']);
-  const rider=riderName==='cavalry'
+  const ranged=riderName==='horseArcher';
+  const rider=ranged
+    ?rig(horseArcherAsset,horseArcherTextures,.024,['horseArcher_Combat','horseArcher_gallop'])
+    :riderName==='cavalry'
     ?rig(cavalryAsset,cavalryTextures,.024,['cavalry_rideIdle','cavalry_gallop'])
     :riderName==='assaguththa'
     ?rig(assaguththaAsset,assaguththaTextures,.023,['assaguththa_rideIdle','assaguththa_gallop'])
@@ -43,6 +46,29 @@ function createMountedRider(riderName,manager){
   rider.animate(0,0);
   group.updateMatrixWorld(true);
   const bone=name=>rider.model.getObjectByName(name);
+  let animateWeapon;
+  if(ranged){
+    const left=bone('hand_l');
+    const local=name=>left.worldToLocal(bone(name).getWorldPosition(new T.Vector3()));
+    const grip=local('middle_01_l').lerp(local('middle_02_l'),.55).lerp(local('thumb_02_l'),.3);
+    const bow=new T.Mesh(new T.BufferGeometryLoader().parse(bowGeometryData),new T.MeshStandardMaterial({color:0xb57432,roughness:.64}));
+    const up=local('index_01_l').sub(local('pinky_01_l')).normalize();
+    const back=new T.Vector3(0,0,-1).transformDirection(left.matrixWorld.clone().invert());
+    const side=back.clone().cross(up).normalize();
+    bow.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(up,side,up.clone().cross(side)));
+    bow.position.copy(grip).sub(new T.Vector3(0,0,-2.8).applyQuaternion(bow.quaternion));
+    left.add(bow);
+    const mixer=new T.AnimationMixer(rider.model);
+    const fire=mixer.clipAction(T.AnimationClip.parse(storyMotion.horseArcher_fire_loop_stright));
+    fire.setLoop(T.LoopOnce,1);
+    fire.clampWhenFinished=true;
+    group.swing=()=>fire.reset().setDuration(1.2).play();
+    group.cancelSwing=()=>fire.stop();
+    animateWeapon=dt=>{
+      if(fire.isRunning())mixer.update(dt);
+      else if(fire.paused)fire.stop();
+    };
+  }else{
   const arm=bone('upperarm_r'),forearm=bone('lowerarm_r'),hand=bone('hand_r');
   const point=b=>b.getWorldPosition(new T.Vector3());
   const palm=name=>hand.worldToLocal(point(bone(name)));
@@ -97,6 +123,8 @@ function createMountedRider(riderName,manager){
     const weight=T.MathUtils.smoothstep(elapsed,a,b);
     joints.forEach((joint,k)=>joint.quaternion.slerpQuaternions(start[k],end[k],weight));
   }
+  animateWeapon=animateSword;
+  }
   const spine=mount.model.getObjectByName('spine_2');
   const pelvis=rider.model.getObjectByName('pelvis');
   const seat=new T.Vector3();
@@ -107,7 +135,7 @@ function createMountedRider(riderName,manager){
   group.animate=(dt,speed)=>{
     mount.animate(dt,speed);
     rider.animate(dt,speed);
-    animateSword(dt);
+    animateWeapon(dt);
     seat.copy(saddle);
     spine.localToWorld(seat);
     pelvis.getWorldPosition(hips);

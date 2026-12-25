@@ -16,7 +16,7 @@ function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false,horseman
   unit.forestEnemy=forestEnemy;
   unit.horseman=horseman;
   if(horseman){
-    unit.bodyGroup=createHorseman();
+    unit.bodyGroup=archer?createMountedRider('horseArcher'):createHorseman();
     unit.add(unit.bodyGroup);
   }else attachVillager(unit,soldier);
   const shadow=part(new T.CircleGeometry(.59,24),0x30311a,0,.015,0);
@@ -49,7 +49,7 @@ function clickedUnits(event,unit,roster){
   if(previous?.unit===unit&&previous.sequence+1===pointerSequence&&
       event.timeStamp-previous.time<=400&&
       Math.hypot(event.clientX-previous.x,event.clientY-previous.y)<=10){
-    const type=u=>u.horseman?'horseman':u.archer?'archer':u.soldier?'swordsman':'villager';
+    const type=u=>u.horseman?(u.archer?'horseArcher':'horseman'):u.archer?'archer':u.soldier?'swordsman':'villager';
     return roster.filter(u=>u.hp!==0&&type(u)===type(unit));
   }
   lastUnitClick={unit,sequence:pointerSequence,time:event.timeStamp,x:event.clientX,y:event.clientY};
@@ -131,6 +131,20 @@ function villageSlots(count,x=0,z=0){
     slots.push({x:x+a,z:z+b,d:a*a+b*b});
   return slots.sort((a,b)=>a.d-b.d);
 }
+function spacedFormationSlots(units,x=0,z=0){
+  const candidates=villageSlots(units.length*4,x,z);
+  const chosen=[];
+  for(const unit of units){
+    const gap=other=>unit.horseman||other.unit.horseman
+      ?unit.horseman&&other.unit.horseman?1.6:1.3
+      :1;
+    const index=candidates.findIndex(slot=>chosen.every(other=>
+      Math.hypot(slot.x-other.slot.x,slot.z-other.slot.z)>=gap(other)));
+    const slot=candidates.splice(Math.max(0,index),1)[0];
+    chosen.push({unit,slot});
+  }
+  return chosen.map(({slot})=>slot).concat(candidates);
+}
 function orderGroup(e){
   const units=selection.filter(u=>!u.job&&!u.work&&(!fallenPalace||u.soldier));
   if(!units.length)return;
@@ -138,17 +152,21 @@ function orderGroup(e){
   const x=Math.round(focus.x+(e.clientX-innerWidth/2)*span/innerHeight);
   const z=Math.round(focus.z+(e.clientY-innerHeight/2)*span/innerHeight/.8);
   const taken=new Set();
-  const slots=villageSlots(units.length,x,z);
+  const slots=spacedFormationSlots(units,x,z);
   const grids=new Map();
+  const assigned=[];
   for(const unit of units){
     let path;
     for(const goal of slots){
       if(taken.has(goal.x+','+goal.z))continue;
+      if(assigned.some(other=>Math.hypot(goal.x-other.x,goal.z-other.z)<
+          (unit.horseman||other.unit.horseman?(unit.horseman&&other.unit.horseman?1.6:1.3):1)))continue;
       path=findRoute(unit,goal,null,null,null,grids);
       if(path)break;
     }
     if(!path)continue;
     taken.add(path[0].x+','+path[0].z);
+    assigned.push({unit,x:path[0].x,z:path[0].z});
     assignRoute(unit,path);
     unit.unreachable=false;
   }
@@ -198,7 +216,7 @@ function battleObstacles(unit){
   return enemies.filter(u=>u.hp!==0&&u.position.y===0).concat(
     allies.filter(u=>u!==unit&&u.hp!==0&&u.position.y===0&&!u.route.length&&(u.pursuing||u.breachSpot)));
 }
-function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
+function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null,local=null){
   const radius=unit.raidVisitor?124:78,width=radius*2+1;
   const index=(x,z)=>(z+radius)*width+x+radius;
   // Share only within a single order or combat tick. Each search owns its visited cells.
@@ -217,6 +235,8 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
         if((x-p.x)**2+(z-p.z)**2<1.25**2)parent[index(x,z)]=-2;
   }
   const start=index(Math.round(unit.position.x),Math.round(unit.position.z));
+  const cx=Math.round(unit.position.x),cz=Math.round(unit.position.z);
+  let waiting=-1;
   const queue=[start];
   parent[start]=start;
   function open(x,z){
@@ -232,16 +252,31 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
     return clear;
   }
   if(goal&&!open(goal.x,goal.z))return;
+  if(accept?.bounds){
+    const {x,z,r}=accept.bounds;
+    let found=false;
+    for(let a=Math.ceil(x-r);a<=x+r&&!found;a++)
+      for(let b=Math.ceil(z-r);b<=z+r;b++)
+        if(open(a,b)&&accept(a,b)){found=true;break;}
+    accept.noSlot=!found;
+    if(!found){
+      if(!local)return;
+      accept=local.wait;
+      local={radius:local.radius};
+    }
+  }
   let end=goal?index(goal.x,goal.z):-1;
   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
   for(let head=0;head<queue.length&&(end<0||parent[end]<0);head++){
     const current=queue[head],x=current%width-radius,z=Math.floor(current/width)-radius;
+    if(local?.wait&&waiting<0&&local.wait(x,z)&&open(x,z))waiting=current;
     if(!goal&&open(x,z)&&(accept?accept(x,z):
       Math.abs(x-site.x)<=(site.core??site.w)+1.5&&Math.abs(z-site.z)<=(site.core??site.d)+1.5)){
       end=current;
       break;
     }
     for(const [dx,dz] of dirs){
+      if(local&&(Math.abs(x+dx-cx)>local.radius||Math.abs(z+dz-cz)>local.radius))continue;
       const next=index(x+dx,z+dz);
       if(parent[next]!==-1||!open(x+dx,z+dz))continue;
       if(current===start&&blockers){
@@ -253,6 +288,7 @@ function findRoute(unit,goal,site=null,accept=null,regrowing=null,grids=null){
       queue.push(next);
     }
   }
+  if(end<0)end=waiting;
   if(end<0||parent[end]<0)return;
   const route=[];
   for(let n=end;n!==start;n=parent[n]){
@@ -341,7 +377,7 @@ function advanceVillagers(dt,actors=allUnits()){
   }
   return moving;
 }
-for(const rig of [villagerAsset,soldierRig,forestEnemyRig,archerRig,abhayaAsset,horseAsset,mahanagaAsset,assaguththaAsset,cavalryAsset,tissaAsset,sumittaAsset])for(const attr of Object.values(rig.geometries[0].data.attributes)){
+for(const rig of [villagerAsset,soldierRig,forestEnemyRig,archerRig,abhayaAsset,horseAsset,mahanagaAsset,assaguththaAsset,cavalryAsset,horseArcherAsset,tissaAsset,sumittaAsset])for(const attr of Object.values(rig.geometries[0].data.attributes)){
   const raw=atob(attr.array),bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   attr.array=new globalThis[attr.type](bytes.buffer);
@@ -429,7 +465,7 @@ function showPortrait(military=!!selected?.soldier){
     const militaryCamera=camera.clone();
     militaryCamera.position.set(.42,1.94,2.15);
     militaryCamera.lookAt(0,1.89,0);
-    let cavalryPortrait;
+    let cavalryPortrait,mountedArcherPortrait;
     // Keep the nearer horse's head from dominating the rider's close-up.
     const cavalryCamera=new T.OrthographicCamera(-.66,.66,.72,-.72,.1,15);
     cavalryCamera.position.set(2.55,3.93,6.1);
@@ -441,16 +477,26 @@ function showPortrait(military=!!selected?.soldier){
         const manager=new T.LoadingManager();
         manager.onLoad=()=>portraitView();
         cavalryPortrait=createHorseman(manager);
-        stage.add(cavalryPortrait);
+        mountedArcherPortrait=createMountedRider('horseArcher',manager);
+        stage.add(cavalryPortrait,mountedArcherPortrait);
       }
       bust.visible=!mounted;
-      if(cavalryPortrait)cavalryPortrait.visible=!!mounted;
+      if(cavalryPortrait){
+        cavalryPortrait.visible=!!mounted&&!selected?.archer;
+        mountedArcherPortrait.visible=!!mounted&&!!selected?.archer;
+      }
       if(mounted){
         view.render(stage,cavalryCamera);
         if(kind===stableKind){
           const dest=document.getElementById('horsemanTrainingPortrait'),ctx=dest.getContext('2d');
           ctx.clearRect(0,0,dest.width,dest.height);
           ctx.drawImage(canvas,0,0,dest.width,dest.height);
+          cavalryPortrait.visible=false;
+          mountedArcherPortrait.visible=true;
+          view.render(stage,cavalryCamera);
+          const archerCanvas=document.getElementById('horseArcherPortrait');
+          archerCanvas.getContext('2d').clearRect(0,0,88,96);
+          archerCanvas.getContext('2d').drawImage(canvas,0,0,88,96);
         }
         return;
       }
@@ -513,7 +559,7 @@ function updatePanel(){
   const {job,route,built}=selected;
   const percent=job?Math.floor(job.elapsed/job.duration*100):0;
   const status=job?.planting?'Planting paddy '+job.planting+'/4':job?(route.length?'Going to site':'Building '+job.name+' '+percent+'%'):route.length?'Moving':'Idle';
-  document.querySelector('#unitName').textContent=selected.soldier?(selected.horseman?'Horseman ':selected.archer?'Archer ':'Swordsman ')+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
+  document.querySelector('#unitName').textContent=selected.soldier?(selected.horseman?(selected.archer?'Horse Archer ':'Horseman '):selected.archer?'Archer ':'Swordsman ')+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
   document.querySelector('#unitSpeed').textContent=selected.horseman?'8 units/s':'5 units/s';
   document.querySelector('#activity').textContent=selected.work?.state||status;
   if(fallenPalace&&!selected.soldier)document.querySelector('#activity').textContent=
@@ -585,7 +631,7 @@ function importedMesh(asset,materialOnly=false){
 }
 function spawnSoldier(x,z,role={}){
   const mounted=role.horseman===true;
-  return spawnVillager(x,z,true,!mounted&&role.archer===true,false,mounted);
+  return spawnVillager(x,z,true,role.archer===true,false,mounted);
 }
 function spawnForestEnemy(x,z,ranger=false){
   const enemy=spawnVillager(x,z,true,ranger,true);

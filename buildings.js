@@ -1,4 +1,4 @@
-let selectedBuilding=null,outline=null;
+let selectedBuilding=null,outline=null,attackRangeMarker=null;
 const maxHealth=[500,700,1000,600,800,2500,1200,900,1200,1100];
 let buildingRenderer;
 function drawBuildingPortrait(site,retries=10,thumbnail=null,customModel=null){
@@ -58,7 +58,14 @@ function pickBuilding(e){
   const ray=new T.Raycaster();
   ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera);
   const hit=ray.intersectObjects(placed.map(site=>site.model),true)[0];
-  if(hit)return placed.find(site=>site.model===hit.object.parent);
+  if(hit){
+    let part=hit.object;
+    while(part){
+      const site=placed.find(site=>site.model===part);
+      if(site)return site;
+      part=part.parent;
+    }
+  }
   const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());
   return placed.find(b=>Math.abs(point.x-b.x)<=b.w&&Math.abs(point.z-b.z)<=b.d);
 }
@@ -76,6 +83,7 @@ function selectBuilding(site){
   buildingPanel.hidden=!site;
   dirty=true;
   if(outline)outline.visible=false;
+  if(attackRangeMarker)attackRangeMarker.visible=false;
   if(!site)return;
   drawBuildingPortrait(site);
   if([stableKind,barrackKind,palaceKind].includes(site.kind))showPortrait(site.kind!==palaceKind);
@@ -94,6 +102,30 @@ function selectBuilding(site){
   outline.visible=true;
   outline.position.set(site.x,0,site.z);
   outline.scale.set(site.w+.18,1,site.d+.18);
+  if((site.kind===2||site.kind===ballistaKind)&&!site.builder){
+    const radius=site.kind===ballistaKind?ballistaMaximumRange:site.level===2?18:14;
+    if(!attackRangeMarker){
+      attackRangeMarker=new T.Group();
+      scene.add(attackRangeMarker);
+    }
+    for(const part of attackRangeMarker.children)part.geometry.dispose();
+    attackRangeMarker.clear();
+    const inner=site.kind===ballistaKind?ballistaMinimumRange/radius:0;
+    const fill=new T.Mesh(new T.RingGeometry(inner,1,96),new T.MeshBasicMaterial({color:0xffd276,transparent:true,opacity:.09,depthWrite:false,side:T.DoubleSide}));
+    const border=new T.Mesh(new T.RingGeometry(.992,1,96),new T.MeshBasicMaterial({color:0xffd276,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}));
+    fill.rotation.x=border.rotation.x=-Math.PI/2;
+    border.position.y=.012;
+    attackRangeMarker.add(fill,border);
+    if(inner){
+      const nearBorder=new T.Mesh(new T.RingGeometry(inner,inner+.008,96),border.material);
+      nearBorder.rotation.x=-Math.PI/2;
+      nearBorder.position.y=.012;
+      attackRangeMarker.add(nearBorder);
+    }
+    attackRangeMarker.position.set(site.x,.13,site.z);
+    attackRangeMarker.scale.set(radius,1,radius);
+    attackRangeMarker.visible=true;
+  }
   document.querySelector('#buildingName').textContent=site.name+' · Lv. '+site.level;
   crew.replaceChildren();
   updateBuildingPanel();
@@ -177,7 +209,7 @@ function free(unit){
   return !unit.job&&!unit.work&&!unit.route.length;
 }
 const upgradeSite=document.querySelector('#upgradeSite');
-const levelBenefits=['8 population','15 Food per delivery','18 m range · 20 damage','15 Wood per delivery','15 Stone per delivery','','Unlock archers','50% more gold on new orders'];
+const levelBenefits=['8 population','15 Food per delivery','18 m range · 20 damage','15 Wood per delivery','15 Stone per delivery','','Unlock archers','50% more gold on new orders','Unlock horse archers'];
 function buildingHealth(site){return Math.round(maxHealth[site.kind]*(site.kind!==palaceKind&&site.level===2?1.5:1));}
 function renderUpgrade(button,kind,price,locked){
   const entries=Object.entries(price);
@@ -193,7 +225,7 @@ function renderUpgrade(button,kind,price,locked){
   button.innerHTML='<svg class="upgradeBadge" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">'+badge+'</svg><span class="upgradeLabel">'+(locked?'Requires Palace':'Upgrade')+' <b>Lv. 2</b></span><span class="upgradePrice">'+icons+'</span>';
 }
 function canImprove(site){
-  return site&&site.kind!==palaceKind&&!scouting&&!relocating&&!site.builder&&site.level===1&&
+  return site&&site.kind!==palaceKind&&site.level<(buildings[site.kind].maxLevel??2)&&!scouting&&!relocating&&!site.builder&&site.level===1&&
     placed.some(b=>b.kind===palaceKind&&b.level>=2)&&affordable(site.kind);
 }
 upgradeSite.onclick=()=>{
@@ -220,7 +252,7 @@ function updateBuildingPanel(){
   const bar=document.querySelector('#buildingHealth');
   bar.max=buildingHealth(site);
   upgradePalace.hidden=site.kind!==palaceKind||!!job||site.level>=2;
-  upgradeSite.hidden=site.kind===palaceKind||!!job||site.level!==1;
+  upgradeSite.hidden=site.kind===palaceKind||!!job||site.level!==1||site.level>=(buildings[site.kind].maxLevel??2);
   if(!upgradeSite.hidden){
     const locked=!placed.some(b=>b.kind===palaceKind&&b.level>=2);
     renderUpgrade(upgradeSite,site.kind,costs[site.kind],locked);
@@ -252,6 +284,8 @@ function updateBuildingPanel(){
       const reason=trainingBlock(stable?'Horseman':'Swordsman');
       trainHorseman.hidden=!stable;
       trainHorseman.disabled=!!reason;
+      trainHorseArcher.hidden=!stable||site.level<2;
+      trainHorseArcher.disabled=!!trainingBlock('Horse Archer');
       trainSword.hidden=stable;
       trainSword.disabled=!!reason;
       trainArcher.hidden=stable||site.level<2;
@@ -272,7 +306,7 @@ function updateBuildingPanel(){
       return;
     }
     if(site.kind===ballistaKind){
-      info.textContent=(site.level===2?'18 m range · 12':'14 m range · 8')+' damage · 0.45 s per bolt';
+      info.textContent='15–23 m range · '+(site.level===2?12:8)+' damage · 0.45 s per bolt';
       return;
     }
     info.textContent=['Village residence','Grain storage','Lookout post'][site.kind]+' · Construction complete';
@@ -547,7 +581,9 @@ const armyStatus=document.querySelector('#armyStatus');
 const trainArcher=document.querySelector('#trainArcher');
 const trainSword=document.querySelector('#trainSword');
 const trainHorseman=document.querySelector('#trainHorseman');
-const trainingCosts={Swordsman:[25,10],Archer:[30,15],Horseman:[50,25]};
+const trainHorseArcher=document.querySelector('#trainHorseArcher');
+trainHorseArcher.onclick=()=>trainUnit('Horse Archer');
+const trainingCosts={'Horse Archer':[60,30],Swordsman:[25,10],Archer:[30,15],Horseman:[50,25]};
 let trainingMessage='';
 function trainingBlock(role){
   const [food,gold]=trainingCosts[role];
@@ -560,7 +596,7 @@ trainArcher.onclick=()=>trainUnit('Archer');
 trainHorseman.onclick=()=>trainUnit('Horseman');
 function trainUnit(role){
   const site=selectedBuilding;
-  const mounted=role==='Horseman',archer=role==='Archer';
+  const mounted=role==='Horseman'||role==='Horse Archer',archer=role==='Archer'||role==='Horse Archer';
   if(site?.kind!==(mounted?stableKind:barrackKind)||site.builder||scouting||fallenPalace||relocating||(archer&&site.level<2)||trainingBlock(role))return;
   const spot=hireSpot(site);
   if(!spot){

@@ -1,13 +1,18 @@
 const ballistaKind=9;
+const ballistaMinimumRange=15;
+const ballistaMaximumRange=23;
 function createBallistaTower(){
   const base=new T.Group(),head=new T.Group();
   const foundation=texturedBuilding(ballistaParts.Foundation,'Foundation');
-  foundation.scale.setScalar(.065);
-  foundation.rotation.y-=95*Math.PI/180;
+  foundation.scale.setScalar(.078);
+  foundation.rotation.set(0,0,0);
   base.add(foundation);
   head.name='BallistaHead';
-  head.position.y=83.6*.065;
+  head.position.y=74.32*foundation.scale.y;
   head.scale.setScalar(.049);
+  const weaponTurn=new T.Group();
+  weaponTurn.rotation.y=3*Math.PI/180;
+  head.add(weaponTurn);
   base.add(head);
   for(const [name,asset] of Object.entries(ballistaParts)){
     if(name==='Foundation')continue;
@@ -22,14 +27,14 @@ function createBallistaTower(){
         part.geometry.boundingBox.getCenter(part.position);
         part.geometry.center();
       }
-      head.add(part);
+      weaponTurn.add(part);
     }
   }
   const bolt=makeBallistaBolt();
   bolt.name='LoadedBolt';
   bolt.rotation.x=Math.PI/2;
   bolt.scale.setScalar(1/.049);
-  bolt.position.set(-1,56,6);
+  bolt.position.set(0,56,6);
   head.add(bolt);
   return base;
 }
@@ -54,9 +59,13 @@ function advanceBallista(tower,battle,enemies,dt){
   head.getObjectByName('Wheel_2').rotation.x=turn;
   bolt.visible=t>.62;
   bolt.position.z=6-12*(1-T.MathUtils.smoothstep(t,.62,1));
-  const range=tower.level===2?18:14;
-  const valid=u=>u&&u.hp>0&&Math.hypot(u.position.x-tower.x,u.position.z-tower.z)<=range;
-  if(!valid(state.aim))state.aim=nearestHostile(tower,enemies.filter(u=>u.hp>0),range);
+  const range=ballistaMaximumRange;
+  const valid=u=>{
+    if(!u||u.hp<=0)return false;
+    const distance=Math.hypot(u.position.x-tower.x,u.position.z-tower.z);
+    return distance>=ballistaMinimumRange&&distance<=range;
+  };
+  if(!valid(state.aim))state.aim=nearestHostile(tower,enemies.filter(valid),range);
   const target=state.aim;
   if(!target)return;
   const angle=Math.atan2(target.position.x-tower.x,target.position.z-tower.z)-model.rotation.y;

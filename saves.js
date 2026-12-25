@@ -550,6 +550,7 @@ const presetKey=road=>partyKey+'.preset.v1.'+partyProfile+'.'+road;
 function readPartyPreset(road){
   try{
     const counts=JSON.parse(localStorage.getItem(presetKey(road)));
+    if(Array.isArray(counts)&&counts.length===3)counts.push(0);
     if(Array.isArray(counts)&&counts.length===troopTypes.length&&
       counts.every(n=>Number.isSafeInteger(n)&&n>=0))return counts;
   }catch{}
@@ -558,8 +559,8 @@ function readPartyPreset(road){
 const partyPanel=document.querySelector('#expeditionParty');
 const routesPanel=document.querySelector('#routes');
 const depart=document.querySelector('#departJourney');
-const troopTypes=['Swordsmen','Archers','Horsemen'];
-const troopIndex=u=>u.horseman?2:u.archer?1:0;
+const troopTypes=['Swordsmen','Archers','Horsemen','Horse Archers'];
+const troopIndex=u=>u.horseman?(u.archer?3:2):u.archer?1:0;
 let pickedRoad,routeSummary,departing=false;
 for(const button of routeButtons)button.dataset.label=button.textContent+' · Max '+expeditionLimits[button.dataset.road];
 

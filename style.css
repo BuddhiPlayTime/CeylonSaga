@@ -147,6 +147,8 @@ body.placing, body.placing [data-kind], body.placing #game {cursor:grabbing}
 #quality {display:block;width:100%;margin:10px 0;background:#304939;color:#fff2cf;border:1px solid #847951;border-radius:6px;padding:8px;font:16px Georgia}
 #graphicsPanel p {line-height:1.5;margin-bottom:12px}
 #settingsDone {width:100%;padding:6px}
+#fpsDisplay {position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:60;padding:5px 9px;border:1px solid #cfaf70;border-radius:5px;background:#14281fe8;color:#ffe0a1;font:bold 12px Arial,sans-serif;pointer-events:none}
+main.storyMode #fpsDisplay:not([hidden]) {display:block!important}
 
 #game {cursor:default}
 #game.pan {cursor:grab}
@@ -297,13 +299,14 @@ main:is(.scouting,.raiding,.storyMode,.briefing) #raidInbox {display:none}
 #nextBase:disabled,#findBase:disabled {opacity:.65;cursor:wait}
 main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #findBase {bottom:auto;top:204px}
 
-#marketPanel:not([hidden]) {display:flex;align-items:stretch;gap:12px;height:164px}
+#marketPanel:not([hidden]) {display:flex;align-items:stretch;gap:12px;min-height:164px}
 #marketPanel .cartOrders,#stall {padding:12px;background:linear-gradient(155deg,#183527,#0e211a);border:1px solid #847951;border-radius:9px}
 .cartOrders {width:min(300px,82vw);font:14px Arial,sans-serif;color:#d5e1bd}
 #stall {width:min(424px,85vw);font:13px Arial,sans-serif;color:#fff1c5}
 #stall h3 {display:flex;align-items:center;justify-content:space-between;gap:10px}
 #stall h3 small {font:12px Arial,sans-serif;color:#bee5a6}
 #stallReserves {display:grid;gap:3px;margin-top:6px}
+.stallHelp {margin:7px 0 0;color:#c4dfac;font:11px/1.35 Arial,sans-serif}
 #stallReserves .reserveRow {display:grid;grid-template-columns:22px 43px 32px minmax(82px,1fr) 1.2fr;gap:5px;align-items:center;height:24px}
 #stallReserves svg {width:22px;height:22px}
 #stallReserves input {box-sizing:border-box;width:100%;min-width:0;height:24px;border-radius:4px;border:1px solid #85754d;background:#0b1c14;color:#ffe091;padding:2px 6px;font:bold 13px Arial}
@@ -804,7 +807,7 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #armyStatus {grid-row:3}
 #armyCommands button {grid-row:2}
 #armyCommands:not([hidden]) {grid-template-columns:248px}
-#armyCommands:has(#trainArcher:not([hidden])) {grid-template-columns:repeat(2,248px)}
+#armyCommands:has(:is(#trainArcher,#trainHorseArcher):not([hidden])) {grid-template-columns:repeat(2,248px)}
 #palaceCommands {width:198px}
 :is(#armyCommands,#palaceCommands) button:not([hidden]) {
   display:flex;flex-direction:column;align-items:center;justify-content:center;

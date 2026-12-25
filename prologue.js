@@ -44,8 +44,9 @@ function startPrologue(complete,trip=null){
     const xs=army.map(u=>u.x),zs=army.map(u=>u.z);
     const cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2;
     const compact=army.every((u,i)=>Math.abs(u.x-cx)<=4&&Math.abs(u.z-cz)<=4&&
-      army.slice(0,i).every(v=>Math.hypot(u.x-v.x,u.z-v.z)>=.9));
-    return compact?army.map(u=>({x:u.x-cx,z:u.z-cz})):villageSlots(army.length).slice(0,army.length);
+      army.slice(0,i).every(v=>Math.hypot(u.x-v.x,u.z-v.z)>=
+        (u.horseman||v.horseman?(u.horseman&&v.horseman?1.6:1.3):.9)));
+    return compact?army.map(u=>({x:u.x-cx,z:u.z-cz})):spacedFormationSlots(army).slice(0,army.length);
   }
   const slots=trip?expeditionSlots(trip.army):[];
   const halfWidth=trip?Math.max(3,...slots.map(p=>Math.abs(p.x)+1),
@@ -584,7 +585,7 @@ function startPrologue(complete,trip=null){
       turnUnit(actor,Math.atan2(delta.x,delta.z),dt);
       actor.cooldown=Math.max(0,actor.cooldown-dt);
       if(!actor.cooldown){
-        const arrow=part(world,shaft,0xffda64,actor.position.x,1.6,actor.position.z,1,1,1);
+        const arrow=part(world,shaft,0xffda64,actor.position.x,actor.horseman?2.9:1.6,actor.position.z,1,1,1);
         flights.push({arrow,target:enemy});
         actor.cooldown=1.2;
         actor.attack='attack1';
@@ -758,7 +759,7 @@ function startPrologue(complete,trip=null){
     }
   }
   function drawHealth(){
-    if(!fighting)return;
+    if(!fighting||!healthBarsOption.checked)return;
     for(const actor of fighters){
       if(!actor.hp)continue;
       if(trip&&wolves.includes(actor)&&nearest(actor,units).range>10)continue;
@@ -825,7 +826,7 @@ function startPrologue(complete,trip=null){
     if(step>=0||!chosen.length)return;
     if(trip)chosen=chosen.filter(u=>u.hp);
     const offsets=trip?(chosen.length===units.length?chosen.map(u=>slots[units.indexOf(u)]):
-      villageSlots(chosen.length).slice(0,chosen.length)):[];
+      spacedFormationSlots(chosen).slice(0,chosen.length)):[];
     const marchGroup=trip&&march?{z:Math.max(...chosen.map((u,i)=>u.position.z-offsets[i].z)),frame:-1}:null;
     if(trip&&chosen.length){
       const front=Math.min(...offsets.map(p=>p.z)),back=Math.max(...offsets.map(p=>p.z));
@@ -1064,7 +1065,7 @@ function startPrologue(complete,trip=null){
     }
     for(const unit of units){
       if(!unit.hp){
-        if(unit.archer){
+        if(unit.archer&&!unit.horseman){
           if(unit.motion!=='die'){
             unit.mixer.stopAllAction();
             unit.action=unit.mixer.clipAction(archerMotions.die).reset().setLoop(T.LoopOnce,1);

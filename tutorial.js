@@ -83,7 +83,7 @@ function battlePreparationGoals(){
   const houseLimit=buildings[0].limits[2];
   const houses=placed.filter(site=>site.kind===0&&!site.builder&&site.level>=2);
   const towers=placed.filter(site=>site.kind===2&&!site.builder);
-  const archers=soldiers.filter(unit=>unit.archer).length;
+  const archers=soldiers.filter(unit=>unit.archer&&!unit.horseman).length;
   return [
     ['Build and upgrade houses to Lv. 2',houses.length,houseLimit],
     ['Fill population capacity',population(),palaceCapacity+houseLimit*houseCapacity[2]],
@@ -987,7 +987,7 @@ function hitDefender(unit,damage){
 function projectRaidLabels(){
   if(!raid)return;
   const ctx=raid.bars;
-  const draw=ctx&&!ctx.canvas.hidden;
+  const draw=ctx&&!ctx.canvas.hidden&&healthBarsOption.checked;
   if(draw){
     const sheet=ctx.canvas;
     if(sheet.width!==innerWidth||sheet.height!==innerHeight){
@@ -1032,7 +1032,8 @@ function projectRaidLabels(){
     ctx.fillRect(x+1,y+1,Math.max(1,Math.round(40*fraction)),4);
   }
   if(raid.runner)return project(raid.runner,false);
-  for(const foe of raid.foes)project(foe,true);
+  if(draw)for(const foe of raid.foes)project(foe,true);
+  else if(raid.foes[0])project(raid.foes[0],true);
   if(draw)for(const unit of soldiers)if(unit.hp>0&&unit.hp<defenderHealth)project(unit,false);
   if(draw)for(const w of walls.values()){
     const max=w.type==='Tower'?900:600;
@@ -1097,10 +1098,26 @@ function separateRaidFighters(foes,dt){
   }
 }
 function raidPath(u,target,palace,inReach,free,grids){
+  const q=target.position||target;
+  const attack=(x,z)=>inReach(x,z)&&free(x,z);
+  // Skip exhaustive searches when every melee slot is occupied or impassable.
+  if(!palace&&!u.archer)attack.bounds={x:q.x,z:q.z,r:1.8};
+  const wait=(x,z)=>(x-q.x)**2+(z-q.z)**2<=3.4**2&&free(x,z);
+  if(!palace&&Math.hypot(u.position.x-q.x,u.position.z-q.z)<=12){
+    // Try a real attack slot first. Keep the nearest waiting spot in the same pass.
+    const local=findRoute(u,null,null,attack,null,grids,{radius:15,wait});
+    if(local&&inReach(local[0].x,local[0].z))return local;
+    // A waiting spot may be on the wrong side of a wall or a long obstacle.
+    if(local&&u.pursuing===target&&u.wideSearchDelay>0)return local;
+    if(local&&!u.archer&&attack.noSlot)return local;
+    // Repeat expensive detours less often when the surrounding area is packed.
+    if(u.pursuing===target&&u.wideSearchDelay>0)return [];
+    u.wideSearchDelay=1;
+  }
   if(u.forestEnemy&&walls.size){
     // Trace the direct approach, then reserve an attack position on the near side.
     const origin={position:u.position,raidVisitor:u.raidVisitor,planBreach:true,actor:u};
-    const path=findRoute(origin,null,palace?target:null,(x,z)=>inReach(x,z)&&free(x,z),null,grids);
+    const path=findRoute(origin,null,palace?target:null,attack,null,grids);
     if(path)for(let i=path.length-1;i>=0;i--){
       const p=path[i],prev=path[i+1]||u.position;
       const wall=wallAt(p.x,p.z)||wallAt(prev.x,p.z)||wallAt(p.x,prev.z);
@@ -1108,9 +1125,8 @@ function raidPath(u,target,palace,inReach,free,grids){
     }
     if(path)return path;
   }
-  const q=target.position||target;
-  return findRoute(u,null,palace?target:null,(x,z)=>inReach(x,z)&&free(x,z),null,grids)
-    ||findRoute(u,null,null,(x,z)=>Math.hypot(x-q.x,z-q.z)<=3.4&&free(x,z),null,grids);
+  return findRoute(u,null,palace?target:null,attack,null,grids)
+    ||findRoute(u,null,null,wait,null,grids);
 }
 function raidMelee(u,target,dt,grids){
   const p=u.position,q=target.position||target;
@@ -1118,15 +1134,16 @@ function raidMelee(u,target,dt,grids){
   const inReach=(x,z)=>palace&&u.archer?
     Math.hypot(Math.max(0,Math.abs(x-q.x)-target.w),Math.max(0,Math.abs(z-q.z)-target.d))<=10:palace?
     Math.abs(x-q.x)<=(target.core??target.w)+1.5&&Math.abs(z-q.z)<=(target.core??target.d)+1.5:
-    Math.hypot(x-q.x,z-q.z)<=(u.archer?10:1.8);
+    (x-q.x)**2+(z-q.z)**2<=(u.archer?100:1.8**2);
   const allies=raid.foes.includes(u)?raid.foes:soldiers;
   const free=(x,z)=>!allies.some(other=>{
     if(other===u||other.hp===0)return false;
     const spot=other.route[0]||other.position;
-    return Math.hypot(spot.x-x,spot.z-z)<1.32;
+    return (spot.x-x)**2+(spot.z-z)**2<1.32**2;
   });
   const close=inReach(p.x,p.z)&&free(p.x,p.z);
   u.repath=(u.repath||0)-dt;
+  if(u.wideSearchDelay>0)u.wideSearchDelay-=dt;
   if(!close){
     if(u.pursuing!==target||(u.repath<=0&&(!palace||!u.route.length||u.detourDelay>0))){
       const slot=u.route[0];
@@ -1134,12 +1151,8 @@ function raidMelee(u,target,dt,grids){
         u.repath=.25;
         return;
       }
-      // Reserve a reachable flank or wait outside melee until a place opens.
-      const path=raidPath(u,target,palace,inReach,free,grids)||
-        (u.forestEnemy&&walls.size?breachRoute(u):null);
-      assignRoute(u,path||[]);
-      u.pursuing=target;
-      u.repath=palace ? .6 : .25;
+      // Refresh the request without losing its place in the queue.
+      raid.routeRequests.set(u,{target,palace,inReach,free,grids});
     }
     return;
   }
@@ -1150,7 +1163,7 @@ function raidMelee(u,target,dt,grids){
   raid.cooldowns.set(u,1.2);
   u.attack='attack1';
   if(u.archer){
-    shootRaidArrow(p.x,1.6,p.z,target,17);
+    shootRaidArrow(p.x,u.horseman?2.9:1.6,p.z,target,17);
     return;
   }
   if(palace)target.health=Math.max(0,target.health-65);
@@ -1191,6 +1204,27 @@ function advanceArchers(dt){
     return true;
   });
 }
+function processRaidRoutes(grids){
+  const requests=raid.routeRequests;
+  const deadline=performance.now()+2;
+  let processed=0;
+  for(const [u,request] of requests){
+    const {target,palace,inReach,free}=request;
+    // Orders, deaths and units already in range invalidate older requests.
+    if(request.grids!==grids||u.hp<=0||(!palace&&target.hp<=0)){
+      requests.delete(u);
+      continue;
+    }
+    if(processed&&(processed>=6||performance.now()>=deadline))continue;
+    requests.delete(u);
+    processed++;
+    const path=raidPath(u,target,palace,inReach,free,grids)||
+      (u.forestEnemy&&walls.size?breachRoute(u):null);
+    assignRoute(u,path||[]);
+    u.pursuing=target;
+    u.repath=palace ? .6 : .25;
+  }
+}
 function advanceRaid(dt){
   if(!raid)return;
   const {runner,story,main,foes,palace,cooldowns}=raid;
@@ -1211,6 +1245,7 @@ function advanceRaid(dt){
     return;
   }
   if(!raidInCombat())return;
+  raid.routeRequests??=new Map();
   const grids=new Map();
   for(const [u,time] of cooldowns){
     if(time<=dt)cooldowns.delete(u);
@@ -1261,6 +1296,7 @@ function advanceRaid(dt){
       f.chase=soldiers.find(s=>s.hp>0&&(f.archer||s.position.y===0)&&raidDistance(f,s)<(f.archer?10:6));
     raidMelee(f,f.chase||palace,dt,grids);
   }
+  processRaidRoutes(grids);
   advanceVillagers(dt*.64,foes);
   separateRaidFighters(foes,dt);
   for(const f of foes)animateUnit(f,dt);
