@@ -562,7 +562,7 @@ const depart=document.querySelector('#departJourney');
 const troopTypes=['Swordsmen','Archers','Horsemen','Horse Archers'];
 const troopIndex=u=>u.horseman?(u.archer?3:2):u.archer?1:0;
 let pickedRoad,routeSummary,departing=false;
-for(const button of routeButtons)button.dataset.label=button.textContent+' · Max '+expeditionLimits[button.dataset.road];
+for(const button of routeButtons)button.querySelector('.routeCap').textContent=expeditionLimits[button.dataset.road]+' troops max';
 
 // Carry counts across the route reload. Only the freshly loaded army supplies units.
 function readExpeditionParty(road,army){
@@ -606,7 +606,15 @@ const partyRows=troopTypes.map((name,i)=>{
   const minus=step(-1),plus=step(1);
   input.oninput=()=>updateParty(i);
   input.onblur=()=>{if(!input.value)input.value=0;};
-  row.append(label,minus,input,plus);
+  const portrait=document.createElement('canvas');
+  portrait.className='partyPortrait';
+  portrait.width=220;
+  portrait.height=240;
+  portrait.setAttribute('aria-hidden','true');
+  const controls=document.createElement('div');
+  controls.className='partySteps';
+  controls.append(minus,input,plus);
+  row.append(portrait,label,controls);
   document.querySelector('#partyRows').append(row);
   return {row,input,stock,minus,plus,available:0};
 });
@@ -624,12 +632,16 @@ function updateParty(changed,remember=changed!==undefined){
     try{localStorage.setItem(presetKey(pickedRoad),JSON.stringify(counts));}
     catch{journeyInfo.textContent='Browser storage unavailable. This selection won’t be remembered.';}
   }
-  partyRows.forEach(({input,minus,plus,available},i)=>{
+  partyRows.forEach(({row,input,minus,plus,available},i)=>{
+    row.classList.toggle('enlisted',counts[i]>0);
     input.max=Math.min(available,cap-total+counts[i]);
     input.disabled=departing||!available;
     minus.disabled=departing||!counts[i];
     plus.disabled=departing||counts[i]>=available||total>=cap;
   });
+  const meter=document.querySelector('#partyMeter');
+  meter.max=cap;
+  meter.value=total;
   document.querySelector('#partyTotal').textContent=total+' / '+cap+' troops';
   document.querySelector('#clearParty').disabled=departing||!total;
   document.querySelector('#fillParty').disabled=departing||total>=Math.min(cap,soldiers.length);
@@ -655,6 +667,7 @@ function showRoutes(){
   pickedRoad=null;
   partyPanel.hidden=true;
   routesPanel.hidden=false;
+  journey.scrollTop=0;
   journey.querySelector('h2').textContent='Expeditions';
   journeyInfo.textContent=routeSummary;
   leaveJourney.textContent='Cancel';
@@ -664,7 +677,7 @@ function refreshRoutes(){
   for(const button of routeButtons){
     const left=remainingExpeditionTime(button.dataset.road);
     button.disabled=!soldiers.length||left>0;
-    button.textContent=button.dataset.label+(left?' · Ready in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'');
+    button.querySelector('.routeAction').textContent=left?'Ready in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):soldiers.length?'Choose troops  \u203a':'No troops available';
   }
 }
 journey.onclose=()=>clearInterval(routeTimer);
@@ -673,7 +686,10 @@ document.querySelector('#expeditions').onclick=async()=>{
   keys.clear();
   edgePointer=null;
   showRoutes();
-  for(const b of routeButtons)b.disabled=true;
+  for(const b of routeButtons){
+    b.disabled=true;
+    b.querySelector('.routeAction').textContent='Checking availability…';
+  }
   journeyInfo.textContent='Checking expedition availability…';
   journey.showModal();
   try{
@@ -684,11 +700,12 @@ document.querySelector('#expeditions').onclick=async()=>{
       expeditionReadyAt[road]=performance.now()+1000*(status[road]||0);
     }
   }catch{
+    for(const b of routeButtons)b.querySelector('.routeAction').textContent='Unavailable';
     journeyInfo.textContent='Cannot check expedition availability. Reopen Expeditions to retry.';
     return;
   }
   routeSummary=soldiers.length
-    ?'Army size · '+soldiers.length+'. Get one soldier past wolves and raiders to the chest for gold and supplies. All troops return after the expedition.'
+    ?soldiers.length+' troops available. Reach the chest with one survivor to win gold and supplies. All troops return home.'
     :'Train at least one unit at the Barrack or Stable to begin.';
   showRoutes();
   clearInterval(routeTimer);
@@ -703,6 +720,8 @@ for(const button of routeButtons){
     pickedRoad=button.dataset.road;
     routesPanel.hidden=true;
     partyPanel.hidden=false;
+    showPortrait();
+    journey.scrollTop=0;
     journey.querySelector('h2').textContent=pickedRoad==='forest'?'Forest Trail':'Serpent Pass';
     journeyInfo.textContent='Choose up to '+expeditionLimits[pickedRoad]+' troops for this expedition.';
     leaveJourney.textContent='Back to routes';

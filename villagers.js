@@ -1,3 +1,4 @@
+const mountedTroopSpeed=6.4;
 function spawnVillager(x,z,soldier=false,archer=false,forestEnemy=false,horseman=false){
   const unit=new T.Group();
   unit.position.set(x,0,z);
@@ -334,7 +335,7 @@ function advanceVillagers(dt,actors=allUnits()){
     const goal=unit.route[0];
     const remaining=Math.hypot(goal.x-startX,goal.z-startZ);
     unit.travelSpeed=unit.soldier
-      ?Math.min(unit.horseman?8:5,(unit.travelSpeed||0)+14*dt,Math.max(1,Math.sqrt(24*remaining)))
+      ?Math.min(unit.horseman?mountedTroopSpeed:5,(unit.travelSpeed||0)+14*dt,Math.max(1,Math.sqrt(24*remaining)))
       :5;
     let budget=dt*unit.travelSpeed;
     const blockers=goal.y?null:battleObstacles(unit);
@@ -473,12 +474,26 @@ function showPortrait(military=!!selected?.soldier){
     portraitView=(military=!!selected?.soldier)=>{
       const kind=selectedBuilding?.kind;
       const mounted=kind===stableKind||selected?.horseman;
-      if(mounted&&!cavalryPortrait){
+      const portraits=document.querySelectorAll('#expeditionParty:not([hidden]) .partyPortrait');
+      if((mounted||portraits.length)&&!cavalryPortrait){
         const manager=new T.LoadingManager();
         manager.onLoad=()=>portraitView();
         cavalryPortrait=createHorseman(manager);
         mountedArcherPortrait=createMountedRider('horseArcher',manager);
         stage.add(cavalryPortrait,mountedArcherPortrait);
+      }
+      if(portraits.length){
+        // Use the training cameras and restore the current selection below.
+        const actors=[soldierPortrait,archerPortrait,cavalryPortrait,mountedArcherPortrait];
+        bust.children[0].visible=false;
+        portraits.forEach((dest,i)=>{
+          bust.visible=i<2;
+          actors.forEach((actor,j)=>actor.visible=j===i);
+          view.render(stage,i<2?militaryCamera:cavalryCamera);
+          const ctx=dest.getContext('2d');
+          ctx.clearRect(0,0,dest.width,dest.height);
+          ctx.drawImage(canvas,0,0,dest.width,dest.height);
+        });
       }
       bust.visible=!mounted;
       if(cavalryPortrait){
@@ -560,7 +575,7 @@ function updatePanel(){
   const percent=job?Math.floor(job.elapsed/job.duration*100):0;
   const status=job?.planting?'Planting paddy '+job.planting+'/4':job?(route.length?'Going to site':'Building '+job.name+' '+percent+'%'):route.length?'Moving':'Idle';
   document.querySelector('#unitName').textContent=selected.soldier?(selected.horseman?(selected.archer?'Horse Archer ':'Horseman '):selected.archer?'Archer ':'Swordsman ')+(soldiers.indexOf(selected)+1):'Villager '+(villagers.indexOf(selected)+1);
-  document.querySelector('#unitSpeed').textContent=selected.horseman?'8 units/s':'5 units/s';
+  document.querySelector('#unitSpeed').textContent=selected.horseman?mountedTroopSpeed+' units/s':'5 units/s';
   document.querySelector('#activity').textContent=selected.work?.state||status;
   if(fallenPalace&&!selected.soldier)document.querySelector('#activity').textContent=
     villagers[palaceRepair?.index]===selected?repairStatus():'Work suspended';

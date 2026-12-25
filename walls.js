@@ -54,13 +54,14 @@ const wallShapes=new Map();
 function wallShape(w,mask){
   const key=[w.type,w.dir,mask].join('/');
   if(wallShapes.has(key))return wallShapes.get(key);
-  const points=[],colors=[],uv=[];
+  const points=[],colors=[],uv=[],boardStarts=[];
   let angle=0,seed=123;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   const timber=()=>[0x90522c,0xa86235,0x744026,0x854525,0xb27642][Math.floor(rand()*5)];
   const gold=0xdca64c,trim=0xc48a50,wood=0x633521,red=0xa43220;
   // Bevel the corners and top edges of each block. Bake one mesh per layout.
   function block(x,y,z,width,h,depth,tint,top=1,bevel=.035){
+    boardStarts.push(points.length/3);
     const c=new T.Color(tint),cs=Math.cos(angle),sn=Math.sin(angle);
     const b=Math.min(bevel,width*.18,depth*.18,h*.25);
     function ring(Y,X,Z){
@@ -223,6 +224,7 @@ function wallShape(w,mask){
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();
+  g.userData.boardStarts=boardStarts;
   wallShapes.set(key,g);
   return g;
 }

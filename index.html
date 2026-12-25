@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=profile-1">
+  <link rel="stylesheet" href="style.css?v=troop-gallery-1">
 </head>
 <body>
   <div id="loginGate">
@@ -73,7 +73,7 @@
         <strong>Victory</strong>
         <span>Royal Palace defended</span>
       </div>
-      <button id="waypoint" aria-label="Right-click to move selected units to Chief Abhaya"></button>
+      <div id="waypoint" role="img" aria-label="Objective direction and distance"></div>
       <p id="march">Left-click or drag to select · Right-click to move · Right-drag to pan</p>
       <div id="speech" hidden role="dialog" aria-labelledby="speaker" aria-describedby="line" aria-modal="true">
         <img class="chapterFigure" alt="" draggable="false">
@@ -104,13 +104,26 @@
       <h2>Expeditions</h2>
       <p id="journeyInfo"></p>
       <div id="routes">
-        <button data-road="forest">Forest Trail · 350 m · 2 bosses</button>
-        <button data-road="pass">Serpent Pass · 500 m · Outpost &amp; 2 bosses</button>
+        <button data-road="forest">
+          <span class="routeArt"><img src="build/forest-trail.jpg" alt=""><strong>Forest Trail</strong></span>
+          <span class="routeStats">350 m <i></i> 2 bosses <i></i> <span class="routeCap"></span></span>
+          <span class="routeFoes">Wolf Boss &amp; Forest Ranger</span>
+          <span class="routeAction"></span>
+        </button>
+        <button data-road="pass">
+          <span class="routeArt"><img src="build/serpent-pass.jpg" alt=""><strong>Serpent Pass</strong></span>
+          <span class="routeStats">500 m <i></i> Outpost &amp; 2 bosses <i></i> <span class="routeCap"></span></span>
+          <span class="routeFoes">Jade Serpent &amp; Crowned Serpent</span>
+          <span class="routeAction"></span>
+        </button>
       </div>
       <section id="expeditionParty" hidden aria-label="Choose troops">
         <div id="partyRows"></div>
         <div class="partySummary">
-          <strong id="partyTotal" aria-live="polite"></strong>
+          <div class="partyCapacity">
+            <strong id="partyTotal" aria-live="polite"></strong>
+            <progress id="partyMeter" aria-label="Troop capacity" value="0" max="15"></progress>
+          </div>
           <button id="clearParty">Clear</button>
           <button id="fillParty">Fill</button>
         </div>
@@ -375,7 +388,7 @@
   <script src="build/cavalry.js?v=1"></script>
   <script src="build/horseArcher.js?v=1"></script>
   <script src="mounted.js?v=horse-archer-1"></script>
-  <script src="villagers.js?v=raid-budget-1"></script>
+  <script src="villagers.js?v=troop-gallery-1"></script>
   <script src="paddies.js?v=bridges-1"></script>
   <script src="buildings.js?v=horse-archer-1"></script>
   <script src="build/granary.js"></script>
@@ -401,7 +414,7 @@
   <script src="build/ballista.js?v=foundation-v2"></script>
   <script src="ballista.js?v=minimum-range-2"></script>
   <script src="game.js?v=settings-dismiss-1"></script>
-  <script src="walls.js?v=horse-archer-1"></script>
+  <script src="walls.js?v=timber-fall-1"></script>
   <script src="market.js?v=reserve-2"></script>
   <script src="council.js?v=campaign-4"></script>
   <script src="dialogue.js?v=gift-2"></script>
@@ -410,9 +423,9 @@
   <script src="wolf.js?v=gait-blend-1"></script>
   <script src="build/serphant.js?v=1"></script>
   <script src="build/basilisk.js?v=1"></script>
-  <script src="prologue.js?v=ranger-ridge-1"></script>
+  <script src="prologue.js?v=serpent-health-1"></script>
   <script src="tutorial.js?v=raid-budget-1"></script>
-  <script src="saves.js?v=horse-archer-1"></script>
+  <script src="saves.js?v=troop-gallery-1"></script>
   <script src="scout.js?v=scout-log-1"></script>
   <script src="raid-effects.js?v=1"></script>
   <script src="pvp.js?v=health-bars-1"></script>
