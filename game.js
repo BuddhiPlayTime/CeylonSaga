@@ -891,6 +891,11 @@ function toggleSettings(open){
   settingsButton.setAttribute('aria-expanded',String(open));
 }
 settingsButton.onclick=()=>toggleSettings(graphicsPanel.hidden);
+document.addEventListener('pointerdown',event=>{
+  if(!graphicsPanel.hidden&&!graphicsPanel.contains(event.target)&&!settingsButton.contains(event.target)){
+    toggleSettings(false);
+  }
+},true);
 document.querySelector('#settingsDone').onclick=()=>toggleSettings(false);
 function applyQuality(value){
   const level=['high','medium','low'].indexOf(value);
