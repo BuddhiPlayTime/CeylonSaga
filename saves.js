@@ -543,7 +543,7 @@ const journeyInfo=document.querySelector('#journeyInfo');
 const leaveJourney=document.querySelector('#leaveJourney');
 let routeTimer;
 const routeButtons=journey.querySelectorAll('[data-road]');
-const expeditionLimits={forest:15,pass:20};
+const expeditionLimits={forest:15,pass:30};
 const partyKey='ceylonSaga.expeditionParty';
 let partyProfile;
 const presetKey=road=>partyKey+'.preset.v1.'+partyProfile+'.'+road;

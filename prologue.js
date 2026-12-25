@@ -833,13 +833,15 @@ function startPrologue(complete,trip=null){
         actor.slot=slot;
       }
     }
+    if(actor.opponent!==enemy)actor.bypass=null;
     actor.opponent=enemy;
     actor.holding=false;
   }
-  // Trail movement is continuous. When the direct step is occupied, search a
-  // small neighbourhood, keeping the first waypoint even if it leads backwards.
+  // Commit to a short detour until it clears the obstruction.
+  let trailSearches=0;
   function steerPastFighters(actor,delta,dt){
     const p=actor.position,side=expeditionArmy.has(actor);
+    if(actor.bypass?.wait>0&&(actor.bypass.wait-=dt)>0)return delta.set(0,0,0);
     const obstacles=fighters.filter(other=>other!==actor&&other.hp&&!other.fort&&
       (side!==expeditionArmy.has(other)||(other.holding&&other.opponent?.hp))&&p.distanceToSquared(other.position)<81);
     if(!obstacles.length){actor.bypass=null;return delta;}
@@ -856,13 +858,22 @@ function startPrologue(complete,trip=null){
       actor.bypass=null;
       return delta;
     }
-    if(actor.bypass&&(actor.bypass.ttl-=dt)>0&&clear(actor.bypass.x,actor.bypass.z)){
-      const dx=actor.bypass.x-p.x,dz=actor.bypass.z-p.z;
-      if(dx*dx+dz*dz>.01)return delta.set(dx,0,dz);
-      if(actor.bypass.wait)return delta.set(0,0,0);
+    const plan=actor.bypass;
+    if(plan?.steps&&(p.x+delta.x-plan.x)**2+(p.z+delta.z-plan.z)**2<2.25){
+      while(plan.steps.length){
+        const next=plan.steps.at(-1),dx=next.x-p.x,dz=next.z-p.z;
+        if(dx*dx+dz*dz<.0025){plan.steps.pop();continue;}
+        if(!clear(next.x,next.z))break;
+        return delta.set(dx,0,dz);
+      }
     }
     actor.bypass=null;
     if(clear(p.x+delta.x*step,p.z+delta.z*step))return delta;
+    if(trailSearches>=4){
+      actor.bypass={wait:.04+(actor.id%7)*.009};
+      return delta.set(0,0,0);
+    }
+    trailSearches++;
     const queue=[{x:0,z:0}],seen=new Set([0]);
     let best=delta.lengthSq(),waypoint=null;
     for(let i=0;i<queue.length;i++){
@@ -872,15 +883,24 @@ function startPrologue(complete,trip=null){
         if(Math.abs(x)>6||Math.abs(z)>6||seen.has(key))continue;
         seen.add(key);
         if(!clear(p.x+x,p.z+z))continue;
-        const first=node.first||{x:p.x+x,z:p.z+z};
-        queue.push({x,z,first});
+        const candidate={x,z,parent:node};
+        queue.push(candidate);
         const score=(delta.x-x)**2+(delta.z-z)**2;
-        if(score<best){best=score;waypoint=first;}
+        if(score<best-.0001){best=score;waypoint=candidate;}
       }
     }
-    actor.bypass={...(waypoint||p),wait:!waypoint,ttl:waypoint ? .4:.2};
-    if(!waypoint&&actor.opponent)reservePosition(actor,actor.opponent);
-    return delta.set(actor.bypass.x-p.x,0,actor.bypass.z-p.z);
+    if(!waypoint){
+      if(actor.opponent)reservePosition(actor,actor.opponent);
+      actor.bypass={wait:.32+(actor.id%7)*.023};
+      return delta.set(0,0,0);
+    }
+    const steps=[];
+    for(let node=waypoint;node.parent;node=node.parent){
+      steps.push({x:p.x+node.x,z:p.z+node.z});
+    }
+    actor.bypass={steps,x:p.x+delta.x,z:p.z+delta.z};
+    const next=steps.at(-1);
+    return delta.set(next.x-p.x,0,next.z-p.z);
   }
   function separateFighters(){
     const alive=fighters.filter(actor=>actor.hp&&!actor.fort);
@@ -1473,6 +1493,7 @@ function startPrologue(complete,trip=null){
     last=now;
     const previousTravel=travel;
     advanceArrows(dt);
+    trailSearches=0;
     advancePack(dt);
     if(serpentPass)for(const boss of wolves)if(boss.serpent&&boss.visible)boss.animateSerpent(dt);
     // Help against active enemies without pulling the next patrol.
@@ -1556,7 +1577,7 @@ function startPrologue(complete,trip=null){
         reveal(unit.position);
       }
       if(unit!==horse){
-        unit.route.length=target?1:0;
+        unit.route.length=target&&!unit.bypass?.wait?1:0;
         animateUnit(unit,dt);
       }
     }

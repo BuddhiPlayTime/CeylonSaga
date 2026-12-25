@@ -225,10 +225,8 @@ function siegeCombat(u,dt,grids){
     if(!route&&!u.blocker)route=findRoute(u,null,null,(x,z)=>
       siegeDistance(x,z,target)<=reach+3&&!allies.some(a=>a!==u&&a.hp&&
         Math.hypot((a.route[0]||a.position).x-x,(a.route[0]||a.position).z-z)<1.2),null,grids);
-    assignRoute(u,route||[]);
+    commitCombatRoute(u,target,route,target.position ? .45 : .95);
     u.marker.visible=false;
-    u.pursuing=target;
-    u.repath=target.position ? .45 : .95;
     return;
   }
   u.pursuing=target;

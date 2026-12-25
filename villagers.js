@@ -184,7 +184,28 @@ function routeTo(unit,goal){
   const route=findRoute(unit,goal);
   assignRoute(unit,route||[]);
 }
-function assignRoute(unit,route){
+// Keep the current flank while a target is crowded. Repeated failed searches
+// back off independently, so a blocked group does not retry on the same frame.
+function commitCombatRoute(u,target,path,interval){
+  const p=u.position,q=target.position||target;
+  const prev=u.combatPlan;
+  const same=prev&&prev.target===target&&(q.x-prev.tx)**2+(q.z-prev.tz)**2<1;
+  const next=path?.at(-1);
+  const dx=next?next.x-p.x:0,dz=next?next.z-p.z:0;
+  const stalled=same&&(p.x-prev.x)**2+(p.z-prev.z)**2<1.5**2;
+  const reverse=stalled&&prev.dx*dx+prev.dz*dz<-.1;
+  const waiting=!next||(path.length===1&&dx*dx+dz*dz<.04);
+  const retries=waiting||reverse?Math.min(4,(same?prev.retries:0)+1):0;
+  // A reversal must survive one more search. Alternating proposals stay idle.
+  const hold=waiting||reverse;
+  u.combatPlan={target,x:p.x,z:p.z,tx:q.x,tz:q.z,dx,dz,retries};
+  assignRoute(u,hold?[]:path,true);
+  u.pursuing=target;
+  u.repath=retries?Math.min(1.5,interval+.22*retries)+(u.id%9)*.013:interval;
+  if(hold)u.desiredYaw=undefined;
+}
+function assignRoute(unit,route,combat=false){
+  if(!combat)unit.combatPlan=null;
   unit.fortDelay=0;
   unit.route=route;
   unit.marker.visible=selection.includes(unit)&&route.length>0;
@@ -348,9 +369,12 @@ function advanceVillagers(dt,actors=allUnits()){
       if(distance){
         if(blockers&&blockedBattleStep(unit,blockers,unit.position.x+step*dx/distance,unit.position.z+step*dz/distance)){
           if(!unit.detourDelay){
-            unit.detourDelay=.24;
+            unit.detourDelay=.24+(unit.id%7)*.018;
             // Combat AI chooses another open flank. Ground orders retain their destination.
-            if(unit.pursuing)unit.repath=0;
+            if(unit.pursuing){
+              unit.repath=0;
+              unit.desiredYaw=undefined;
+            }
             else{
               const path=findRoute(unit,goal);
               if(path)assignRoute(unit,path);

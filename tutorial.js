@@ -1141,7 +1141,9 @@ function raidMelee(u,target,dt,grids){
     const spot=other.route[0]||other.position;
     return (spot.x-x)**2+(spot.z-z)**2<1.32**2;
   });
-  const close=inReach(p.x,p.z)&&free(p.x,p.z);
+  // Separation resolves overlaps. A soldier already in striking range need
+  // not abandon that position to compete for another reserved slot.
+  const close=inReach(p.x,p.z);
   u.repath=(u.repath||0)-dt;
   if(u.wideSearchDelay>0)u.wideSearchDelay-=dt;
   if(!close){
@@ -1220,9 +1222,7 @@ function processRaidRoutes(grids){
     processed++;
     const path=raidPath(u,target,palace,inReach,free,grids)||
       (u.forestEnemy&&walls.size?breachRoute(u):null);
-    assignRoute(u,path||[]);
-    u.pursuing=target;
-    u.repath=palace ? .6 : .25;
+    commitCombatRoute(u,target,path,palace ? .6 : .25);
   }
 }
 function advanceRaid(dt){
