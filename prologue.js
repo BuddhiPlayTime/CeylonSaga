@@ -450,16 +450,64 @@ function startPrologue(complete,trip=null){
           if(b.dust)plume(b.x,b.y,b.z,b.delay,false);
           continue;
         }
-        b.delay=Math.abs(b.x)*.021+rand()*.1;
-        b.vx=(b.x<0?-1:1)*(1+rand()*3);
-        b.vz=(rand()-.5)*(small?10:5);
-        b.vy=small?3+rand()*6:1+rand()*2;
-        b.spin=(rand()-.5)*(small?22:7);
-        b.axis=new T.Vector3(rand()-.5,rand()-.5,rand()-.5).normalize();
-        b.floor=b.h*.39;
+        // Undercut the base first, then let the heavier slabs drop into the gap.
+        b.delay=Math.abs(b.x)*.016+b.y*.055+rand()*.05;
+        b.vx=Math.sign(b.x||1)*(.65+rand()*1.65);
+        b.vz=Math.sign(b.z||1)*(.8+rand()*(small?4:1.7));
+        b.vy=small?2+rand()*5:b.y>1.65?.3:1.4+rand()*1.8;
+        b.spin=(small?7:1.2)+rand()*(small?10:2);
+        b.axis=new T.Vector3(b.vz,rand()-.5,-b.vx).normalize();
+        b.angle=0;
+        b.floor=Math.min(b.y,b.h*.64);
         b.bounces=0;
-        if(!small)plume(b.x,b.y,b.z,b.delay,false);
+        b.resting=false;
+        if(!small&&b.y<1.5)plume(b.x,b.y,b.z,b.delay,false);
       }
+      // Impact chips use one instanced mesh for the entire barricade.
+      const fragments=[];
+      let chips;
+      if(!timber){
+        chips=new T.InstancedMesh(new T.DodecahedronGeometry(1),
+          new T.MeshStandardMaterial({roughness:1,flatShading:true}),blocks.length*4);
+        chips.position.copy(wall.position);
+        chips.frustumCulled=false;
+        chips.count=0;
+        world.add(chips);
+      }
+      function advanceRock(b,dt,age){
+        // Short substeps keep bounce height consistent on slower devices.
+        while(dt>0){
+          const h=Math.min(dt,1/90);
+          dt-=h;
+          b.x+=b.vx*h;
+          b.z+=b.vz*h;
+          b.angle+=b.spin*h;
+          if(b.resting){
+            const drag=Math.exp(-6*h);
+            b.vx*=drag;b.vz*=drag;b.spin*=drag;
+            continue;
+          }
+          b.vy-=18*h;
+          b.y+=b.vy*h;
+          if(b.y>b.floor)continue;
+          b.y=b.floor;
+          const impact=-b.vy;
+          if(!b.bounces&&b.w>=.7){
+            plume(b.x,.25,b.z,age,true);
+            for(let i=0;i<4;i++){
+              const a=rand()*Math.PI*2,speed=1+rand()*3;
+              chips.setColorAt(fragments.length,tintChip.setHex(i%2?0x938675:0x585754));
+              fragments.push({x:b.x,z:b.z,vx:Math.sin(a)*speed,vz:Math.cos(a)*speed,
+                vy:2+rand()*Math.min(5,impact),r:.055+.14*rand(),start:age});
+            }
+            chips.instanceColor.needsUpdate=true;
+          }
+          b.vy=impact*(b.w<.7?.44:.26);
+          b.vx*=.62;b.vz*=.62;b.spin*=.56;
+          b.resting=++b.bounces>=3||b.vy<.8;
+        }
+      }
+      const tintChip=new T.Color();
       // Soft, irregular dust billboards with a warm sunlit edge.
       const canvas=document.createElement('canvas');
       canvas.width=canvas.height=128;
@@ -484,6 +532,10 @@ function startPrologue(complete,trip=null){
       const effect={
         dispose(){
           world.remove(mistCloud,slide);
+          if(chips){
+            world.remove(chips);
+            chips.geometry.dispose();chips.material.dispose();chips.dispose();
+          }
           if(timber)geometry.dispose();
           mistCloud.dispose();plane.dispose();haze.dispose();map.dispose();
         },
@@ -493,17 +545,27 @@ function startPrologue(complete,trip=null){
             const time=age-b.delay;
             if(time<=0||b.gone)continue;
             const step=Math.min(dt,time);
-            b.vy-=19*step;
-            b.y+=b.vy*step;
-            if(b.y<b.floor){
-              b.y=b.floor;
-              if(!b.bounces&&(timber?b.dust:b.w>=.7))plume(b.x+b.vx*time,b.y,b.z+b.vz*time,age,true);
-              b.vy=b.bounces++?0:-b.vy*.32;
+            let size=1;
+            if(timber){
+              b.vy-=19*step;
+              b.y+=b.vy*step;
+              if(b.y<b.floor){
+                b.y=b.floor;
+                if(!b.bounces&&b.dust)plume(b.x+b.vx*time,b.y,b.z+b.vz*time,age,true);
+                b.vy=b.bounces++?0:-b.vy*.32;
+              }
+              size=1-T.MathUtils.smoothstep(time,.78,1.22);
+              b.gone=size===0;
+              origin.set(b.x+b.vx*time,b.y*size,b.z+b.vz*time);
+              rotation.setFromAxisAngle(b.axis,b.spin*time);
+            }else{
+              advanceRock(b,step,age);
+              // Settle at full scale, then bury the rubble under the dust.
+              const sink=T.MathUtils.smoothstep(time,1.04,1.68);
+              b.gone=sink===1;
+              origin.set(b.x,b.y-sink*(b.floor+b.h*1.5+.12),b.z);
+              rotation.setFromAxisAngle(b.axis,b.angle);
             }
-            const size=1-T.MathUtils.smoothstep(time,timber?.78:.48,1.22);
-            b.gone=size===0;
-            origin.set(b.x+b.vx*time,b.y*size,b.z+b.vz*time);
-            rotation.setFromAxisAngle(b.axis,b.spin*time);
             matrix.compose(origin,rotation,scale.setScalar(size));
             for(let i=b.start;i<b.end;i++){
               point.fromArray(rest,i*3).sub(b.center).applyMatrix4(matrix).toArray(position.array,i*3);
@@ -511,7 +573,20 @@ function startPrologue(complete,trip=null){
             }
           }
           position.needsUpdate=normal.needsUpdate=true;
-          if(age>1.6)slide.visible=false;
+          const finished=age>(timber?1.6:2.2);
+          if(finished)slide.visible=false;
+          if(chips){
+            chips.count=fragments.length;
+            for(let i=0;i<fragments.length;i++){
+              const f=fragments[i],t=age-f.start;
+              sprite.position.set(f.x+f.vx*t,.12+t*(f.vy-9*t),f.z+f.vz*t);
+              sprite.rotation.set(t*8,i,t*13);
+              sprite.scale.set(f.r,f.r*.63,f.r*1.38);
+              sprite.updateMatrix();
+              chips.setMatrixAt(i,sprite.matrix);
+            }
+            chips.instanceMatrix.needsUpdate=true;
+          }
           let count=0;
           for(const c of clouds){
             const t=(age-c.delay)/c.life;
@@ -525,7 +600,7 @@ function startPrologue(complete,trip=null){
           }
           mistCloud.count=count;
           mistCloud.instanceMatrix.needsUpdate=true;
-          if(age>1.6&&!count){this.dispose();collapses.delete(this);}
+          if(finished&&!count){this.dispose();collapses.delete(this);}
         }
       };
       collapses.add(effect);
