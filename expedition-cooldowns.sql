@@ -44,6 +44,9 @@ begin
      or village->>'prologueCompleted' is distinct from 'true' then
     raise exception 'No eligible army';
   end if;
+  if p_route='pass' and (village->'completedMissions' @> '["basiliskWrath"]'::jsonb) is not true then
+    raise exception 'Complete Wrath of the Basilisk in Chapter 2 first';
+  end if;
   select * into prior from public.expedition_cooldowns where player=uid and route=p_route;
   if prior.claim_id=p_claim then return prior.loot; end if;
   if prior.ready_at>clock_timestamp() then return null; end if;

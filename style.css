@@ -950,21 +950,29 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #chatToggle[aria-expanded=true],#chatToggle:hover{background:#395439;border-color:#ffe298}
 #chatToggle[aria-expanded=false]:hover::after{content:attr(aria-label);position:absolute;top:50%;transform:translateY(-50%);left:54px;background:#10251e;padding:6px 10px;border:1px solid #cfaf70;border-radius:5px;white-space:nowrap;font-size:14px;pointer-events:none}
 #globalChat:not([hidden]){display:flex;flex-direction:column;z-index:12;width:min(365px,96vw);overflow:auto;overscroll-behavior:contain;border-radius:11px;padding:12px;background:linear-gradient(150deg,#214134fa,#0d211bfC);font:14px Arial,sans-serif}
-#globalChat header,#chatForm,#chatFeed article{display:flex;gap:9px;align-items:center}
+#globalChat header,#chatForm{display:flex;gap:9px;align-items:center}
 #globalChat header{border-bottom:1px solid #bc9c5b73;padding-bottom:9px}
 #globalChat strong{font:bold 19px Georgia;color:#ffdf9e}
 #chatLive{margin-right:auto;color:#b8d895}
 #globalChat button{padding:6px 9px}
 #globalChat #chatClose{font:20px/1 Georgia;padding:3px 7px}
 #chatFeed{flex:1;min-height:54px;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#bb985e transparent;padding:6px 4px 6px 0;color:#dccfaa}
-#chatFeed article{flex-wrap:wrap;gap:3px 9px;padding:8px 0;border-bottom:1px solid #cfaf7026}
-#chatFeed bdi{font:bold 15px Georgia;color:#ffda88;overflow-wrap:anywhere}
-#chatFeed time{font-size:11px;color:#adc1ab;margin-right:auto}
+#chatFeed .royalPortrait{position:static;grid-row:1/3;align-self:start;width:36px;height:36px;padding:2px;box-shadow:0 0 0 1px #60411d}
+#chatFeed small{color:#ffdb87;background:#44391f;border:1px solid #8f743f;border-radius:5px;padding:2px 4px;font:bold 11px Arial;white-space:nowrap}
+#chatFeed article{display:grid;grid-template-columns:36px minmax(0,auto) auto 1fr auto;align-items:center;gap:4px 7px;padding:8px 0;border-bottom:1px solid #cfaf7026}
+#chatFeed bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:bold 15px Georgia;color:#ffda88;overflow-wrap:anywhere}
+#chatFeed time{grid-column:4;white-space:nowrap;text-align:right;justify-self:end;font-size:11px;color:#adc1ab;margin-right:auto}
 #globalChat :is(#chatUnmute,article button){padding:2px 0;background:none;border:0;font:12px Arial;color:#c3ceb1}
 #globalChat :is(#chatUnmute,article button):hover{color:#ffe18f;text-decoration:underline}
-#chatFeed p{width:100%;overflow-wrap:anywhere;font:14px/1.5 Arial,sans-serif;color:#fff3d9;user-select:text}
+#chatFeed p{grid-column:2/-1;width:100%;overflow-wrap:anywhere;font:14px/1.5 Arial,sans-serif;color:#fff3d9;user-select:text}
 #chatStatus{font-size:12px;color:#ffd078;margin:4px 0}
 #chatInput{min-width:0;flex:1;color:#fff3cf;padding:10px;border:1px solid #a58b56;border-radius:6px;background:#0d1f19;font:14px Arial;user-select:text}
 #chatInput::placeholder{color:#acc0ad}
 #chatForm button{color:#17251e;background:linear-gradient(#ffdf94,#dfa756);padding:9px 12px}
 #chatForm button:disabled{opacity:.55}
+#story .forestAction{display:block;pointer-events:auto;margin-top:10px;padding:8px 13px;color:#162b21;background:linear-gradient(#ffe59d,#d8a549);border-color:#f9d993;font-size:15px}
+#story .forestAction[hidden]{display:none}
+#story .forestAction:hover{filter:brightness(1.1)}
+#story .forestAction:disabled{opacity:.65}
+
+body:has(#speech:not([hidden])) #developerStats{display:none}

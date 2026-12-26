@@ -21,6 +21,25 @@ grant select on public.global_chat to authenticated;
 drop policy if exists chat_read on public.global_chat;
 create policy chat_read on public.global_chat for select to authenticated using (true);
 
+-- Keep a level snapshot on each message, without exposing account IDs or saves.
+alter table public.global_chat add column if not exists player_level integer;
+create or replace function public.chat_player_level(village jsonb)
+returns integer language sql immutable set search_path=''
+as $level$
+  select 1+floor((sqrt(9+xp/6.25)-3)/2)::integer from (
+    select case when village->>'playerXP' ~ '^[0-9]{1,15}$'
+      then (village->>'playerXP')::bigint
+      when jsonb_typeof(village->'completedMissions')='array'
+      then jsonb_array_length(village->'completedMissions')::bigint*75
+      else 0 end as xp
+  ) levels;
+$level$;
+revoke all on function public.chat_player_level(jsonb) from public,anon,authenticated;
+update public.global_chat c set player_level=public.chat_player_level(s.save_data)
+  from public.chat_members m left join public.player_saves s on s.user_id=m.player
+  where m.alias_id=c.sender and c.player_level is null;
+alter table public.global_chat alter column player_level set not null;
+
 create or replace function public.send_global_chat(p_body text)
 returns public.global_chat language plpgsql security definer set search_path=''
 as $chat$
@@ -42,7 +61,9 @@ begin
   select * into member from public.chat_members where player=uid for update;
   if member.muted_until>clock_timestamp() then raise exception 'Chat muted'; end if;
   if member.last_sent>clock_timestamp()-interval '3 seconds' then raise exception 'Slow down'; end if;
-  insert into public.global_chat(sender,player_name,body) values(member.alias_id,nickname,content)
+  insert into public.global_chat(sender,player_name,body,player_level)
+    values(member.alias_id,nickname,content,public.chat_player_level(
+      (select save_data from public.player_saves where user_id=uid)))
     returning * into msg;
   update public.chat_members set last_sent=msg.sent_at where player=uid;
   -- Keep a rolling history, including after rows are removed by moderators.
