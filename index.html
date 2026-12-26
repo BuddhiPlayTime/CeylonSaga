@@ -5,9 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=troop-gallery-1">
+  <link rel="stylesheet" href="style.css?v=chat-2">
 </head>
 <body>
+  <dialog id="dailyRewards" aria-labelledby="dailyTitle">
+    <div>◆ &nbsp; CEYLON SAGA &nbsp; ◆</div>
+    <h2 id="dailyTitle">Daily Login Rewards</h2>
+    <ol aria-label="14-day reward calendar"></ol>
+    <p aria-live="polite"></p>
+    <button type="button" autofocus>Claim</button>
+  </dialog>
   <div id="loginGate">
     <header class="lankaTitle">
       <h1>CEYLON SAGA</h1>
@@ -203,6 +210,24 @@
       </svg>
       <span aria-hidden="true">0</span>
     </button>
+    <button id="chatToggle" hidden aria-label="Global chat" aria-controls="globalChat" aria-expanded="false">
+      <svg width="25" height="25" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 21v3h10l6 5v-5h3V11h-5"/><path fill="#805723" d="M3 4h21v15H12l-6 5v-5H3Z"/>
+        <path d="M7 9h13M7 14h9"/>
+      </svg><span hidden></span>
+    </button>
+    <section id="globalChat" hidden aria-label="Global chat">
+      <header><strong>Global chat</strong><small id="chatLive"></small>
+        <button type="button" id="chatUnmute" hidden>Unmute all</button>
+        <button type="button" id="chatClose" aria-label="Close chat">×</button>
+      </header>
+      <div id="chatFeed" role="log" aria-label="Messages" tabindex="0"></div>
+      <div id="chatStatus" role="status"></div>
+      <form id="chatForm">
+        <input id="chatInput" aria-label="Message everyone" placeholder="Message everyone…" maxlength="240" autocomplete="off" required>
+        <button aria-label="Send message">Send</button>
+      </form>
+    </section>
     <button id="raidLogButton" aria-label="Raid log" aria-haspopup="dialog" aria-controls="raidHistory" hidden>
       <svg width="25" height="25" viewBox="0 0 32 32" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
         <g fill="#dfaa54"><path d="M3 3l6 2 15 17-2 2L5 9Z M29 3l-6 2L8 22l2 2L27 9Z"/></g>
@@ -372,8 +397,8 @@
       <path fill="#ffcf64" d="M19 12 23 15 19 18 15 15Z"/>
     </svg>
   </div>
-  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.0cf5b18fac652f0b.min.js"></script><script src="dist/assets.79c1b5eb3e1be358.min.js"></script><script src="dist/assets.fce776e575e1c253.min.js"></script><script src="dist/assets.b9442e179361475c.min.js"></script><script src="dist/assets.c22b38d824636a48.min.js"></script><script src="dist/assets.3f2b7c46a0f60c4e.min.js"></script><script src="dist/assets.33c3486b17985960.min.js"></script><script src="dist/assets.6986d3b2bb99ea19.min.js"></script><script src="dist/assets.1041525bfa98f3fa.min.js"></script><script src="dist/assets.499542586d4753f4.min.js"></script><script src="dist/assets.59acb59c304cb4c1.min.js"></script><script src="dist/assets.12ee140d88068453.min.js"></script><script src="dist/assets.ce3331104018b379.min.js"></script><script src="dist/assets.1d5381b1ba2beaf7.min.js"></script><script src="dist/assets.e56848bbbbcf756d.min.js"></script><script src="dist/game.dce4417538135eba.min.js"></script></template>
-<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.ea2a8d7cb212104c.min.js"></script></template>
+  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.0cf5b18fac652f0b.min.js"></script><script src="dist/assets.79c1b5eb3e1be358.min.js"></script><script src="dist/assets.fce776e575e1c253.min.js"></script><script src="dist/assets.b9442e179361475c.min.js"></script><script src="dist/assets.c22b38d824636a48.min.js"></script><script src="dist/assets.3f2b7c46a0f60c4e.min.js"></script><script src="dist/assets.33c3486b17985960.min.js"></script><script src="dist/assets.6986d3b2bb99ea19.min.js"></script><script src="dist/assets.1041525bfa98f3fa.min.js"></script><script src="dist/assets.499542586d4753f4.min.js"></script><script src="dist/assets.59acb59c304cb4c1.min.js"></script><script src="dist/assets.12ee140d88068453.min.js"></script><script src="dist/assets.ce3331104018b379.min.js"></script><script src="dist/assets.1d5381b1ba2beaf7.min.js"></script><script src="dist/assets.e56848bbbbcf756d.min.js"></script><script src="dist/game.140ac97a5dabcc6b.min.js"></script></template>
+<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.f698421af3f7933e.min.js"></script></template>
 <script src="dist/entry.0e9f78ea5328b479.min.js"></script>
 </body>
 </html>

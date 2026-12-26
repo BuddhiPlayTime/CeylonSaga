@@ -873,3 +873,98 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 }
 #armyCommands .trainingPortrait {flex:none;width:88px;height:96px}
 :is(#armyCommands,#palaceCommands) button small {display:block;margin-top:3px;font:12px Arial,sans-serif;color:#ffe3aa}
+
+#dailyRewards {
+  width:min(790px,95vw);max-height:94dvh;overflow:auto;padding:clamp(14px,3vw,30px);
+  background:radial-gradient(ellipse at top,#30513f,#10251d 78%);color:#ffebbb;
+  border:1px solid #d6ac61;border-radius:14px;text-align:center;
+  box-shadow:inset 0 0 0 5px #09181180,0 18px 75px #000a;
+}
+#dailyRewards::backdrop {background:#06120cc2;backdrop-filter:blur(4px)}
+#dailyRewards div {font:bold 11px Georgia;letter-spacing:.21em;color:#efc376}
+#dailyRewards h2 {font-size:clamp(23px,4vw,32px);margin:7px 0 20px}
+#dailyRewards ol {display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding:0;margin:0;list-style:none}
+#dailyRewards li {display:grid;justify-items:center;gap:3px;padding:10px 2px;border:1px solid #786d46;border-radius:7px;background:#0a1b16aa}
+#dailyRewards small {color:#d2c5a3;font:bold 13px Georgia}
+#dailyRewards svg {width:clamp(30px,5vw,44px);filter:drop-shadow(0 3px 3px #0006)}
+#dailyRewards span {font:12px Arial;color:#e8dac0}
+#dailyRewards .today {background:linear-gradient(#705225,#433519);border-color:#ffd674;box-shadow:0 0 14px #f8af3e55,inset 0 0 0 2px #f5bc5344}
+#dailyRewards .today small {color:#ffdf89}
+#dailyRewards .collected {opacity:.64;border-color:#7aa770}
+#dailyRewards .collected small {color:#bcff99}
+#dailyRewards p {margin:18px auto 14px;line-height:1.5}
+#dailyRewards button {min-width:205px;padding:12px 24px;color:#2c2515;background:linear-gradient(#ffe299,#dba850);border:1px solid #ffe2a4;box-shadow:0 3px 8px #0005}
+#dailyRewards button:hover {filter:brightness(1.1)}
+#dailyRewards button:disabled {opacity:.7;cursor:wait}
+@media(max-width:600px){
+  #dailyRewards ol {grid-template-columns:repeat(4,1fr);gap:5px}
+  #dailyRewards li {padding:5px 0}
+  #dailyRewards li:nth-child(13){grid-column:2}
+}
+
+#journey.battleResult {
+  --accent:#ffd88a;--cover:url("build/forest-trail.jpg");
+  width:min(730px,95vw);padding:0 clamp(16px,3vw,30px) 25px;
+  background:linear-gradient(180deg,#09171055,#0e211bbb 76px,#11271f 156px),var(--cover) center 30% / cover;
+  box-shadow:inset 0 0 0 5px #1022188a,inset 0 0 0 6px #ffe5aa39,0 20px 80px #000b;
+}
+#journey.battleResult[data-route=pass]{--cover:url("build/serpent-pass.jpg")}
+#journey.battleResult.lost{--accent:#ffa782;border-color:#bb7851}
+#journey.battleResult .chapterLabel{margin-top:29px;letter-spacing:.2em;color:var(--accent);text-shadow:0 1px 4px #000}
+#journey.battleResult h2{margin:6px 0 23px;color:#ffedc0;font-size:clamp(28px,4vw,40px);text-shadow:0 3px 10px #000}
+#journey.battleResult.lost h2{color:var(--accent)}
+.battleSummary article{display:flex;align-items:stretch;gap:12px;text-align:left;margin-bottom:10px}
+.resultStats,.resultMvp{border:1px solid #bda36766;border-radius:9px;background:linear-gradient(120deg,#244639,#152d24);overflow:hidden}
+.resultStats{flex:1;min-width:0;padding:14px 19px}
+.resultStats bdi{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font:bold 19px Georgia;color:#ffe7ad;border-bottom:1px solid #cdaa6255;padding-bottom:10px}
+.resultStats dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 0}
+.resultStats dt,.resultMvp span{font:13px Arial;color:#c7d7c5}
+.resultStats dd{margin:3px 0 0;font:bold 22px Georgia;font-variant-numeric:tabular-nums}
+.resultMvp{width:42%;display:flex;align-items:center;position:relative;isolation:isolate;background:radial-gradient(ellipse at 18% 36%,#b8984a,#554629 46%,#211e15);border-color:#cdab62}
+.resultMvp canvas{position:absolute;bottom:0;left:-14%;height:95%;width:auto;z-index:-1;cursor:default;mask-image:linear-gradient(90deg,#000 54%,transparent 96%)}
+.resultMvp div{margin-left:41%;padding:22px 8px 22px 0;text-shadow:0 2px 4px #150c02}
+.resultMvp small{color:#ffd578;font:bold 13px Georgia;letter-spacing:.15em}
+.resultMvp strong{display:block;margin:8px 0;font:bold 19px Georgia}
+.resultMvp span{color:#ffebbc;line-height:1.6}
+.resultLoot:not(:empty){display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:9px 0 14px}
+.resultLoot span{display:flex;align-items:center;gap:6px;background:#091d16aa;border:1px solid #c7b37455;border-radius:6px;padding:7px 10px;font:bold 15px Georgia;color:#ffde91}
+.resultLoot svg{width:26px;height:26px}
+#journey.battleResult #journeyInfo{font-size:13px;margin:5px auto 14px;color:#c7d7c5}
+#journey.battleResult #leaveJourney{min-width:190px;padding:12px 20px;background:linear-gradient(#ffe39d,#d49d43);color:#19261d;border-color:#fbd487;box-shadow:0 3px 10px #0004}
+#journey.battleResult #leaveJourney:enabled:hover{filter:brightness(1.1)}
+@media(max-width:650px){
+  .battleSummary article{flex-direction:column;gap:8px}
+  .resultMvp{width:100%;min-height:116px}
+  .resultMvp canvas{left:4%;height:100%}
+  .resultMvp div{padding-block:12px}
+  .resultStats dl{gap:8px}
+  .resultStats dd{font-size:18px}
+  .resultLoot span{font-size:13px;padding:4px 6px}
+}
+
+#chatToggle,#globalChat{position:absolute;left:2%;bottom:18px;background:#14281ff5;color:#ffe1a0;border:1px solid #cfaf70;box-shadow:0 4px 16px #0005}
+#chatToggle{z-index:5;width:46px;height:46px;padding:0;border-radius:50%}
+#chatToggle[aria-expanded=true]{display:none}
+#chatToggle svg{vertical-align:middle}
+#chatToggle span{position:absolute;right:-6px;top:-6px;background:#ffd074;color:#13271e;min-width:17px;padding:2px 4px;border-radius:12px;font:bold 11px Arial}
+#chatToggle[aria-expanded=true],#chatToggle:hover{background:#395439;border-color:#ffe298}
+#chatToggle[aria-expanded=false]:hover::after{content:attr(aria-label);position:absolute;top:50%;transform:translateY(-50%);left:54px;background:#10251e;padding:6px 10px;border:1px solid #cfaf70;border-radius:5px;white-space:nowrap;font-size:14px;pointer-events:none}
+#globalChat:not([hidden]){display:flex;flex-direction:column;z-index:12;width:min(365px,96vw);overflow:auto;overscroll-behavior:contain;border-radius:11px;padding:12px;background:linear-gradient(150deg,#214134fa,#0d211bfC);font:14px Arial,sans-serif}
+#globalChat header,#chatForm,#chatFeed article{display:flex;gap:9px;align-items:center}
+#globalChat header{border-bottom:1px solid #bc9c5b73;padding-bottom:9px}
+#globalChat strong{font:bold 19px Georgia;color:#ffdf9e}
+#chatLive{margin-right:auto;color:#b8d895}
+#globalChat button{padding:6px 9px}
+#globalChat #chatClose{font:20px/1 Georgia;padding:3px 7px}
+#chatFeed{flex:1;min-height:54px;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#bb985e transparent;padding:6px 4px 6px 0;color:#dccfaa}
+#chatFeed article{flex-wrap:wrap;gap:3px 9px;padding:8px 0;border-bottom:1px solid #cfaf7026}
+#chatFeed bdi{font:bold 15px Georgia;color:#ffda88;overflow-wrap:anywhere}
+#chatFeed time{font-size:11px;color:#adc1ab;margin-right:auto}
+#globalChat :is(#chatUnmute,article button){padding:2px 0;background:none;border:0;font:12px Arial;color:#c3ceb1}
+#globalChat :is(#chatUnmute,article button):hover{color:#ffe18f;text-decoration:underline}
+#chatFeed p{width:100%;overflow-wrap:anywhere;font:14px/1.5 Arial,sans-serif;color:#fff3d9;user-select:text}
+#chatStatus{font-size:12px;color:#ffd078;margin:4px 0}
+#chatInput{min-width:0;flex:1;color:#fff3cf;padding:10px;border:1px solid #a58b56;border-radius:6px;background:#0d1f19;font:14px Arial;user-select:text}
+#chatInput::placeholder{color:#acc0ad}
+#chatForm button{color:#17251e;background:linear-gradient(#ffdf94,#dfa756);padding:9px 12px}
+#chatForm button:disabled{opacity:.55}
