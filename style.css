@@ -333,6 +333,13 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #orderList button:disabled {opacity:.55;cursor:default}
 main.storyMode > :not(#game,#story,#settingsButton,#graphicsPanel,#journey[open]){display:none!important}
 main.storyMode #settingsButton {top:12px;z-index:52}
+#missionCamera {position:absolute;right:calc(2% + 48px);top:12px;width:40px;height:38px;
+  padding:7px;color:#ffe4a5;background:#14281ff5;border:1px solid #cfaf70;border-radius:6px;box-shadow:0 4px 16px #0005}
+#missionCamera svg {width:100%;height:100%;display:block}
+#missionCamera[aria-pressed=false] .shackle {transform:translateX(-6px)}
+#missionCamera[aria-pressed=true] {color:#152c20;background:#f1c978}
+#missionCamera:hover {border-color:#fff0be;filter:brightness(1.2)}
+#story:is(.talking,.tutorial,.council) #missionCamera {display:none}
 main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);overflow:auto}
 #mist.panning {cursor:grabbing}
 
@@ -360,7 +367,7 @@ main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);
   #story .mission {left:8px;top:8px;width:calc(100% - 119px);padding:9px 10px}
   #missionTitle {font-size:22px;line-height:25px}
   .missionGoal {font-size:13px;line-height:16px}
-  main.storyMode #settingsButton {top:8px}
+  main.storyMode #settingsButton,#missionCamera {top:8px}
   main.storyMode #graphicsPanel {top:50px}
 }
 #march{bottom:16px;pointer-events:none;width:max-content;max-width:95%}
@@ -976,3 +983,59 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #story .forestAction:disabled{opacity:.65}
 
 body:has(#speech:not([hidden])) #developerStats{display:none}
+
+/* Selection summaries */
+#unitDetails,#groupPanel,#fieldStats {font:13px/1.45 Arial,sans-serif;color:#ded8bc;font-variant-numeric:tabular-nums}
+#unitDetails {flex:0 0 214px;border-left:1px solid #847951;padding-left:14px}
+:is(#unitDetails,#groupPanel,#fieldStats) strong {display:block;font:bold 16px Georgia;color:#ffdc94;margin-bottom:5px}
+:is(#unitDetails,#groupPanel,#fieldStats) progress {display:block;width:100%;height:7px;margin:4px 0 6px;accent-color:#a3db70}
+#groupPanel,#fieldStats {width:min(460px,96%);padding:12px 15px;box-shadow:0 5px 20px #0006}
+#fieldStats {position:absolute;bottom:14px;left:2%;pointer-events:none;text-align:left;background:#14281fee;border:1px solid #cfaf70;border-radius:10px}
+#story:is(.tutorial,.talking,.council) #fieldStats {display:none}
+.unitMetrics {display:grid;gap:2px 18px}
+:is(#groupPanel,#fieldStats) .unitMetrics {grid-template-columns:repeat(2,1fr)}
+.unitMetrics span {display:flex;justify-content:space-between;gap:6px}
+.unitMetrics b {color:#fff5d6;text-align:right}
+#groupPanel,#fieldStats {height:181px;width:min(570px,96%);padding:10px 12px;pointer-events:auto}
+:is(#groupPanel,#fieldStats,#unitDetails):not([hidden]) {display:flex;align-items:center;gap:12px}
+.statBody {min-width:0;flex:1}
+#unitDetails:has(.stanceCommands) {flex-basis:355px}
+.unitCounts {display:flex;gap:6px;margin:5px 0;height:46px}
+.unitCounts span {position:relative;border:1px solid #ad915c;border-radius:5px;background:radial-gradient(#887e51,#21362a)}
+.unitCounts :is(canvas,img) {display:block;width:41px;height:44px;object-fit:cover;object-position:center top;border-radius:4px;cursor:default}
+.unitCounts b {position:absolute;bottom:-2px;right:-3px;min-width:18px;padding:1px 4px;border-radius:5px;background:#11241eef;color:#ffe19e;border:1px solid #977944;text-align:center;font:bold 12px/14px Arial}
+.stanceCommands {display:grid;gap:6px;border-left:1px solid #88764c;padding-left:12px}
+.stanceCommands::before {content:'Commands';font:bold 15px Georgia;color:#ffdc94;text-align:center}
+.stanceCommands button {display:flex;align-items:center;gap:6px;padding:8px;color:#ffe8b6;font:bold 13px Georgia;border:1px solid #90794f;border-radius:6px;background:#254332;cursor:pointer}
+.stanceCommands button:hover {border-color:#ffdd92}
+.stanceCommands button[aria-pressed=true] {color:#18271a;background:linear-gradient(#ffdf95,#dba750);box-shadow:inset 0 0 0 2px #ffeaaf66}
+.stanceCommands svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+@media(max-width:610px){
+  :is(#groupPanel,#fieldStats,#unitDetails):not([hidden]) {gap:6px}
+  #groupPanel,#fieldStats {font-size:11px;padding:7px}
+  .unitCounts {gap:4px;height:39px}
+  .unitCounts :is(canvas,img) {width:32px;height:37px}
+  .stanceCommands {padding-left:5px}
+  .stanceCommands::before {font-size:12px}
+  .stanceCommands button {flex-direction:column;font-size:11px;gap:3px;padding:5px}
+  #unitDetails:has(.stanceCommands) {flex-basis:100%}
+  .unitMetrics span {gap:2px}
+}
+@media(max-width:1450px){
+  #story:has(#fieldStats:not([hidden])) #march {display:none}
+}
+@media(max-width:960px){
+  #unitDetails {font-size:12px;flex-basis:190px;padding-left:8px}
+  main.scouting #groupPanel {bottom:175px}
+}
+@media(max-width:510px){
+  #unitDetails {flex-basis:100%;border:0;padding:0}
+  #unitDetails .unitMetrics {grid-template-columns:repeat(2,1fr)}
+  #groupPanel,#fieldStats {font-size:11px}
+  .unitMetrics {column-gap:10px}
+}
+@media(max-width:850px){
+  body:has(:is(#fieldStats,#groupPanel,#build):not([hidden])) #developerStats {
+    top:58px!important;transform:none!important;max-height:calc(100vh - 265px)!important
+  }
+}

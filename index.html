@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=shadows-1">
+  <link rel="stylesheet" href="style.css?v=stance-1">
 </head>
 <body>
   <dialog id="dailyRewards" aria-labelledby="dailyTitle">
@@ -61,6 +61,15 @@
     </div>
     <section id="story" hidden>
       <canvas id="mist"></canvas>
+      <section id="fieldStats" hidden></section>
+      <button id="missionCamera" hidden aria-label="Lock camera to troops" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 7V3h4m12 0h4v4M2 17v4h4m12 0h4v-4"/>
+          <rect x="6.5" y="10.5" width="11" height="8" rx="2"/>
+          <path class="shackle" d="M9 10V7a3 3 0 0 1 6 0v3"/>
+          <path d="M12 14v1"/>
+        </svg>
+      </button>
       <section class="mission" aria-labelledby="missionTitle">
         <div class="chapterLabel">Prologue <span>•</span> <span id="missionPart">Part I</span></div>
         <h2 id="missionTitle">The Arrival</h2>
@@ -357,8 +366,8 @@
       </section>
       <div id="crew"></div>
     </section>
-    <section id="build" hidden aria-label="Selected villager">
-      <canvas id="portrait" width="220" height="240" aria-label="Villager portrait"></canvas>
+    <section id="build" hidden aria-label="Selected unit">
+      <canvas id="portrait" width="220" height="240" aria-label="Unit portrait"></canvas>
       <div class="stats">
         <div class="unitHeading"><strong id="unitName"></strong>
           <button type="button" id="killUnit" aria-label="Kill selected unit" title="Kill selected unit">
@@ -369,9 +378,8 @@
         </div>
         <div id="activity"></div>
         <progress id="progress" max="100" hidden></progress>
-        <div>Speed <b id="unitSpeed">5 units/s</b></div>
-        <div id="builtRow">Built <b id="built"></b></div>
       </div>
+      <section id="unitDetails" aria-label="Unit statistics"></section>
       <div class="orders">
       <div id="hint" role="status">Choose a building to place</div>
       <button id="practice" hidden>Practice attack</button>
@@ -397,8 +405,8 @@
       <path fill="#ffcf64" d="M19 12 23 15 19 18 15 15Z"/>
     </svg>
   </div>
-  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.0cf5b18fac652f0b.min.js"></script><script src="dist/assets.79c1b5eb3e1be358.min.js"></script><script src="dist/assets.fce776e575e1c253.min.js"></script><script src="dist/assets.b9442e179361475c.min.js"></script><script src="dist/assets.c22b38d824636a48.min.js"></script><script src="dist/assets.3f2b7c46a0f60c4e.min.js"></script><script src="dist/assets.33c3486b17985960.min.js"></script><script src="dist/assets.6986d3b2bb99ea19.min.js"></script><script src="dist/assets.1041525bfa98f3fa.min.js"></script><script src="dist/assets.499542586d4753f4.min.js"></script><script src="dist/assets.59acb59c304cb4c1.min.js"></script><script src="dist/assets.12ee140d88068453.min.js"></script><script src="dist/assets.ce3331104018b379.min.js"></script><script src="dist/assets.ed9ee4f3b3dcce3b.min.js"></script><script src="dist/assets.e8c1c0e36a30eeed.min.js"></script><script src="dist/game.d722c846f20a7f2f.min.js"></script></template>
-<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.c4b278b4c912cd75.min.js"></script></template>
+  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.0cf5b18fac652f0b.min.js"></script><script src="dist/assets.79c1b5eb3e1be358.min.js"></script><script src="dist/assets.fce776e575e1c253.min.js"></script><script src="dist/assets.b9442e179361475c.min.js"></script><script src="dist/assets.c22b38d824636a48.min.js"></script><script src="dist/assets.3f2b7c46a0f60c4e.min.js"></script><script src="dist/assets.33c3486b17985960.min.js"></script><script src="dist/assets.6986d3b2bb99ea19.min.js"></script><script src="dist/assets.1041525bfa98f3fa.min.js"></script><script src="dist/assets.499542586d4753f4.min.js"></script><script src="dist/assets.59acb59c304cb4c1.min.js"></script><script src="dist/assets.12ee140d88068453.min.js"></script><script src="dist/assets.ce3331104018b379.min.js"></script><script src="dist/assets.ed9ee4f3b3dcce3b.min.js"></script><script src="dist/assets.e8c1c0e36a30eeed.min.js"></script><script src="dist/game.104cf35072be3cc9.min.js"></script></template>
+<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.acae32307753e0d6.min.js"></script></template>
 <script src="dist/entry.0e9f78ea5328b479.min.js"></script>
 </body>
 </html>
