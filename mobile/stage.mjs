@@ -10,9 +10,8 @@ if(!scripts.some(s=>s.startsWith('dist/game.'))) throw Error('Missing bundled re
 rmSync(out,{recursive:true,force:true});
 for(const name of files)cpSync(join(root,name),join(out,name),{recursive:true,filter:f=>!/[\\/]local\.[a-f0-9]+\.min\.js$/.test(f)});
 for(const script of scripts)if(!readdirSync(join(out,'dist')).includes(script.slice(5)))throw Error('Missing '+script);
-cpSync(join(root,'mobile','touch.js'),join(out,'touch.js'));
-cpSync(join(root,'mobile','touch.css'),join(out,'touch.css'));
-const page=html.replace('</head>','<link rel="stylesheet" href="touch.css"></head>').replace('</body>','<script src="touch.js"></script></body>')
+for(const name of ['touch.js','touch.css','interface.js','interface.css'])cpSync(join(root,'mobile',name),join(out,name));
+const page=html.replace('</head>','<link rel="stylesheet" href="touch.css"><link rel="stylesheet" href="interface.css"></head>').replace('</body>','<script src="interface.js"></script><script src="touch.js"></script></body>')
   .replace('Left-click or drag to select \u00b7 Right-click to move \u00b7 Right-drag to pan','Tap to select or move \u00b7 Hold and drag to select a group \u00b7 Pinch to zoom');
 writeFileSync(join(out,'index.html'),page);
 

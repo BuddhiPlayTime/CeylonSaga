@@ -28,3 +28,9 @@ The app serves packaged files locally using the game's approved HTTPS hostname. 
 - Tap a building to select it. Hold and release on the village map to cancel placement.
 
 The Android-only touch adapter uses the bundled game's existing pointer handlers. Retest village, mission and raid input after updating the shared game. Native Google sign-in redirects and full mobile UI adaptation still need work.
+
+## Mobile interface
+
+The mobile-only layout is in interface.css and interface.js. Use the four-square Kingdom button for Alliance, Global rankings and Raid log. Swipe across the building tray to see more actions. Rotate and Cancel appear during placement. The campaign list, army planner, marketplace, settings and chat are sized for landscape screens. The keyboard may reduce the available height, so allow forms to scroll.
+
+Run npm run sync after editing these files. Changes to generated www or native public assets are overwritten during sync.

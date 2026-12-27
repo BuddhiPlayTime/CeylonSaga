@@ -1,0 +1,325 @@
+/* Android landscape UI. Map coordinates and HUD overlays stay in CSS pixels. */
+:root {
+  --ui-scale:1;
+  --pad:clamp(6px,1.4dvh,14px);
+  --left:max(var(--pad),env(safe-area-inset-left));
+  --right:max(var(--pad),env(safe-area-inset-right));
+  --top:max(var(--pad),env(safe-area-inset-top));
+  --foot:max(var(--pad),env(safe-area-inset-bottom));
+  --tap:clamp(44px,6.6dvh,54px);
+  --step:calc(var(--tap) + 6px);
+  --row:calc(var(--top) + var(--step) + 4px);
+  --wide:calc(100vw - var(--left) - var(--right));
+  --room:calc(var(--view-height,100dvh) - var(--top) - var(--foot));
+}
+body { -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent }
+button,select,a {touch-action:manipulation}
+button:active:enabled {filter:brightness(1.24)}
+button,select,input:not([type=checkbox],[type=range]) {min-height:44px}
+input:not([type=checkbox],[type=range]) {font-size:16px}
+button svg {pointer-events:none}
+:where(dialog,nav,section,ol,ul) {overscroll-behavior:contain}
+:where(button,select,input):focus-visible {outline:2px solid #ffdc8a;outline-offset:-3px}
+
+/* Entry */
+#loginGate:not([hidden]) {
+  display:flex;flex-direction:row;align-items:center;gap:2vw;
+  padding:var(--top) max(3vw,var(--right)) var(--foot) max(3vw,var(--left));
+  height:var(--view-height,100dvh);background:#081b18
+}
+#loginGate::before {display:block;background-position:center,left center,left 17%}
+.lankaTitle {flex:1;min-width:0;align-self:flex-end;margin:0 0 5vh}
+.lankaTitle h1 {font-size:clamp(24px,4.9vw,72px);white-space:normal}
+#loginCard {width:clamp(330px,43vw,440px);max-width:100%;margin:0;max-height:var(--room);overflow:auto;padding:20px}
+#accountForm:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#accountForm>* {min-width:0}
+#accountForm :is(#googleLogin,.loginDivider,#resendEmail) {grid-column:1/-1}
+#loginCard #accountForm :is(label,button) {margin:0}
+#loginCard #accountForm button {padding:7px;font-size:15px}
+#loginCard label input {padding:7px;margin-top:3px}
+#loginStatus {margin:4px 0 10px}
+.legalLinks {margin:8px 0 0;align-items:center;gap:12px}
+.legalLinks a {padding:8px 0}
+@media(max-height:530px){
+  #loginCard {padding:14px 18px 9px}
+  #loginCard .lotus {display:none}
+  #entryTitle {font-size:23px;margin:0}
+  #loginStatus {font-size:13px;margin:4px 0 8px}
+  .legalLinks {margin:1px 0 0}
+  #loginCard .loginDivider {margin:0}
+}
+@media(max-width:570px){
+  #loginGate:not([hidden]) {justify-content:center}
+  .lankaTitle {display:none}
+  #loginCard {width:400px}
+}
+
+/* Village HUD */
+#accountButton {transform:none;left:var(--left);top:var(--top);min-width:0;height:var(--tap);padding:0 10px 0 calc(var(--tap) + 8px)}
+#accountButton .royalPortrait {width:var(--tap);height:var(--tap);left:0;padding:3px}
+#accountButton .playerDetails {font-size:14px;gap:2px}
+#accountButton bdi {max-width:13vw}
+#stock {top:var(--top);right:var(--right);width:auto;max-width:calc(var(--wide) - 18vw - var(--step));height:var(--tap);padding:2px 4px;overflow-x:auto;align-items:stretch}
+#stock .resource {flex:1 0 auto;grid-template-columns:auto auto;grid-template-rows:1fr 1fr;justify-items:start;align-content:center;min-width:max-content;column-gap:4px;padding:0 clamp(5px,1vw,14px);font-size:12px}
+#stock .resource span {clip-path:none;position:static;width:auto;height:auto;overflow:visible}
+#stock svg {grid-row:1/3;width:clamp(22px,3vw,32px);height:auto}
+#stock strong {font-size:clamp(13px,1.6vw,18px)}
+@media(max-width:940px){
+  #accountButton {width:var(--tap);padding:0;border-radius:50%}
+  #accountButton .playerDetails {display:none}
+  #stock {max-width:calc(var(--wide) - var(--step));width:calc(var(--wide) - var(--step))}
+  #stock .resource {justify-content:center;padding:0 5px;font-size:11px}
+  #stock .resource .productionRate {font-size:10px}
+}
+@media(max-width:750px){
+  #stock .resource span {font-size:0}
+  #stock .resource:not(:has(small)) strong {grid-row:1/3}
+  #stock .resource {padding:0 3px}
+}
+main:not(.scouting,.raidReplay,.briefing):has(#findIdle:not([hidden])) {--idle-slot:var(--step)}
+main :is(#settingsButton,#findIdle,#campaignButton,#realmToggle,#missionCamera) {
+  position:absolute;top:var(--row);right:var(--right);z-index:7;
+  width:var(--tap);height:var(--tap);padding:0;color:#ffe1a0;
+  background:#112b22f7;border:1px solid #c9a160;border-radius:10px;box-shadow:0 3px 9px #03100966
+}
+main #findIdle {right:calc(var(--right) + var(--step))}
+main #campaignButton {right:calc(var(--right) + var(--step) + var(--idle-slot,0px))}
+main #realmToggle {right:calc(var(--right) + 2 * var(--step) + var(--idle-slot,0px))}
+#realmToggle svg {vertical-align:middle}
+#realmToggle[aria-expanded=true] {background:#455638;border-color:#ffdf92}
+main:has(.coopInvite) #realmToggle::before {content:'';position:absolute;right:-2px;top:-2px;background:#ffce6d;width:10px;height:10px;border-radius:50%}
+main:is(.scouting,.raiding,.raidReplay,.briefing,.fortressBattle) :is(#realmToggle,#realmMenu) {display:none}
+#realmMenu {position:absolute;z-index:54;top:calc(var(--row) + var(--step));right:var(--right);background:#10281ffb;border:1px solid #cfa65f;border-radius:12px;padding:7px;box-shadow:0 6px 24px #0007;max-height:calc(var(--room) - 2 * var(--step) - 6px);overflow:auto}
+#realmMenu:not([hidden]) {display:grid;gap:5px}
+#realmMenu button:not([hidden]) {display:flex;align-items:center;gap:12px;position:relative;inset:auto;width:100%;height:auto;padding:8px 18px 8px 12px;font:bold 15px Georgia}
+main :is(#settingsButton,#campaignButton,#findIdle,#chatToggle,#realmMenu button,#findBase,#expeditions)::after {display:none}
+main #chatToggle {left:var(--left)!important;bottom:var(--foot)!important;width:var(--tap);height:var(--tap)}
+main #globalChat:not([hidden]) {top:var(--top);bottom:auto!important;left:var(--left);height:min(480px,var(--room))!important;z-index:61}
+#chatClose {min-width:44px}
+#chatFeed {min-height:54px}
+main #chatInput {font-size:16px}
+main :is(#findBase,#expeditions){right:var(--right);bottom:var(--foot);width:var(--tap);height:var(--tap);padding:4px}
+main #expeditions {bottom:calc(var(--foot) + var(--step))}
+main #onlinePlayers:not([hidden]) {bottom:calc(var(--foot) + 8px);right:calc(var(--right) + var(--step))}
+main #raidInbox {top:var(--row);max-width:30vw;font-size:13px}
+#fpsDisplay {top:var(--row);padding:3px 6px}
+main.storyMode #fpsDisplay {top:var(--top)}
+main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) :is(#findBase,#expeditions,#chatToggle) {
+  top:calc(var(--row) + var(--step))!important;bottom:auto!important;left:auto!important;right:var(--right)
+}
+main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) #expeditions {right:calc(var(--right) + var(--step))}
+main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) #chatToggle {right:calc(var(--right) + 2 * var(--step))}
+main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) #onlinePlayers {display:none}
+main :is(#accountPanel,#graphicsPanel) {top:var(--top);max-height:var(--room);overflow:auto;z-index:64;padding:12px}
+main #accountPanel {left:var(--left)}
+main #graphicsPanel {right:var(--right);width:min(390px,94vw)}
+#graphicsPanel .muteMusic {display:flex;align-items:center;gap:10px;min-height:44px;margin:0;border-top:1px solid #ffdf8b25}
+#graphicsPanel input[type=checkbox] {width:22px;height:22px;accent-color:#ecbe68}
+#musicVolume {height:34px}
+
+
+/* Selection docks and horizontal action trays */
+main :is(#build,#groupPanel,#buildingPanel,#fortPanel), #story #fieldStats {
+  left:var(--left);bottom:var(--foot);max-width:var(--wide);border-radius:10px;
+  overflow:auto;scrollbar-color:#c59a54 #102219;scrollbar-width:thin
+}
+#build:not([hidden]),#buildingPanel:not([hidden]) {padding:8px;gap:10px;flex-wrap:nowrap;max-width:var(--wide);max-height:47dvh}
+#build:not(.military) .orders {width:auto;flex:1 1 0;min-width:0}
+#build .choices {flex-flow:row nowrap;justify-content:flex-start;overflow:auto hidden;scroll-snap-type:x proximity;touch-action:pan-x}
+#build .choices button {flex:none;touch-action:pan-x;scroll-snap-align:start}
+#build .stats {flex:0 0 154px}
+#build .unitHeading button,.buildingActions button,#closeFort {width:44px;height:44px;min-width:44px}
+#build #hint {display:none}
+#buildingPanel .buildingStats {width:248px}
+#buildingPanel .buildingActions {float:none;margin:0 0 5px;justify-content:flex-start}
+#buildingName {font-size:17px}
+#buildingInfo {line-height:1.25;font-size:13px}
+#buildingHealth {margin:2px 0}
+#buildingPanel #crew button {min-width:90px}
+#buildingPanel #crew {max-height:36dvh;overflow:auto}
+#buildingPanel:has(#marketPanel:not([hidden])) {align-items:flex-start;max-height:52dvh}
+#buildingPanel :is(#stall,.cartOrders) {padding:8px;max-height:calc(52dvh - 20px);overflow:auto}
+#stallReserves .reserveRow {height:44px;grid-template-columns:22px 42px 30px minmax(144px,1fr) 86px}
+#stallReserves .reserveStepper {grid-template-columns:44px 1fr 44px;grid-template-rows:44px}
+#stallReserves .reserveStepper input {grid-column:2;grid-row:1;height:44px;font-size:16px;text-align:center;padding:0}
+#stallReserves .reserveStepper button {grid-column:3;grid-row:1;height:44px;border:1px solid #95754a}
+#stallReserves .reserveStepper button:last-child {grid-column:1;border-radius:5px 0 0 5px}
+#stallReserves .reserveStepper button::before {width:14px;height:8px}
+#groupPanel .stanceCommands button,#fieldStats .stanceCommands button,#unitDetails .stanceCommands button {height:auto;min-height:44px;padding:6px}
+@media(max-height:600px), (max-width:960px){
+  #build #portrait,#buildingPortrait,#fortPortrait {width:65px;height:72px}
+  #build:not([hidden]),#buildingPanel:not([hidden]) {gap:8px;padding:6px}
+  #build .stats {min-width:0;flex-basis:146px;line-height:1.25}
+  #build #unitName {font-size:15px}
+  #build.military .orders {width:auto;flex:none}
+  #build.military .stats {flex-basis:152px}
+  #build .unitHeading {flex-wrap:wrap}
+  #build .unitHeading strong {min-width:0;overflow-wrap:anywhere}
+  #build.military #unitDetails {min-width:330px;flex:0 0 332px}
+  #build.military #practice {width:88px}
+  #buildingPanel .buildingStats {width:210px}
+  #buildingPanel #buildingUpgrades {width:195px;padding:4px}
+  #buildingUpgrades button {width:100%;padding:6px}
+  #buildingPanel :is(#armyCommands,#palaceCommands) {padding:5px}
+  #palaceCommands {width:165px}
+  #buildingPanel h3 {font-size:15px;margin:0 0 4px}
+  #buildingPanel #hireVillager {height:auto}
+  #groupPanel:not([hidden]),#fieldStats:not([hidden]) {height:auto;max-height:44dvh;width:min(482px,var(--wide));padding:7px;gap:6px}
+  :is(#unitDetails,#groupPanel,#fieldStats) .statBody {font-size:12px;line-height:1.22}
+  :is(#unitDetails,#groupPanel,#fieldStats) .statBody strong {font-size:14px;margin:0}
+  .stanceCommands::before {display:none}
+  .stanceCommands {padding-left:6px}
+  .unitCounts {height:34px;margin:3px 0}
+  .unitCounts :is(canvas,img) {height:32px;width:32px}
+  .unitMetrics {column-gap:10px}
+  #speech>div {padding:12px 16px;max-height:var(--room);overflow:auto}
+  #speech blockquote {font-size:16px;line-height:1.45}
+  #speech button {min-width:112px}
+}
+
+/* Modal screens */
+body dialog[open] {box-sizing:border-box;max-width:var(--wide);max-height:var(--room);overflow:auto}
+body dialog :is(button,select,input) {min-height:44px}
+body dialog form[method=dialog] button {min-width:44px}
+body dialog button:disabled {touch-action:pan-y}
+#allianceBoard nav {flex-wrap:nowrap;overflow-x:auto;padding:2px 0;flex-shrink:0}
+#allianceBoard nav button {min-width:max-content;white-space:nowrap}
+#allianceRows {overscroll-behavior:auto}
+#partyRows>div,#coopRows>div {min-width:0}
+:is(#partyRows,#coopRows) :is(button,input) {min-width:44px;height:44px}
+:is(#partyRows,#coopRows) input {width:44px}
+#journey #routes:not([hidden]) {grid-template-columns:repeat(2,minmax(0,1fr))}
+#routes .routeAction {min-height:44px}
+#dailyRewards ol {grid-template-columns:repeat(7,minmax(0,1fr))}
+@media(max-height:610px){
+  body :is(#campaignBook,#rankBoard,#raidHistory,#allianceBoard)[open] {height:var(--room);max-height:var(--room);padding:10px 14px;gap:5px}
+  #campaignBook .chapterLabel,#rankBoard .chapterLabel,#raidHistory .chapterLabel,#allianceBoard header small {display:none}
+  #bookTitle,#rankTitle,#raidTitle,#allianceBoard #allianceTitle {font-size:21px;margin:0 46px}
+  #campaignBook #bookFeatured,#bookTabs {margin:0}
+  #bookMissions,#raidRows,#rankRows,#allianceRows {min-height:92px;overflow:auto}
+  #bookNote,#raidStatus {font-size:12px;padding:3px;margin:0}
+  #campaignBook #bookFeatured {padding:6px 10px;flex:none}
+  #campaignBook #bookTabs button {padding:5px}
+  #allianceBoard header,#allianceBoard:has([data-tab=Coop]) header {min-height:44px;padding:6px;margin:0}
+  #allianceBoard nav button {padding:6px 10px}
+  #allianceBoard footer {padding-top:4px}
+  #dailyRewards {padding:10px}
+  #dailyRewards li {padding:4px 1px}
+  #dailyRewards svg {width:28px;height:28px}
+  #dailyRewards h2,#dailyRewards p {margin:5px;font-size:16px}
+  #journey[open],#journey:has(#expeditionParty:not([hidden])) {padding:10px 14px}
+  #journey h2,#journey:has(#expeditionParty:not([hidden])) h2 {font-size:21px;margin:4px 0}
+  #journey #journeyInfo {font-size:13px;margin:4px auto 8px}
+  #routes .routeArt {height:clamp(84px,27dvh,150px)}
+  #routes .routeArt strong {font-size:19px;padding:10px 0 5px}
+  #routes .routeFoes {margin:3px;font-size:13px}
+  #routes .routeAction {margin:4px 8px 8px;padding:10px;font-size:15px}
+  #partyRows,#coopRows {gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  :is(#partyRows,#coopRows)>div {gap:5px;padding:6px 2px}
+  :is(#partyRows,#coopRows) .partyPortrait {width:min(16dvh,78px)}
+  #partyRows label,#coopRows label {font-size:14px}
+  .partySummary {margin:6px 0}
+}
+@media(max-width:680px) {
+  #partyRows,#coopRows {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #dailyRewards ol {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #build:not(.military) #portrait {display:none}
+  #build .stats {flex-basis:128px}
+}
+
+/* Missions, siege and replay */
+main.storyMode #settingsButton,main.scouting #settingsButton,#story #missionCamera {top:var(--top)}
+#story #missionCamera {right:calc(var(--right) + var(--step))}
+main.storyMode #graphicsPanel {top:var(--row);max-height:calc(var(--room) - var(--step) - 6px)}
+#story .mission {left:var(--left);top:var(--top);width:min(300px,34vw);padding:8px 10px}
+main #story.tutorial .mission {top:var(--row);left:var(--left)}
+#missionTitle {font-size:clamp(17px,2.3vw,24px);line-height:1.1;margin:2px 0 4px}
+#story .missionGoal {font-size:14px;line-height:1.24}
+#story .chapterLabel {font-size:10px;letter-spacing:1px}
+#story .battleGoals {font-size:12px}
+#march {max-width:42vw;padding:6px 10px;bottom:var(--foot);right:var(--right);font-size:12px}
+#story:has(#fieldStats:not([hidden])) #march {display:none}
+#siegePanel,#siegePanel:has(#bridgeChoices:not([hidden])) {bottom:var(--foot);right:var(--right);max-height:calc(var(--room) - var(--step));overflow:auto}
+#scoutBar {right:var(--right);bottom:var(--foot)}
+#raidPlayback {bottom:var(--foot);max-width:var(--wide);max-height:var(--room);overflow:auto}
+#raidPlayback button,#raidSpeed {min-height:44px}
+@media(max-height:600px){
+  #siegePanel:has(#bridgeChoices:not([hidden])) {width:min(385px,54vw);padding:0 10px 9px}
+  #siegePanel:has(#bridgeChoices:not([hidden])) #siegeTitle {padding-top:9px;margin-inline:-7px}
+  #bridgeChoices:not([hidden]) {padding-top:6px}
+  #bridgeChoices button {padding:5px 0}
+  #bridgeChoices svg {height:26px;width:26px}
+  #siegePanel #siegeHint {margin:5px 0}
+  main.scouting #groupPanel {bottom:var(--foot);width:49vw}
+  main.scouting #siegePanel:has(#bridgeChoices[hidden]) {max-width:46vw;padding:7px}
+  #siegePanel:has(#bridgeChoices[hidden]) #siegeGoal {font-size:14px;margin:4px}
+}
+/* Short screens keep dialog navigation visible while lists scroll. */
+#campaignBook[open] {display:flex;overflow:auto}
+#campaignBook #bookFeatured {position:static}
+#bookMissions {margin:4px 0}
+#settingsDone {position:static}
+@media(max-height:610px){
+  #graphicsPanel:not([hidden]) {display:grid;grid-template-columns:1.3fr 1fr;gap:2px 18px;width:min(530px,var(--wide));align-items:center}
+  #graphicsPanel>:not(.muteMusic) {grid-column:1}
+  #graphicsPanel .muteMusic {grid-column:2;font-size:14px}
+  #graphicsPanel .muteMusic:has(#musicMute) {grid-row:1/3}
+  #graphicsPanel .muteMusic:has(#showFps) {grid-row:3}
+  #graphicsPanel .muteMusic:has(#showPing) {grid-row:4}
+  #graphicsPanel .muteMusic:has(#showHealthBars) {grid-row:5}
+  #graphicsPanel p,#quality {margin:3px 0}
+  #graphicsPanel #settingsDone {grid-column:1/-1;background:#f1ca79;color:#182b20}
+  #journey:has(#routes:not([hidden])) {padding:10px 14px;max-height:var(--room)}
+  #journey:has(#routes:not([hidden])) h2 {font-size:22px;margin:3px 0}
+  #journey:not(.battleResult) .chapterLabel {display:none}
+  #journey:has(#routes:not([hidden])) #journeyInfo {padding-inline:66px;margin-bottom:6px}
+  #journey:not(.battleResult):has(:is(#routes,#expeditionParty):not([hidden])) #leaveJourney {position:absolute;top:7px;right:8px;margin:0;font-size:13px;padding:4px 9px}
+  #routes .routeAction {font-size:14px;padding:6px;display:grid;place-items:center}
+  #routes .routeStats {gap:5px;font-size:13px}
+  #journey #partyRows {margin-bottom:5px}
+  #journey #departJourney {padding:7px}
+  #partyRows small {margin:1px}
+  #journey .partySummary {margin:4px 0}
+  #build:not(.military) #unitDetails {flex-basis:165px}
+  #build:not(.military) #unitDetails .unitMetrics {grid-template-columns:1fr}
+  #build:not(.military) .stats {flex-basis:123px}
+  #build:not(.military) .stats:has(#killUnit:not([hidden])) {flex-basis:142px}
+  #build .choices button {max-width:130px}
+  #build.military #unitDetails {flex-basis:346px}
+  #story.tutorial .mission:has(.battleGoals) {max-height:34dvh;overflow-y:auto;pointer-events:auto}
+  #raidInbox {top:calc(var(--row) + var(--step));max-width:34vw}
+}
+@media(max-width:680px){
+  #build:not(.military) #unitDetails {flex-basis:144px}
+  #build:not(.military) .stats:has(#killUnit:not([hidden])) {flex-basis:126px}
+  #build:not(.military) .unitHeading {flex-wrap:nowrap}
+  #build.military #portrait {display:none}
+  #build.military #unitDetails {min-width:302px;flex-basis:302px}
+  #build.military .stats {flex-basis:126px}
+  #build .stats strong {overflow-wrap:anywhere}
+}
+@media(max-height:355px){
+  main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) :is(#findBase,#expeditions,#chatToggle) {top:var(--row)!important;right:calc(var(--right) + 3 * var(--step) + var(--idle-slot,0px))}
+  main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) #expeditions {right:calc(var(--right) + 4 * var(--step) + var(--idle-slot,0px))}
+  main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) #chatToggle {right:calc(var(--right) + 5 * var(--step) + var(--idle-slot,0px))}
+}
+
+/* Map commands stay above the selection dock while placing or relocating. */
+#placementTools {display:none;position:absolute;right:var(--right);top:calc(var(--row) + var(--step));z-index:9;gap:6px}
+body.placing #placementTools,main:has(#fortMenu:not([hidden])) #placementTools {display:flex}
+#placementTools button {padding:6px 12px;font-size:14px;border-color:#cfa65f}
+#placementTools button:first-child {color:#18291c;background:linear-gradient(#ffe59d,#deac55)}
+body.placing main :is(#expeditions,#findBase,#chatToggle),main:has(#fortMenu:not([hidden])) :is(#expeditions,#findBase,#chatToggle) {display:none}
+#fortMenu:not([hidden]) {overflow-x:auto;justify-content:flex-start;flex-wrap:nowrap}
+#fortMenu button {flex:none}
+@media(max-height:610px) {
+  body #journey[open]:has(#expeditionParty:not([hidden])) {max-height:var(--room);padding-block:8px}
+  #journey #partyRows .partyPortrait {width:clamp(36px,13dvh,75px)}
+  #journey #partyRows>div {gap:3px}
+  #journey:has(#expeditionParty:not([hidden])) h2 {margin-inline:112px;font-size:19px}
+  #journey:has(#expeditionParty:not([hidden])) #journeyInfo {padding-inline:96px}
+}
+@media(max-height:355px) {
+  #placementTools {top:var(--row);right:calc(var(--right) + 3 * var(--step) + var(--idle-slot,0px))}
+  main:has(#placementTools) #story.tutorial .mission {width:31vw}
+}
