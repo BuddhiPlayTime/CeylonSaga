@@ -19,4 +19,12 @@ The debug APK is in android/app/build/outputs/apk/debug/app-debug.apk. For Andro
 
 The app serves packaged files locally using the game's approved HTTPS hostname. No remote server URL is configured. Supabase sign-in, saves and the Supabase client script require internet. The preview uses the production backend, so use a test account. Developer tools, SQL and server functions are excluded. Do not commit generated web copies or signing keys.
 
-Phase 1 uses the desktop interface in landscape. Touch-specific commands and native Google sign-in redirects still need integration and device testing. This debug APK is for testing, not a store release.
+## Touch controls
+
+- Drag one finger on the map to pan. Pinch with two fingers to zoom.
+- Tap a unit to select it. Double-tap the same unit to select that type.
+- Hold for 380 ms until the gold square appears, then drag to box-select.
+- Tap ground to move selected troops or tap an enemy to attack. Hold and release on empty ground to deselect.
+- Tap a building to select it. Hold and release on the village map to cancel placement.
+
+The Android-only touch adapter uses the bundled game's existing pointer handlers. Retest village, mission and raid input after updating the shared game. Native Google sign-in redirects and full mobile UI adaptation still need work.

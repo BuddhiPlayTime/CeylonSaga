@@ -1,0 +1,15 @@
+#game,#mist {touch-action:none;user-select:none;-webkit-touch-callout:none}
+@media (max-height:600px) {
+  #build:not([hidden]) {flex-wrap:nowrap;max-width:96%;gap:8px;padding:6px;bottom:5px}
+  #build:not(.military) .orders {flex:1 1 0;min-width:0}
+  #build .stats {flex:0 0 138px;min-width:0}
+  #build .stats strong {font-size:16px}
+  #build .choices {flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden}
+  #build .choices button {flex-shrink:0;touch-action:pan-x}
+  #build #portrait {width:62px;height:74px}
+  #build.military .orders {width:auto;flex:0 0 90px}
+  #build.military #hint {display:none}
+  #build.military #practice {white-space:normal}
+  #build.military {max-height:40dvh;overflow:auto}
+  #fieldStats,#groupPanel {bottom:4px;max-height:39dvh}
+}
