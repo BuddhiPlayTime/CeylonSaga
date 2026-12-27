@@ -1221,3 +1221,19 @@ main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fort
   #build,#buildingPanel,#groupPanel,#fieldStats,#siegePanel {max-height:58dvh;overflow-y:auto;overscroll-behavior:contain}
   #build:not(.military) #hint {display:none}
 }
+
+.raidActions {display:grid;gap:5px}
+#raidRows .raidActions button {width:100%;padding:6px 3px}
+#raidRows .raidActions button:first-child:not(:last-child) {background:#304939;color:#ffe4a1}
+#raidPlayback {
+  position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:6;
+  width:min(420px,96%);padding:14px 18px;border:1px solid #cfa965;border-radius:12px;
+  background:linear-gradient(#213e32fa,#0b201afa);box-shadow:0 8px 28px #0008;text-align:center
+}
+#replayOpponent {display:block;margin:6px 0;color:#ffebbd;overflow-wrap:anywhere}
+#replayProgress {width:100%;height:8px;accent-color:#edc577}
+#raidPlayback div:last-child {margin-top:8px;display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}
+#replayClock {font:13px Arial;font-variant-numeric:tabular-nums;margin-right:auto}
+#raidPlayback :is(button,select) {border:1px solid #b09356;border-radius:5px;background:#2c493b;color:#ffedc5;font:bold 14px Georgia;padding:7px}
+#raidPlayback button:hover {background:#47654d}
+#raidPlayback #leaveRaidReplay {color:#14271e;background:linear-gradient(#ffe8ad,#cf9b42)}
