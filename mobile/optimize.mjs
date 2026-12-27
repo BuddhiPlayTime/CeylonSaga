@@ -1,3 +1,4 @@
+import {mobileBuildings} from './buildings.mjs';
 import {profileMobile} from './profiler.mjs';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
@@ -42,6 +43,10 @@ function tuneGame(file) {
   patch('sun.shadow.mapSize.set(4096,4096)','sun.shadow.mapSize.set(2048,2048)');
   patch('?4096:1024;sun.shadow.mapSize','?2048:1024;sun.shadow.mapSize');
   patch('function attachVillager(',profileMobile.toString()+'\n'+mobileRig.toString()+'\n'+mobileSize.toString()+'\nfunction attachVillager(');
+  const init=js.match(/models=buildings\.map\(\(\)=>new T\.Group\);models\[0\]\.add\(createHouse\(\)\);[\s\S]*?models\[palaceKind\]\.add\(texturedBuilding\(royalPalaceAsset,"RoyalPalace"\)\);/);
+  if (!init || init[0].length>2500 || !init[0].includes('function buildingModel('))
+    throw Error('Review Android model initialization');
+  patch(init[0], 'buildingModel=('+mobileBuildings.toString()+')(T,buildings),models=buildings.map((_,k)=>buildingModel(k));');
   writeFileSync(file,js);
 }
 
@@ -50,9 +55,26 @@ export async function optimizeMobile(out) {
   tuneGame(join(dist,files.find(f=>f.startsWith('game.'))));
   mkdirSync(join(out,'textures'),{recursive:true});
   const seen=new Map();
+  // Preserve script URLs and ordering for the release loader, but omit PC meshes.
+  const skipped=new Set();
+  const imports=/^(?:house2?|granary2?|watchtower|stoneQuarry2?|lumberCamp2?|barrack2?|market[12]|stable2?|royalPalace)Asset$/;
   let before=0,after=0;
   for(const name of files.filter(f=>f.startsWith('assets.'))) {
-    const file=join(dist,name), js=readFileSync(file,'utf8');
+    const file=join(dist,name);
+    let js=readFileSync(file,'utf8');
+    if(js.startsWith('const ballistaParts=')){
+      const wolf=js.indexOf(',wolfAsset=');
+      if(wolf<0)throw Error('Review shared ballista and wolf assets');
+      js='const '+js.slice(wolf+1);
+      writeFileSync(file,js);
+      skipped.add('ballistaParts');
+    } else if(js.match(/^const (\w+)=/)?.[1].match(imports)){
+      const names=[...js.matchAll(/(?:const |,)(\w+)=/g)].map(m=>m[1]);
+      if(!names.every(n=>imports.test(n)))throw Error('Unexpected mixed building bundle '+name);
+      names.forEach(n=>skipped.add(n));
+      writeFileSync(file,'// Android uses generated buildings.\n');
+      continue;
+    }
     let start=0;
     const parts=[];
     for(const m of js.matchAll(/data:image\/(jpeg|png);base64,([\w+/=]+)/g)) {
@@ -80,6 +102,7 @@ export async function optimizeMobile(out) {
     }
     if(start) writeFileSync(file,parts.join('')+js.slice(start));
   }
+  if(skipped.size!==17)throw Error('Review Android building assets: '+[...skipped]);
   if(!seen.size) throw Error('Missing Android texture assets');
   console.log(seen.size,'unique textures, pixels:',before,'->',after);
 }

@@ -41,3 +41,7 @@ Run npm ci with development dependencies before npm run sync. The staging step u
 
 Fresh installs start on Medium. Low, Medium and High cap the main 3D buffer at 0.6, 1.1 and 2 million pixels respectively. The UI stays at native resolution. Main canvas MSAA is off and High uses a 2048 shadow map. Test a crowded village and expedition on hardware to assess frame pacing and memory pressure.
 Android Settings > Performance profiler enables a session-only overlay. Counts and CPU render submission times average over roughly 600 ms. GPU scene samples include shadows and exclude the separate unit outline passes. N/A indicates unavailable GPU timing. Frame time also includes simulation and waiting for display refresh.
+
+## Android buildings
+
+buildings.mjs generates the ten building types and their seven distinct upgrade variants. Keep the numeric kind order aligned with the game. The model root and named ballista parts are used by upgrades, targeting and replay. Static surfaces use a shared vertex-color material. During staging, optimize.mjs substitutes the Android model factory and strips imported building payloads while preserving release script URLs and the wolf data. Review the staging guards when refreshing the web bundles.
