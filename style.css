@@ -1122,3 +1122,11 @@ body:has(#speech:not([hidden])) #developerStats{display:none}
   .allianceCards strong {font-size:16px}
   #allianceBoard nav svg {display:none}
 }
+#allianceRows .fortressBanner {min-height:106px;padding:16px;gap:16px;background:linear-gradient(90deg,#071814ef,#06140c77),url("lanka-dawn.png") right 42%/cover;border:1px solid #ba9150;border-radius:6px;margin:10px 0}
+#allianceRows .fortressBanner bdi {font-size:22px;color:#ffdc94}
+main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fortressEditing :is(#rankButton,#accountButton,#findBase,#expeditions,#campaignButton,#raidLogButton){display:none!important}
+#fortressWorkshop{position:fixed;top:12px;left:12px;z-index:15;width:min(315px,44vw);padding:12px;color:#ffe1a0;background:#10241df5;border:1px solid #c9a661;border-radius:8px;max-height:60vh;overflow:auto}
+#fortressWorkshop summary{font:bold 16px Georgia;cursor:pointer}
+#fortressWorkshop p{font:13px/1.4 Arial;margin:7px 0}
+#fortressWorkshop :is(select,button){padding:6px;margin:2px;font-size:13px;background:#294637;color:#fff1c9;border:1px solid #a0844a;border-radius:4px}
+#fortressWorkshop button:hover{background:#496840}
