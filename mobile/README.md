@@ -34,3 +34,9 @@ The Android-only touch adapter uses the bundled game's existing pointer handlers
 The mobile-only layout is in interface.css and interface.js. Use the four-square Kingdom button for Alliance, Global rankings and Raid log. Swipe across the building tray to see more actions. Rotate and Cancel appear during placement. The campaign list, army planner, marketplace, settings and chat are sized for landscape screens. The keyboard may reduce the available height, so allow forms to scroll.
 
 Run npm run sync after editing these files. Changes to generated www or native public assets are overwritten during sync.
+
+## Android rendering and memory
+
+Run npm ci with development dependencies before npm run sync. The staging step uses sharp on the build machine to extract bundled textures and cap their longest edge at 1024 pixels. It also shares rig geometry across matching troops while preserving individual skeletons. If a new web bundle changes a rendering hook, review optimize.mjs before rebuilding.
+
+Fresh installs start on Medium. Low, Medium and High cap the main 3D buffer at 0.6, 1.1 and 2 million pixels respectively. The UI stays at native resolution. Main canvas MSAA is off and High uses a 2048 shadow map. Test a crowded village and expedition on hardware to assess frame pacing and memory pressure.

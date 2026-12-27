@@ -10,5 +10,8 @@
     "@capacitor/cli": "^7.6.11",
     "@capacitor/core": "^7.6.11"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "sharp": "^0.33.5"
+  }
 }

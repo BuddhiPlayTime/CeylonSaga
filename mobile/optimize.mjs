@@ -1,0 +1,83 @@
+import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import sharp from 'sharp';
+
+// Injected into the packaged game only. Keep individual poses and mixers.
+function mobileRig(data) {
+  const loader = new T.ObjectLoader();
+  const cache = mobileRig.meshes ??= new WeakMap();
+  const parse = loader.parseGeometries;
+  loader.parseGeometries = function(list, ...args) {
+    if (!list) return parse.call(this,list,...args);
+    if (!cache.has(list)) cache.set(list,parse.call(this,list,...args));
+    return cache.get(list);
+  };
+  return loader.parse(data);
+}
+
+function mobileSize(renderer,canvas) {
+  const [limit,budget] = ({
+    low:[.7,600000], medium:[1,1100000], high:[1.5,2000000]
+  })[canvas.dataset.quality || 'medium'];
+  const ratio = Math.min(devicePixelRatio,limit,Math.sqrt(budget / Math.max(1,innerWidth*innerHeight)));
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio);
+}
+
+function tuneGame(file) {
+  let js = readFileSync(file,'utf8');
+  // A new PC release may change the minifier output. Fail closed on drift.
+  function patch(from,to) {
+    if (!js.includes(from) || js.indexOf(from)!==js.lastIndexOf(from))
+      throw Error('Review Android rendering hook for '+from);
+    js=js.replace(from,()=>to);
+  }
+  patch('new T.ObjectLoader().parse(e.forestEnemy?', 'mobileRig(e.forestEnemy?');
+  patch('new T.WebGLRenderer({canvas,antialias:!0})','new T.WebGLRenderer({canvas,antialias:!1})');
+  patch('renderer.setSize(innerWidth,innerHeight,!1)','mobileSize(renderer,canvas)');
+  patch('renderer.setPixelRatio(Math.min(devicePixelRatio,[1.5,1,.7][t]))','canvas.dataset.quality=e');
+  patch('applyQuality(["low","medium"].includes(preference)?preference:"high")','applyQuality(["low","medium","high"].includes(preference)?preference:"medium")');
+  patch('sun.shadow.mapSize.set(4096,4096)','sun.shadow.mapSize.set(2048,2048)');
+  patch('?4096:1024;sun.shadow.mapSize','?2048:1024;sun.shadow.mapSize');
+  patch('function attachVillager(',mobileRig.toString()+'\n'+mobileSize.toString()+'\nfunction attachVillager(');
+  writeFileSync(file,js);
+}
+
+export async function optimizeMobile(out) {
+  const dist=join(out,'dist'), files=readdirSync(dist);
+  tuneGame(join(dist,files.find(f=>f.startsWith('game.'))));
+  mkdirSync(join(out,'textures'),{recursive:true});
+  const seen=new Map();
+  let before=0,after=0;
+  for(const name of files.filter(f=>f.startsWith('assets.'))) {
+    const file=join(dist,name), js=readFileSync(file,'utf8');
+    let start=0;
+    const parts=[];
+    for(const m of js.matchAll(/data:image\/(jpeg|png);base64,([\w+/=]+)/g)) {
+      const bytes=Buffer.from(m[2],'base64');
+      const hash=createHash('sha256').update(bytes).digest('hex');
+      if(!seen.has(hash)) {
+        const image=sharp(bytes);
+        const {width,height,format}=await image.metadata();
+        const url='textures/'+hash+'.'+format;
+        const resize=Math.max(width,height)>1024;
+        if(resize) {
+          image.resize(1024,1024,{fit:'inside'});
+          if(format==='jpeg') image.jpeg({quality:89,chromaSubsampling:'4:4:4'});
+          const info=await image.toFile(join(out,url));
+          after+=info.width*info.height;
+        } else {
+          writeFileSync(join(out,url),bytes);
+          after+=width*height;
+        }
+        before+=width*height;
+        seen.set(hash,url);
+      }
+      parts.push(js.slice(start,m.index),seen.get(hash));
+      start=m.index+m[0].length;
+    }
+    if(start) writeFileSync(file,parts.join('')+js.slice(start));
+  }
+  if(!seen.size) throw Error('Missing Android texture assets');
+  console.log(seen.size,'unique textures, pixels:',before,'->',after);
+}

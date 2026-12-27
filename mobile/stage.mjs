@@ -15,3 +15,5 @@ const page=html.replace('</head>','<link rel="stylesheet" href="touch.css"><link
   .replace('Left-click or drag to select \u00b7 Right-click to move \u00b7 Right-drag to pan','Tap to select or move \u00b7 Hold and drag to select a group \u00b7 Pinch to zoom');
 writeFileSync(join(out,'index.html'),page);
 
+import {optimizeMobile} from './optimize.mjs';
+await optimizeMobile(out);
