@@ -1,0 +1,10 @@
+{
+  "appId": "online.ceylonsaga.game",
+  "appName": "Ceylon Saga",
+  "webDir": "www",
+  "server": {
+    "hostname": "ceylonsaga.online",
+    "androidScheme": "https"
+  },
+  "backgroundColor": "#102a22"
+}
