@@ -1,3 +1,4 @@
+import {makeHouse} from './house.mjs';
 import {NodeIO} from '@gltf-transform/core';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -84,19 +85,21 @@ export async function optimizeBuildings(js,stats) {
   let start=0;
   for(const m of js.matchAll(pattern)){
     const [,name,sep,p,n,u,color,normal,rm]=m;
-    const xyz=decode(p);
+
     let model;
-    if(name==='royalPalaceAsset'){
+    if(name==='houseAsset'||name==='house2Asset'){
+      model=await makeHouse(name==='houseAsset'?1:2);
+    }else if(name==='royalPalaceAsset'){
       model=await mobilePalace();
       stats.palaceTriangles=Buffer.from(model.index,'base64').length/6;
     }else{
-      model=reduce(name,xyz,decode(n),decode(u));
+      model=reduce(name,decode(p),decode(n),decode(u));
       const limit=name.endsWith('Asset')||name==='Foundation'?768:256;
       model.color=await texture(color,limit);
       model.normal=await texture(normal,limit/2);
       model.rm=await texture(rm,128);
     }
-    stats.before+=xyz.length/9;
+    stats.before+=Buffer.byteLength(p,'base64')/36;
     stats.after+=Buffer.from(model.index,'base64').length/6;
     stats.parts++;
     parts.push(js.slice(start,m.index),name,sep,JSON.stringify(model));

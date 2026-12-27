@@ -55,6 +55,8 @@ function tuneGame(file) {
     patch(body,body.replace('new T.BufferGeometry;', 'new T.BufferGeometry;'+geo+
       '.setIndex(new T.BufferAttribute(new Uint16Array(Uint8Array.from(atob('+asset+'.index),ch=>ch.charCodeAt(0)).buffer),1));'));
   }
+  patch('const a=o(e.rm),s=new T.MeshStandardMaterial({map:r,normalMap:o(e.normal),roughnessMap:a,metalnessMap:a,metalness:1})',
+    'const s=new T.MeshLambertMaterial({map:r,vertexColors:true,side:T.DoubleSide})');
   // The Android GLB supplies a base color and scalar PBR properties, no extra maps.
   patch('const s=r(e.rm),i=new T.MeshStandardMaterial({map:a,normalMap:r(e.normal),roughnessMap:s,metalnessMap:s,metalness:1})',
     'const s=e.rm&&r(e.rm),i=new T.MeshStandardMaterial(e.palaceMaterial?{map:a,...e.palaceMaterial}:{map:a,normalMap:r(e.normal),roughnessMap:s,metalnessMap:s,metalness:1})');
