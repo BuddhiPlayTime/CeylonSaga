@@ -44,4 +44,4 @@ Android Settings > Performance profiler enables a session-only overlay. Counts a
 
 ## Android buildings
 
-buildings.mjs generates the ten building types and their seven distinct upgrade variants. Keep the numeric kind order aligned with the game. The model root and named ballista parts are used by upgrades, targeting and replay. Static surfaces use a shared vertex-color material. During staging, optimize.mjs substitutes the Android model factory and strips imported building payloads while preserving release script URLs and the wolf data. Review the staging guards when refreshing the web bundles.
+The Android staging step derives indexed meshes for all 17 building variants from the release assets. It simplifies each mesh with UVs and normals as attributes, resizes the original color, normal and material maps, and retains the game factories for placement, upgrades, portraits and animation. The ballista retains separate moving parts. Review the loader guards and part count in optimize.mjs when updating the release bundle. Meshoptimizer runs during packaging only.

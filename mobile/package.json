@@ -12,6 +12,7 @@
   },
   "private": true,
   "devDependencies": {
+    "meshoptimizer": "^1.3.0",
     "sharp": "^0.33.5"
   }
 }
