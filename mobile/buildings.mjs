@@ -1,3 +1,6 @@
+import {NodeIO} from '@gltf-transform/core';
+import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {MeshoptSimplifier as simplify} from 'meshoptimizer';
 import sharp from 'sharp';
 
@@ -39,6 +42,40 @@ async function texture(src,limit) {
   return 'data:image/jpeg;base64,'+result.toString('base64');
 }
 
+// Prefer the artist's workspace copy. A standalone Android checkout carries the same GLB.
+async function mobilePalace(){
+  const path='Mobile_Source/Buildings/RoyalPalace.glb';
+  const source=new URL('../../'+path,import.meta.url);
+  const file=existsSync(source)?source:new URL(path,import.meta.url);
+  const doc=await new NodeIO().read(fileURLToPath(file));
+  const nodes=doc.getRoot().listNodes().filter(n=>n.getMesh());
+  const parts=nodes[0]?.getMesh().listPrimitives();
+  if(nodes.length!==1||parts.length!==1||nodes[0].getWorldMatrix().some((v,i)=>v!==(i%5===0?1:0)))
+    throw Error('Expected one untransformed mobile palace mesh');
+  const mesh=parts[0], material=mesh.getMaterial();
+  const texture=material.getBaseColorTexture();
+  const position=mesh.getAttribute('POSITION').getArray();
+  const normal=mesh.getAttribute('NORMAL').getArray();
+  const uv=mesh.getAttribute('TEXCOORD_0').getArray();
+  const indices=mesh.getIndices().getArray();
+  if(!(indices instanceof Uint16Array)||!(position instanceof Float32Array)||
+     !(uv instanceof Float32Array)||!(normal instanceof Float32Array)||mesh.getMode()!==4)
+    throw Error('Unexpected palace vertex format');
+  // Match the original width, ground the base and convert glTF UVs for TextureLoader.
+  const [x,y,z]=mesh.getAttribute('POSITION').getMin([]);
+  const [right,,back]=mesh.getAttribute('POSITION').getMax([]);
+  const scale=13.6/(right-x);
+  for(let i=0;i<position.length;i+=3){
+    position[i]=(position[i]-(x+right)/2)*scale;
+    position[i+1]=(position[i+1]-y)*scale;
+    position[i+2]=(position[i+2]-(z+back)/2)*scale;
+  }
+  for(let i=1;i<uv.length;i+=2)uv[i]=1-uv[i];
+  return {attrs:{position:encode(position),normal:encode(normal),uv:encode(uv)},index:encode(indices),
+    color:'data:'+texture.getMimeType()+';base64,'+Buffer.from(texture.getImage()).toString('base64'),
+    palaceMaterial:{roughness:material.getRoughnessFactor(),metalness:material.getMetallicFactor(),side:material.getDoubleSided()?2:0}};
+}
+
 export async function optimizeBuildings(js,stats) {
   if(!js.includes('attrs:{position:'))return js;
   await simplify.ready;
@@ -48,11 +85,17 @@ export async function optimizeBuildings(js,stats) {
   for(const m of js.matchAll(pattern)){
     const [,name,sep,p,n,u,color,normal,rm]=m;
     const xyz=decode(p);
-    const model=reduce(name,xyz,decode(n),decode(u));
-    const limit=name==='royalPalaceAsset'?1024:name.endsWith('Asset')||name==='Foundation'?768:256;
-    model.color=await texture(color,limit);
-    model.normal=await texture(normal,limit/2);
-    model.rm=await texture(rm,128);
+    let model;
+    if(name==='royalPalaceAsset'){
+      model=await mobilePalace();
+      stats.palaceTriangles=Buffer.from(model.index,'base64').length/6;
+    }else{
+      model=reduce(name,xyz,decode(n),decode(u));
+      const limit=name.endsWith('Asset')||name==='Foundation'?768:256;
+      model.color=await texture(color,limit);
+      model.normal=await texture(normal,limit/2);
+      model.rm=await texture(rm,128);
+    }
     stats.before+=xyz.length/9;
     stats.after+=Buffer.from(model.index,'base64').length/6;
     stats.parts++;

@@ -55,6 +55,9 @@ function tuneGame(file) {
     patch(body,body.replace('new T.BufferGeometry;', 'new T.BufferGeometry;'+geo+
       '.setIndex(new T.BufferAttribute(new Uint16Array(Uint8Array.from(atob('+asset+'.index),ch=>ch.charCodeAt(0)).buffer),1));'));
   }
+  // The Android GLB supplies a base color and scalar PBR properties, no extra maps.
+  patch('const s=r(e.rm),i=new T.MeshStandardMaterial({map:a,normalMap:r(e.normal),roughnessMap:s,metalnessMap:s,metalness:1})',
+    'const s=e.rm&&r(e.rm),i=new T.MeshStandardMaterial(e.palaceMaterial?{map:a,...e.palaceMaterial}:{map:a,normalMap:r(e.normal),roughnessMap:s,metalnessMap:s,metalness:1})');
   writeFileSync(file,js);
 }
 
@@ -96,7 +99,7 @@ export async function optimizeMobile(out) {
     if(start) writeFileSync(file,parts.join('')+js.slice(start));
   }
   checkUnits(units);
-  if(stats.parts!==35)throw Error('Review building part count: '+stats.parts);
+  if(!stats.palaceTriangles||stats.parts!==35)throw Error('Review building part count: '+stats.parts);
   console.log('Building triangles',stats);
   if(!seen.size) throw Error('Missing Android texture assets');
   console.log(seen.size,'unique textures, pixels:',before,'->',after);
