@@ -27,7 +27,7 @@ function mobileSize(renderer,canvas) {
   renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio);
 }
 
-function tuneGame(file, useMobileModels=true) {
+function tuneGame(file) {
   let js = readFileSync(file,'utf8');
   // A new PC release may change the minifier output. Fail closed on drift.
   function patch(from,to) {
@@ -44,7 +44,6 @@ function tuneGame(file, useMobileModels=true) {
   patch('sun.shadow.mapSize.set(4096,4096)','sun.shadow.mapSize.set(2048,2048)');
   patch('?4096:1024;sun.shadow.mapSize','?2048:1024;sun.shadow.mapSize');
   patch('function attachVillager(',profileMobile.toString()+'\n'+mobileRig.toString()+'\n'+mobileSize.toString()+'\nfunction attachVillager(');
-  if(!useMobileModels) return writeFileSync(file,js);
   // The five original factories retain their transforms, textures and animation pivots.
   for(const fn of ['createHouse','createGranary','createLumberCamp','createWatchtower','texturedBuilding']){
     const start=js.indexOf('function '+fn+'(');
@@ -78,9 +77,7 @@ function tuneGame(file, useMobileModels=true) {
 
 export async function optimizeMobile(out) {
   const dist=join(out,'dist'), files=readdirSync(dist);
-  const game=files.find(f=>f.startsWith('game.'));
-  tuneGame(join(out,'pc',game),false);
-  tuneGame(join(dist,game));
+  tuneGame(join(dist,files.find(f=>f.startsWith('game.'))));
   mkdirSync(join(out,'textures'),{recursive:true});
   const seen=new Map(),units={};
   const stats={before:0,after:0,parts:0};
