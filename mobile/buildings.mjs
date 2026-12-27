@@ -1,3 +1,4 @@
+import {makeBarrack} from './barrack.mjs';
 import {makeStable} from './stable.mjs';
 import {makeHouse} from './house.mjs';
 import {NodeIO} from '@gltf-transform/core';
@@ -90,6 +91,8 @@ export async function optimizeBuildings(js,stats) {
     let model;
     if(name==='houseAsset'||name==='house2Asset'){
       model=await makeHouse(name==='houseAsset'?1:2);
+    }else if(name==='barrackAsset'||name==='barrack2Asset'){
+      model=await makeBarrack(name==='barrackAsset'?1:2);
     }else if(name==='stableAsset'||name==='stable2Asset'){
       model=await makeStable(name==='stableAsset'?1:2);
     }else if(name==='royalPalaceAsset'){
