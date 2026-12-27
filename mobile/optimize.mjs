@@ -63,6 +63,10 @@ function tuneGame(file) {
     'const a=new T.MeshLambertMaterial({map:o,vertexColors:true,side:T.DoubleSide})');
   patch('const r=n(granaryAsset.rm),a=new T.MeshStandardMaterial({map:o,normalMap:n(granaryAsset.normal),roughnessMap:r,metalnessMap:r,metalness:1})',
     'const a=new T.MeshLambertMaterial({map:o,vertexColors:true,side:T.DoubleSide})');
+  patch('const r=n(lumberCampAsset.rm),a=new T.MeshStandardMaterial({map:o,normalMap:n(lumberCampAsset.normal),roughnessMap:r,metalnessMap:r,metalness:1})',
+    'const a=new T.MeshLambertMaterial({map:o,vertexColors:true,side:T.DoubleSide})');
+  patch('s.name="LumberCamp_Lvl1",s.rotation.y=Math.PI/3,','s.name="LumberCamp_Lvl1",');
+  patch('n.rotation.y=models[3].children[0].rotation.y-Math.PI/3,upgradedCamp=', 'upgradedCamp=');
   patch('n.rotation.y+=Math.PI/2,upgradedGranary=', 'upgradedGranary=');
   // The Android GLB supplies a base color and scalar PBR properties, no extra maps.
   patch('const s=r(e.rm),i=new T.MeshStandardMaterial({map:a,normalMap:r(e.normal),roughnessMap:s,metalnessMap:s,metalness:1})',

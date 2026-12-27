@@ -1,3 +1,4 @@
+import {strawRoof} from './thatch.mjs';
 import {workshop,random} from './workshop.mjs';
 
 // The gable faces +Z and the loading porch opens to +X at both levels.
@@ -41,24 +42,7 @@ export async function makeGranary(level){
   box(cx,1.066,1.63,1.15,.105,.34,trim);
   for(let i=-5;i<=5;i++)bar([cx+i*.124,1.83,1.5],[cx+i*.124,1.59,1.96+rand()*.05],.122,trim);
 
-  // Overlapping rows with split straw tips and darker roots.
-  function thatch(x,y,width,drop,z0,z1,rows){
-    const n=Math.ceil((z1-z0)*9);
-    const pt=(t,i,h=0)=>[x+width*t,y-drop*t+.11*t*t+h,z0+(z1-z0)*i/n];
-    for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
-      const u=j/rows,v=(j+1)/rows,light=.85+rand()*.45;
-      const a=pt(u,i),b=pt(u,i+1),c=pt(v,i+1,.077),d=pt(v,i,.077);
-      const quad=[a,b,c,d];
-      if(width<0)quad.reverse();
-      face(quad,rich?0xff9635:0xffaf37,light,width<0?[1,1,.65,.65]:[.65,.65,1,1]);
-      face([d,c,pt(v,i+1,-.02),pt(v,i,-.02)],0xb3541c);
-      const mid=pt(v,i+.52,.072);
-      for(const [p,q,k] of [[d,mid,.21],[mid,c,.76]]){
-        const tip=pt(v+(.045+rand()*.093)/Math.abs(width),i+k,.033);
-        face(width>0?[p,q,tip]:[q,p,tip],0xffb449,light);
-      }
-    }
-  }
+  const thatch=strawRoof(face,rand,rich);
   for(const s of [-1,1]){
     thatch(cx,top,s*1.99,1.7,-2.01,1.97,rich?6:5);
     bar([cx,top-.18,1.73],[cx+s*1.84,top-1.65,1.73],.14,wood);
