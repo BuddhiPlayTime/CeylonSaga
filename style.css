@@ -1283,3 +1283,10 @@ main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fort
   #bridgeChoices svg {width:23px;height:23px}
   #bridgeChoices:not([hidden]) ~ #siegeHint {margin:5px 0}
 }
+
+.bridgeRoster {display:grid;gap:4px;margin:10px 0}
+.bridgeRoster>span {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:#081e19a6;border:1px solid #cfa65950;border-radius:6px;color:#ffdfa0}
+.bridgeRoster bdi {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff1cf}
+.bridgeRoster>span>span {flex-shrink:0}
+.bridgeRoster .confirmed {color:#bcdf86;border-color:#94c56d55}
+#siegePanel:has(.bridgeRoster) #deployArmy {background:#254736;color:#c8ee9c;border-color:#719363;opacity:1;cursor:default}
