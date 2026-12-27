@@ -3,7 +3,7 @@ import {strawRoof} from './thatch.mjs';
 
 export async function makeQuarry(level){
   const rich=level===2,rand=random(905+level);
-  // Work in displayed units, retaining the game's scale and level two yaw.
+  // Work in displayed units, retaining the game's scale.
   const {face,box,beam,lathe,finish}=workshop(rand,1/1.44);
   const wood=0xc1642b,light=0xf28d3b,bark=0x84401f,iron=0x564941,
     rope=0xffbc55,stone=0xc09b91,cut=0xe1bdb0;

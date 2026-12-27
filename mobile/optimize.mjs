@@ -57,6 +57,7 @@ function tuneGame(file) {
   }
   patch('const a=o(e.rm),s=new T.MeshStandardMaterial({map:r,normalMap:o(e.normal),roughnessMap:a,metalnessMap:a,metalness:1})',
     'const s=new T.MeshLambertMaterial({map:r,vertexColors:true,side:T.DoubleSide})');
+  patch('return e===2&&(t.rotation.y+=Math.PI/30),t.scale.multiplyScalar(1.44),t}', 'return t.scale.multiplyScalar(1.44),t}');
   patch('models[stableKind].rotation.y+=12*Math.PI/180,','');
   patch('n.rotation.y+=Math.PI/2,upgradedBarrack=', 'upgradedBarrack=');
   patch('const r=n(watchtowerAsset.rm),a=new T.MeshStandardMaterial({map:o,normalMap:n(watchtowerAsset.normal),roughnessMap:r,metalnessMap:r,metalness:1})',
