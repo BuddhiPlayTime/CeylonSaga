@@ -809,35 +809,35 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
   width:min(910px,95vw);background:radial-gradient(ellipse at top,#294c39,#10271e 75%);
   padding:clamp(16px,2.5vw,32px);box-shadow:inset 0 0 0 5px #11281e,inset 0 0 0 6px #b697534d,0 24px 80px #000a}
 #journey:has(#expeditionParty:not([hidden])) h2{font-size:clamp(28px,3vw,38px)}
-#partyRows{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-#partyRows>div{display:grid;justify-items:center;align-content:start;gap:12px;padding:15px 5px;
+:is(#partyRows,#coopRows){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+:is(#partyRows,#coopRows)>div{display:grid;justify-items:center;align-content:start;gap:12px;padding:15px 5px;
   background:linear-gradient(#213d30,#0e211a);border:1px solid #756944;border-radius:9px}
-#partyRows .enlisted{border-color:#ffd278;background:linear-gradient(#446044,#152e22);box-shadow:inset 0 0 18px #d3a43720}
-#partyRows .partyPortrait{display:block;position:static;width:min(86%,148px);height:auto;aspect-ratio:11/12;
+:is(#partyRows,#coopRows) .enlisted{border-color:#ffd278;background:linear-gradient(#446044,#152e22);box-shadow:inset 0 0 18px #d3a43720}
+:is(#partyRows,#coopRows) .partyPortrait{display:block;position:static;width:min(86%,148px);height:auto;aspect-ratio:11/12;
   border-radius:50% 50% 8px 8px;border:1px solid #cba45e;box-shadow:0 0 0 3px #0d211b,0 0 0 4px #af93554d;
   background:radial-gradient(ellipse at 50% 75%,#bca267,#51482f 52%,#15281e 94%);pointer-events:none}
-#partyRows label{color:#ffe4a8;font:bold clamp(16px,1.45vw,20px) Georgia}
-#partyRows small{display:block;margin-top:5px;color:#c1d7b2;font:13px Arial,sans-serif}
+:is(#partyRows,#coopRows) label{color:#ffe4a8;font:bold clamp(16px,1.45vw,20px) Georgia}
+:is(#partyRows,#coopRows) small{display:block;margin-top:5px;color:#c1d7b2;font:13px Arial,sans-serif}
 .partySteps,.partySummary{display:flex;gap:6px;align-items:center}
 .partySummary{margin:18px 0;gap:10px}
 .partyCapacity{flex:1;min-width:0;text-align:left;color:#ffdf98;margin-right:12px}
 #partyMeter{display:block;width:100%;height:8px;margin-top:7px;accent-color:#edc372;border:none;border-radius:6px;overflow:hidden;background:#071811}
 #partyMeter::-webkit-progress-bar{background:#071811}
 #partyMeter::-webkit-progress-value{background:linear-gradient(90deg,#b88639,#ffe198)}
-#partyRows input{width:2.5em;height:36px;text-align:center;appearance:textfield;border:1px solid #998354;background:#091b14;color:#fff3cf;border-radius:5px;font:bold 18px Georgia}
-#partyRows input::-webkit-inner-spin-button,#partyRows input::-webkit-outer-spin-button{appearance:none;margin:0}
-#partyRows button{width:34px;height:36px;padding:0;font-size:21px;color:#ffdf96}
-#partyRows [data-empty] .partyPortrait{filter:grayscale(.9);opacity:.55}
+:is(#partyRows,#coopRows) input{width:2.5em;height:36px;text-align:center;appearance:textfield;border:1px solid #998354;background:#091b14;color:#fff3cf;border-radius:5px;font:bold 18px Georgia}
+:is(#partyRows,#coopRows) input::-webkit-inner-spin-button,:is(#partyRows,#coopRows) input::-webkit-outer-spin-button{appearance:none;margin:0}
+:is(#partyRows,#coopRows) button{width:34px;height:36px;padding:0;font-size:21px;color:#ffdf96}
+:is(#partyRows,#coopRows) [data-empty] .partyPortrait{filter:grayscale(.9);opacity:.55}
 #journey #departJourney{width:100%;padding:12px;background:linear-gradient(#ffdf97,#d8a34c);color:#17291d;border-color:#fbd487;font:bold 18px Georgia}
 #journey #departJourney:enabled:hover{filter:brightness(1.1)}
 @media(max-width:740px){
-  #partyRows{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  #partyRows .partyPortrait{width:min(65%,100px)}
-  #partyRows>div{padding:10px 2px;gap:8px}
+  :is(#partyRows,#coopRows){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  :is(#partyRows,#coopRows) .partyPortrait{width:min(65%,100px)}
+  :is(#partyRows,#coopRows)>div{padding:10px 2px;gap:8px}
   .partySteps{gap:3px}
   .partyCapacity{margin-right:0;font-size:14px}
 }
-@media(max-width:360px){#partyRows button{width:28px}#partyRows input{width:2em}}
+@media(max-width:360px){:is(#partyRows,#coopRows) button{width:28px}:is(#partyRows,#coopRows) input{width:2em}}
 @media(max-width:400px){#journey{padding:16px}.partySummary button{padding:6px}}
 
 #build .buildCount {position:absolute;right:4px;top:4px;padding:2px 4px;border-radius:4px;background:#102219e6;font:bold 12px Georgia,serif;color:#ffe099}
@@ -1130,3 +1130,27 @@ main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fort
 #fortressWorkshop p{font:13px/1.4 Arial;margin:7px 0}
 #fortressWorkshop :is(select,button){padding:6px;margin:2px;font-size:13px;background:#294637;color:#fff1c9;border:1px solid #a0844a;border-radius:4px}
 #fortressWorkshop button:hover{background:#496840}
+#allianceButton.coopInvite:before,#allianceBoard.coopInvite nav button:nth-child(3):after {
+ content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#ffbc39;box-shadow:0 0 9px #ffae34;border:1px solid #fff1bb
+}
+#allianceButton.coopInvite:before {position:absolute;right:-4px;top:-4px}
+#allianceRows[data-tab=Coop] {padding:6px 1px}
+.coopControls,.coopSeats,.coopSeat {display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.coopControls {margin:4px 0 8px}
+.coopControls select {padding:7px;background:#14291f;border:1px solid #ab9055;color:#ffe3a0;border-radius:5px;max-width:50%}
+.coopSeat {flex:1;min-width:min(265px,100%);padding:9px;background:#10261d;border:1px solid #84744d;border-radius:7px;text-align:left}
+.coopSeats {margin-bottom:10px}
+.coopSeat.ready {border-color:#a1ce76}
+.coopSeat.ready strong {color:#bfea93}
+.coopSeat div {flex:1;min-width:80px;overflow-wrap:anywhere}
+.coopSeat span {display:block;color:#c9d8b5;font:13px Arial}
+.coopSeat .royalPortrait {position:static;width:38px;height:38px}
+.coopSeat strong,.coopControls strong {color:#ffce7f}
+.coopBreakdown {width:100%}
+#coopRows>div {gap:6px;padding:8px 2px}
+#coopRows .partyPortrait {width:min(78%,88px)}
+#coopRows label {font-size:15px}
+#coopRows small {letter-spacing:normal;margin-top:2px}
+#coopRows {margin-bottom:9px}
+#allianceBoard:has([data-tab=Coop]) header {min-height:66px;padding-block:4px}
+#allianceBoard:has([data-tab=Coop]) h2 {font-size:24px}
