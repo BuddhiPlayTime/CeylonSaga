@@ -5,8 +5,8 @@ import {workshop,random,mix} from './workshop.mjs';
 export async function makeStable(level){
   const rich=level===2,rand=random(732+level);
   const {face,box,beam,lathe,finish}=workshop(rand);
-  const teak=0xb8632c,bark=0x69321f,light=0xe89143,gold=0xffc054,iron=0x483637;
-  const red=0xa12320,stone=0xa48361,hay=0xf3b338;
+  const teak=0xdb7b40,bark=0x884123,light=0xf59f56,gold=0xffc86a,iron=0x635550;
+  const red=0xa12320,stone=0x97877b,hay=0xffbc38;
   const peak=rich?5.05:4.68, eaves=3.04;
   const tau=2*Math.PI;
   function pole(a,b,r,c){beam(a,b,r,r,c)}
@@ -23,7 +23,7 @@ export async function makeStable(level){
       const [x,z]=ring(j,40);
       return [4.86*f(x),.022,4.72*f(z)];
     }
-    face([[0,.033,.15],rim(i),rim(i+1)],0xb78349,1,[.95,.53,.53]);
+    face([[0,.033,.15],rim(i),rim(i+1)],0x998652,1,[.98,.74,.74]);
   }
   box(0,.12,-2,8.96,.24,4.5,stone);
   box(0,.27,-2,8.82,.15,4.38,bark);
@@ -104,7 +104,7 @@ export async function makeStable(level){
   }
   for(const i of [-1,0,1]){
     const x=i*2.8;
-    horse(x,[0xa24a22,0xecd1a3,0x613326][i+1],[0x44201b,0xae7540,0x24191a][i+1],-i*.27,i!==0);
+    horse(x,[0xbb622d,0xc8793e,0x995329][i+1],[0x59311d,0x753d21,0x472419][i+1],-i*.27,true);
     for(const s of [-1,1]){
       box(x+s*1.19,1.04,.289,.084,1.03,.075,bark);
       for(const y of [.64,1.43])stud(x+s*1.19,y,.348,.055);
@@ -116,6 +116,8 @@ export async function makeStable(level){
       box(x+s*1.11,1.51,.33,.21,.087,.06,iron);
     }
   }
+  // Both imported tiers use straw, with deeper honey shadows on the upper tier.
+  const straw=rich?[0xffbb56,0xf59e3f]:[0xffc451,0xffae37];
   // The main roof is layered in courses with lifted tips and a darker cut edge.
   function roof(w,d,z,y,h,rows,cols,tiled){
     for(const side of [-1,1]){
@@ -130,11 +132,11 @@ export async function makeStable(level){
         const span=2*w/cols,x=-w+(j+.5)*span;
         const a=r/rows,b=(r+1)/rows+(tiled?.03:.019+rand()*.061);
         const crest=p(x,a,.022),end=p(x,b,tiled?.188:.22+rand()*.06);
-        const tint=tiled?(rand()<.28?0xea6727:0xcc451f):(rand()<.3?0xffbb49:0xe79b36);
-        const brightness=.81+rand()*.39;
+        const tint=rand()<.32?straw[0]:straw[1];
+        const brightness=(rich?.98:1.15)+rand()*.31;
         for(const s of [-1,1]){
           const q=p(x+s*span*.54,b-(tiled?.004:.047),tiled?.104:.147);
-          face([p(x+s*span*.54,a,.002),crest,end,q],tint,brightness,[.51,.72,1.18,.82],.078);
+          face([p(x+s*span*.54,a,.002),crest,end,q],tint,brightness,[.55,.76,1.26,.94],.078);
           if(!tiled&&side===1){
             const f=.35+rand()*.4;
             const root=mix(crest,p(x+s*span*.54,a,.04),f);
@@ -151,7 +153,7 @@ export async function makeStable(level){
     // Rounded clay ridge caps and bound ridge pole.
     const ridge=(x,i,r)=>[x,y+h+.125+r*Math.sin(tau*i/8),z+r*Math.cos(tau*i/8)];
     for(let i=0;i<8;i++)face([ridge(-w-.14,i,.165),ridge(w+.14,i,.165),
-      ridge(w+.14,i+1,.165),ridge(-w-.14,i+1,.165)],tiled?red:teak);
+      ridge(w+.14,i+1,.165),ridge(-w-.14,i+1,.165)],tiled?light:teak);
     for(const s of [-1,1]){
       pole([s*w,y+h+.12,z],[s*(w+.29),y+h+.47,z],.15,tiled?gold:light);
       pole([s*(w+.29),y+h+.47,z],[s*(w+.32),y+h+.68,z],.092,tiled?gold:light);
@@ -174,12 +176,12 @@ export async function makeStable(level){
   // A projecting carved gable gives the upgraded roof a distinct skyline.
   if(rich){
     const apex=[0,5.49,.88];
-    face([[-1.69,3.59,.88],[1.69,3.59,.88],apex],0x87251b);
+    face([[-1.69,3.59,.88],[1.69,3.59,.88],apex],0xad5e2f);
     for(const s of [-1,1]){
       const tip=[s*1.74,3.55,.88];
       for(let j=0;j<6;j++){
         const a=mix(apex,tip,j/6),b=mix(apex,tip,(j+1)/6);
-        face([a,b,[b[0],b[1],-1.25],[a[0],a[1],-1.25]],j%2?0xcc401d:0xe66022,1,[1.2,.86,.61,.94]);
+        face([a,b,[b[0],b[1],-1.25],[a[0],a[1],-1.25]],j%2?straw[1]:straw[0],1,[1.2,.86,.61,.94]);
         pole([b[0],b[1]+.047,.91],[b[0],b[1]+.047,-1.25],.075,light);
       }
       pole(apex,tip,.15,gold);
@@ -240,7 +242,7 @@ export async function makeStable(level){
   for(let i=0;i<16;i++){
     const x=(i%3-1)*.72+scatter()*.16-.08,z=.84+Math.floor(i/3)*.67;
     const r=.21+scatter()*.14;
-    lathe(x,z,[[.028,r],[.076,r*.88],[.092,.01]],i%3?0xc19059:0xd2a96e,6);
+    lathe(x,z,[[.028,r],[.076,r*.88],[.092,.01]],i%3?0xaf9380:0xbba28b,6);
   }
   for(let i=0;i<75;i++){
     const x=-3.98+scatter()*6.71,z=.45+scatter()*3.11;
@@ -248,7 +250,7 @@ export async function makeStable(level){
   }
   // Water trough, feed barrels and bound sheaves.
   box(3.41,.41,2.06,.97,.74,2.21,bark);
-  box(3.41,.78,2.06,.84,.035,2.04,0x46a8ac);
+  box(3.41,.78,2.06,.84,.035,2.04,0x75aaa7);
   for(const s of [-1,1]){
     box(3.41+s*.463,.8,2.06,.123,.16,2.27,light);
     box(3.41,.8,2.06+s*1.074,.95,.16,.127,light);
