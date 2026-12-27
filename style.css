@@ -1290,3 +1290,7 @@ main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fort
 .bridgeRoster>span>span {flex-shrink:0}
 .bridgeRoster .confirmed {color:#bcdf86;border-color:#94c56d55}
 #siegePanel:has(.bridgeRoster) #deployArmy {background:#254736;color:#c8ee9c;border-color:#719363;opacity:1;cursor:default}
+
+.bridgePlayers:not([hidden]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-bottom:6px}
+.bridgePlayers bdi {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#081e19cc;border-radius:5px;font:bold 13px/21px Arial;padding:0 4px;margin-top:3px}
+.bridgePlayers:not([hidden]) + #bridgeChoices:not([hidden]) {border:0;padding-top:0}
