@@ -1,3 +1,21 @@
+/* Fit HUD panels to a 1600 x 900 layout. Use CSS pixels so system DPI
+   scaling counts once. The map and screen-space overlays stay native. */
+@property --ui-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+:root { --ui-scale:1 }
+@supports (zoom:1) and (width:calc(1px * tan(atan2(1px, 1px)))) {
+  :root {
+    --ui-scale:clamp(1, min(tan(atan2(100vw,1600px)), tan(atan2(100vh,900px))), 3);
+  }
+}
+main > :not(canvas,#story,#selectionBox,#guideArrow),
+#story > :not(canvas), #dailyRewards, #loginCard, .legalArticle,
+body > :is(#developerStats,#fortressWorkshop) { zoom:var(--ui-scale) }
+#guideArrow {scale:var(--ui-scale)}
+
 * { box-sizing: border-box; }
 html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 body { background: #17261d; color: #f5eed7; font-family: Georgia, serif; }
@@ -101,7 +119,7 @@ canvas.building { cursor:crosshair; }
   #stock strong {font-size:clamp(12px,3vw,16px)}
   .choices button {padding:7px; font-size:14px}
 }
-#buildingPanel {position:absolute;left:2%;bottom:16px;max-width:96vw;padding:10px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
+#buildingPanel {position:absolute;left:2%;bottom:16px;max-width:96%;padding:10px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
 #buildingPanel:not([hidden]) {display:flex;align-items:center;gap:18px;flex-wrap:nowrap;overflow-x:auto;width:max-content;scrollbar-color:#ba995a #102019}
 #buildingPanel > * {flex:none}
 #buildingPortrait {width:110px;height:120px;cursor:default;border:1px solid #bc995d;border-radius:7px;background:radial-gradient(#888759,#263d32)}
@@ -118,7 +136,7 @@ canvas.building { cursor:crosshair; }
 #demolish[hidden] {display:none}
 #closeBuilding {font-size:22px}
 #buildingInfo {line-height:1.6}
-#fortPanel:not([hidden]){position:absolute;bottom:16px;left:2%;display:flex;align-items:center;gap:clamp(6px,1vw,16px);max-width:96vw;padding:10px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
+#fortPanel:not([hidden]){position:absolute;bottom:16px;left:2%;display:flex;align-items:center;gap:clamp(6px,1vw,16px);max-width:96%;padding:10px;background:#14281ffa;border:1px solid #cfaf70;border-radius:12px;box-shadow:0 5px 20px #0006}
 #fortPortrait{width:clamp(64px,10vw,110px);height:auto;cursor:default;border:1px solid #bc995d;border-radius:7px;background:radial-gradient(#888759,#263d32)}
 #fortName{font:bold 19px Georgia;color:#ffdf99}
 #fortHealth,#fortStatus{margin-top:6px;font:13px Arial;color:#ede3c9}
@@ -196,7 +214,7 @@ main.storyMode #fpsDisplay:not([hidden]) {display:block!important}
 #loginGate[hidden],main[hidden]{display:none}
 .lankaTitle {align-self:flex-end;text-align:center;margin-bottom:3vh;color:#ffd78b}
 .lankaTitle h1 {
-  font: bold clamp(32px,4.65vw,96px)/1.1 Georgia,serif;
+  font: bold clamp(32px,4.65vw,calc(96px * var(--ui-scale)))/1.1 Georgia,serif;
   letter-spacing:.025em;white-space:nowrap;
   color:#ffdf96;background:linear-gradient(#fff9dc 15%,#ffd980 55%,#ce872f 90%);
   background-clip:text;-webkit-text-fill-color:transparent;
@@ -217,7 +235,7 @@ main.storyMode #fpsDisplay:not([hidden]) {display:block!important}
 .legalLinks{display:flex;justify-content:center;gap:8px;margin-top:17px;font:12px Arial,sans-serif;color:#d3bf91}
 .legalLinks a,.legalBack{color:#f0ce83}
 .legalLinks a:hover,.legalBack:hover{text-decoration:underline}
-.legalPage{min-height:100vh;padding:34px 18px;background:linear-gradient(135deg,#0a201b,#142c25 55%,#301d13);color:#f6edda}
+.legalPage{min-height:100vh;overflow-y:auto;padding:34px 18px;background:linear-gradient(135deg,#0a201b,#142c25 55%,#301d13);color:#f6edda}
 .legalArticle{max-width:800px;margin:0 auto;padding:clamp(22px,5vw,50px);border:1px solid #bd9e61;border-radius:10px;background:#10251fee;box-shadow:0 20px 60px #0008}
 .legalArticle h1{font:clamp(34px,6vw,52px) Georgia,serif;color:#ffda92;margin:13px 0 9px}
 .legalArticle h2{font:23px Georgia,serif;color:#edca83;margin:30px 0 8px}
@@ -259,8 +277,30 @@ main.storyMode #fpsDisplay:not([hidden]) {display:block!important}
   #loginCard label {margin:9px 0}
 }
 
+@media(max-width:880px) and (max-height:820px) {
+  #loginGate {padding-top:clamp(16px,100dvh - 580px,30vw)}
+  #loginCard {padding:14px 18px}
+  #loginCard label,#loginCard #googleLogin,.legalLinks {margin:8px 0}
+  #loginCard .lotus {width:42px}
+  #loginCard input,#loginCard button {padding:9px}
+}
+
+/* Keep sign-in accessible in short landscape windows. */
+@media (min-width:600px) and (max-height:610px) and (min-aspect-ratio:3/2) {
+  #loginGate {display:flex;padding:10px 3vw;background:#081b18;gap:2vw}
+  #loginGate::before {display:block}
+  .lankaTitle {margin:auto;align-self:center}
+  .lankaTitle h1 {font-size:4.5vw}
+  #loginCard {width:min(365px,49vw);margin:auto 0;padding:12px 18px;max-height:calc(100dvh - 20px);overflow:auto}
+  #loginCard .lotus {display:none}
+  #entryTitle {margin:0 0 6px;font-size:24px}
+  #loginCard label,#loginCard #googleLogin,.legalLinks {margin:6px 0}
+  #loginCard input,#loginCard button,#loginCard #signUpButton {padding:7px}
+  #loginCard button {margin:0}
+}
+
 #findBase,#scoutBar,#scoutNotice {position:absolute;bottom:18px;right:2%;background:#14281ff5;color:#ffe1a0;border:1px solid #cfaf70;border-radius:10px;box-shadow:0 4px 16px #0005}
-#scoutBar:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px;padding:12px;max-width:96vw}
+#scoutBar:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px;padding:12px;max-width:96%}
 
 #accountName {display:block;font-size:18px;color:#fff0cc;overflow-wrap:anywhere;margin-bottom:4px}
 #nameForm[hidden] {display:none}
@@ -297,7 +337,7 @@ main:is(.scouting,.raiding,.storyMode,.briefing) #raidInbox {display:none}
 
 #raidHistory b {color:#b1e082}
 #raidHistory b.lost {color:#ff9884}
-#scoutNotice {bottom:138px;max-width:96vw;padding:10px;pointer-events:none}
+#scoutNotice {bottom:138px;max-width:96%;padding:10px;pointer-events:none}
 #scoutNotice:empty,main.scouting #stock,main.scouting #findBase {display:none}
 #nextBase:disabled,#findBase:disabled {opacity:.65;cursor:wait}
 main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #findBase {bottom:auto;top:204px}
@@ -384,7 +424,7 @@ main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);
 #speech {
   position:absolute;
   inset:0;
-  --figure:min(48.4vw,68.2vh);
+  --figure:calc(min(48.4vw,68.2vh) / var(--ui-scale));
   background:linear-gradient(90deg,#232121 0%,#19161299 23%,transparent 64%),linear-gradient(transparent 50%,#060e0dd9);
 }
 
@@ -406,7 +446,7 @@ main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);
   position:absolute;
   bottom:3%;
   left:calc(var(--figure)*.84);
-  width:min(900px,68vw);
+  width:min(900px,68vw / var(--ui-scale),96vw / var(--ui-scale) - var(--figure)*.84);
   padding:clamp(11px,1.3vw,19px) clamp(20px,2.2vw,34px);
   text-align:left;
   background:linear-gradient(100deg,#14271ff7,#0d1b18ed);
@@ -417,14 +457,14 @@ main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);
 #speech.prince {background:linear-gradient(270deg,#211c18bb,transparent 65%),linear-gradient(transparent 55%,#060e0d99)}
 #speech #princePortrait {left:auto;right:0;max-height:94vh;object-fit:contain;object-position:right bottom}
 @media(min-aspect-ratio:1/1){
-  #speech.prince>div {left:auto;right:calc(var(--figure)*.84);width:min(900px,96vw - var(--figure)*.84)}
+  #speech.prince>div {left:auto;right:calc(var(--figure)*.84);width:min(900px,96vw / var(--ui-scale) - var(--figure)*.84)}
 }
 #speech strong {font:small-caps bold clamp(19px,2vw,30px) Georgia;color:#ffd789;letter-spacing:.05em}
 #speech blockquote {font:clamp(17px,1.55vw,23px)/1.35 Georgia;margin:7px 0 10px;color:#fff6df}
 #speech button {display:block;margin-left:auto;padding:8px 20px;border-color:#bda06a}
 #speech button:hover {background:#46654e}
 @media(max-aspect-ratio:1/1){
-  #speech {--figure:min(83.6vw,49.5vh)}
+  #speech {--figure:calc(min(83.6vw,49.5vh) / var(--ui-scale))}
   #speech .chapterFigure {bottom:23%}
   #speech>div {left:4%;right:auto;bottom:3%;width:92%}
 }
@@ -620,7 +660,7 @@ main.raidReplay:has(#exitReplay:not([hidden])) > #exitReplay:not([hidden]) {top:
 .playerDetails {display:grid;gap:4px;color:#fff1cc;font:bold 18px Georgia,serif}
 .playerDetails bdi {max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .playerDetails small {color:#f4c66d;font:bold 12px Georgia,serif;letter-spacing:1px;text-transform:uppercase}
-#accountPanel {top:92px;left:2%;right:auto;z-index:55;max-height:calc(100dvh - 155px);overflow:auto}
+#accountPanel {top:92px;left:2%;right:auto;z-index:55;max-height:calc(100dvh / var(--ui-scale) - 155px);overflow:auto}
 #xpPanel {display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px;margin:12px 0;padding:12px;background:#0b1d17;border:1px solid #857449;border-radius:7px;color:#ffe6ab;font:13px Arial,sans-serif;font-variant-numeric:tabular-nums}
 #xpLevel {font:bold 16px Georgia,serif;color:#ffd37a}
 #xpRemaining {grid-column:1/-1;color:#c7dea9;font-size:12px}
@@ -739,7 +779,7 @@ main.scouting #scoutNotice:not(:empty) {bottom:138px}
 #musicVolume {display:block;width:100%;accent-color:#edcb81;margin:10px 0}
 .muteMusic {display:block;margin-bottom:14px;cursor:pointer}
 #musicMute {accent-color:#edcb81}
-#graphicsPanel {max-height:calc(100dvh - 145px);overflow:auto}
+#graphicsPanel {max-height:calc(100dvh / var(--ui-scale) - 145px);overflow:auto}
 #expeditions {bottom:76px}
 #onlinePlayers:not([hidden]) {
   position:absolute;bottom:28px;right:calc(2% + 58px);z-index:3;
@@ -804,7 +844,7 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 @media(max-width:700px){#routes:not([hidden]){grid-template-columns:1fr}.routeArt{height:clamp(175px,51vw,280px)}}
 @media(prefers-reduced-motion:reduce){.routeArt img{transition:none}}
 #leaveJourney {margin-top:10px}
-#journey {box-sizing:border-box;max-height:92dvh;overflow-y:auto}
+#journey {box-sizing:border-box;max-height:calc(92dvh / var(--ui-scale));overflow-y:auto}
 #journey:has(#expeditionParty:not([hidden])){
   width:min(910px,95vw);background:radial-gradient(ellipse at top,#294c39,#10271e 75%);
   padding:clamp(16px,2.5vw,32px);box-shadow:inset 0 0 0 5px #11281e,inset 0 0 0 6px #b697534d,0 24px 80px #000a}
@@ -885,7 +925,7 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 :is(#armyCommands,#palaceCommands) button small {display:block;margin-top:3px;font:12px Arial,sans-serif;color:#ffe3aa}
 
 #dailyRewards {
-  width:min(790px,95vw);max-height:94dvh;overflow:auto;padding:clamp(14px,3vw,30px);
+  width:min(790px,95vw);max-height:calc(94dvh / var(--ui-scale));overflow:auto;padding:clamp(14px,3vw,30px);
   background:radial-gradient(ellipse at top,#30513f,#10251d 78%);color:#ffebbb;
   border:1px solid #d6ac61;border-radius:14px;text-align:center;
   box-shadow:inset 0 0 0 5px #09181180,0 18px 75px #000a;
@@ -1125,7 +1165,7 @@ body:has(#speech:not([hidden])) #developerStats{display:none}
 #allianceRows .fortressBanner {min-height:106px;padding:16px;gap:16px;background:linear-gradient(90deg,#071814ef,#06140c77),url("lanka-dawn.png") right 42%/cover;border:1px solid #ba9150;border-radius:6px;margin:10px 0}
 #allianceRows .fortressBanner bdi {font-size:22px;color:#ffdc94}
 main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fortressEditing :is(#rankButton,#accountButton,#findBase,#expeditions,#campaignButton,#raidLogButton){display:none!important}
-#fortressWorkshop{position:fixed;top:12px;left:12px;z-index:15;width:min(315px,44vw);padding:12px;color:#ffe1a0;background:#10241df5;border:1px solid #c9a661;border-radius:8px;max-height:60vh;overflow:auto}
+#fortressWorkshop{position:fixed;top:12px;left:12px;z-index:15;width:min(315px,44vw);padding:12px;color:#ffe1a0;background:#10241df5;border:1px solid #c9a661;border-radius:8px;max-height:calc(60vh / var(--ui-scale));overflow:auto}
 #fortressWorkshop summary{font:bold 16px Georgia;cursor:pointer}
 #fortressWorkshop p{font:13px/1.4 Arial;margin:7px 0}
 #fortressWorkshop :is(select,button){padding:6px;margin:2px;font-size:13px;background:#294637;color:#fff1c9;border:1px solid #a0844a;border-radius:4px}
@@ -1139,7 +1179,10 @@ main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fort
 .coopControls {margin:4px 0 8px}
 .coopControls select {padding:7px;background:#14291f;border:1px solid #ab9055;color:#ffe3a0;border-radius:5px;max-width:50%}
 .coopSeat {flex:1;min-width:min(265px,100%);padding:9px;background:#10261d;border:1px solid #84744d;border-radius:7px;text-align:left}
-.coopSeats {margin-bottom:10px}
+.coopSeats {margin-bottom:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.coopSeats .coopSeat {min-width:0;padding:6px}
+.coopSeat button {font-size:12px;padding:4px 8px}
+@media(max-width:650px){.coopSeats {grid-template-columns:1fr}}
 .coopSeat.ready {border-color:#a1ce76}
 .coopSeat.ready strong {color:#bfea93}
 .coopSeat div {flex:1;min-width:80px;overflow-wrap:anywhere}
@@ -1154,3 +1197,27 @@ main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fort
 #coopRows {margin-bottom:9px}
 #allianceBoard:has([data-tab=Coop]) header {min-height:66px;padding-block:4px}
 #allianceBoard:has([data-tab=Coop]) h2 {font-size:24px}
+
+.raidParty {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.raidParty>span {display:flex;gap:5px;justify-content:space-between;align-items:center}
+.raidParty bdi {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Keep the player crest and all six actions reachable on narrow screens. */
+@media(max-width:520px){
+  #accountButton {min-width:0;width:68px;padding:0;border-radius:50%}
+  #accountButton .playerDetails {display:none}
+}
+@media(max-width:365px){
+  main:not(.scouting,.raidReplay,.briefing):has(#findIdle:not([hidden])) {--idle-slot:40px}
+  :is(#settingsButton,#campaignButton,#rankButton,#raidLogButton,#allianceButton,#findIdle){width:34px}
+  #findIdle {right:calc(2% + 40px)}
+  #campaignButton {right:calc(2% + 40px + var(--idle-slot,0px))}
+  #rankButton {right:calc(2% + 80px + var(--idle-slot,0px))}
+  #raidLogButton {right:calc(2% + 120px + var(--idle-slot,0px))}
+  #allianceButton {right:calc(2% + 160px + var(--idle-slot,0px))}
+}
+@media(max-height:530px){
+  #speech>div {max-height:94dvh;overflow-y:auto}
+  #build,#buildingPanel,#groupPanel,#fieldStats,#siegePanel {max-height:58dvh;overflow-y:auto;overscroll-behavior:contain}
+  #build:not(.military) #hint {display:none}
+}

@@ -18,6 +18,28 @@ create index if not exists fortress_alliance on public.fortress_lobbies(aid);
 alter table public.fortress_lobbies enable row level security;
 revoke all on public.fortress_lobbies from public,anon,authenticated;
 
+-- A player has one seat, whether invited, joined or hosting.
+drop trigger if exists fortress_lobby_changed on public.fortress_lobbies;
+create table if not exists public.fortress_seats (
+  lobby uuid not null references public.fortress_lobbies(id) on delete cascade,
+  member uuid primary key references public.alliance_people(id) on delete cascade,
+  slot smallint not null check(slot between 0 and 3),
+  joined boolean not null default false,
+  ready boolean not null default false,
+  army integer[] not null default '{0,0,0,0}',
+  unique(lobby,slot)
+);
+alter table public.fortress_seats enable row level security;
+revoke all on public.fortress_seats from public,anon,authenticated;
+
+-- Import existing pairs once. Keep the original host foreign key for cascades.
+insert into public.fortress_seats(lobby,member,slot,joined,ready,army)
+select id,host,0,true,host_ready,host_army from public.fortress_lobbies on conflict do nothing;
+insert into public.fortress_seats(lobby,member,slot,joined,ready,army)
+select id,guest,1,joined,guest_ready,guest_army from public.fortress_lobbies
+where guest is not null on conflict do nothing;
+update public.fortress_lobbies set guest=null where guest is not null;
+
 create or replace function public.fortress_lobby(
   operation text default 'view', room_id uuid default null,
   invitee uuid default null, troops integer[] default null
@@ -26,8 +48,10 @@ declare
   me uuid;
   clan uuid;
   room public.fortress_lobbies%rowtype;
+  seat public.fortress_seats%rowtype;
   stock integer[];
   leader boolean;
+  free_slot integer;
 begin
   select id,aid into me,clan from public.alliance_people
     where player=auth.uid() and rank<>'pending';
@@ -36,17 +60,18 @@ begin
     raise exception 'Join an alliance first.';
   end if;
 
-  -- Serialize seat changes across both roles, including simultaneous invitations.
   if operation is distinct from 'view' then
     perform 1 from public.alliances where id=clan for update;
     delete from public.fortress_lobbies where aid=clan and expires_at<=now();
   end if;
-  select * into room from public.fortress_lobbies
-    where aid=clan and me in (host,guest) and expires_at>now();
+  select l.* into room from public.fortress_lobbies l join public.fortress_seats s on l.id=s.lobby
+    where l.aid=clan and s.member=me and l.expires_at>now();
+  select * into seat from public.fortress_seats where member=me and lobby=room.id;
   leader:=me=room.host;
   if operation='create' then
     if room.id is not null then raise exception 'You already have a lobby or invitation.'; end if;
     insert into public.fortress_lobbies(aid,host) values(clan,me) returning * into room;
+    insert into public.fortress_seats(lobby,member,slot,joined) values(room.id,me,0,true);
   elsif operation is distinct from 'view' then
     if room.id is null or room_id is distinct from room.id then
       raise exception 'Lobby expired or changed. Refresh to continue.';
@@ -57,10 +82,13 @@ begin
         return '{}'::jsonb;
       end if;
       raise exception 'Battle already started.';
-    elsif operation='start' and leader and room.joined and room.host_ready and room.guest_ready then
-      -- Check both current saves, including changes since the players readied up.
+    elsif operation='start' and leader then
+      if (select count(*) from public.fortress_seats where lobby=room.id and joined)<2
+        or exists(select from public.fortress_seats where lobby=room.id and joined and not ready)
+      then raise exception 'At least two players must join and every participant must be ready.'; end if;
+      delete from public.fortress_seats where lobby=room.id and not joined;
       if exists(
-        select from (values(room.host,room.host_army),(room.guest,room.guest_army)) v(member_id,army)
+        select from (select member member_id,army from public.fortress_seats where lobby=room.id) v
         cross join generate_series(1,4) i
         where v.army[i] > (
           select count(*) from public.alliance_people p join public.player_saves s on s.user_id=p.player
@@ -69,30 +97,30 @@ begin
             and 1+case when u->'archer'='true'::jsonb then 1 else 0 end
                  +case when u->'horseman'='true'::jsonb then 2 else 0 end=i
         )
-      ) then raise exception 'Army changed. Check both troop selections.'; end if;
+      ) then raise exception 'Army changed. Check all troop selections.'; end if;
       room.battle:=gen_random_uuid();
-    elsif operation='invite' and leader and room.guest is null then
+    elsif operation='invite' and leader then
       if invitee=me or not exists(select from public.alliance_people
         where id=invitee and aid=clan and rank<>'pending') then
         raise exception 'Choose another member of your alliance.';
       end if;
-      if exists(select from public.fortress_lobbies where invitee in (host,guest)) then
+      if exists(select from public.fortress_seats where invitee=member) then
         raise exception 'That member already has a lobby or invitation.';
       end if;
-      room.guest:=invitee;
-    elsif operation='accept' and not leader and not room.joined then
-      room.joined:=true;
+      select min(n) into free_slot from generate_series(1,3) n where not exists(
+        select from public.fortress_seats where lobby=room.id and slot=n);
+      if free_slot is null then raise exception 'All four slots are occupied.'; end if;
+      insert into public.fortress_seats(lobby,member,slot) values(room.id,invitee,free_slot);
+    elsif operation='accept' and not leader and not seat.joined then
+      update public.fortress_seats set joined=true where member=me;
     elsif operation='close' and leader then
       delete from public.fortress_lobbies where id=room.id;
       return '{}'::jsonb;
-    elsif (operation='cancel' and leader and not room.joined and room.guest=invitee)
-       or (operation='leave' and not leader) then
-      room.guest:=null;
-      room.joined:=false;
-      room.guest_army:='{0,0,0,0}';
-      room.guest_ready:=false;
-      room.host_ready:=false;
-    elsif operation in ('ready','edit') and (leader or room.joined) then
+    elsif (operation='cancel' and leader) or (operation='leave' and not leader) then
+      delete from public.fortress_seats where lobby=room.id and slot<>0
+        and member=case when leader then invitee else me end;
+      if not found then raise exception 'Member no longer in lobby.'; end if;
+    elsif operation in ('ready','edit') and seat.joined then
       if operation='ready' then
         if array_ndims(troops) is distinct from 1 or array_lower(troops,1)<>1
           or cardinality(troops)<>4 or exists(select from unnest(troops) n where n is null or n not between 0 and 30)
@@ -111,21 +139,25 @@ begin
         if exists(select from generate_series(1,4) i where troops[i]>stock[i]) then
           raise exception 'Not enough saved troops. Let your village sync, then try again.';
         end if;
-        if leader then room.host_army:=troops; else room.guest_army:=troops; end if;
+        seat.army:=troops;
       end if;
-      if leader then room.host_ready:=(operation='ready'); else room.guest_ready:=(operation='ready'); end if;
+      update public.fortress_seats set army=seat.army,ready=(operation='ready') where member=me;
     else raise exception 'That lobby action is unavailable.';
     end if;
-    update public.fortress_lobbies set battle=room.battle,guest=room.guest,joined=room.joined,
-      host_ready=room.host_ready,guest_ready=room.guest_ready,
-      host_army=room.host_army,guest_army=room.guest_army,expires_at=now()+case when room.battle is null then interval '30 minutes' else interval '2 hours' end
+    update public.fortress_lobbies set battle=room.battle,
+      expires_at=now()+case when room.battle is null then interval '30 minutes' else interval '2 hours' end
       where id=room.id returning * into room;
     if operation='leave' then return '{}'::jsonb; end if;
   end if;
   if room.id is null then return '{}'::jsonb; end if;
-  return jsonb_build_object('id',room.id,'host',room.host,'guest',room.guest,
-    'joined',room.joined,'leader',room.host=me,'hostReady',room.host_ready,
-    'guestReady',room.guest_ready,'hostArmy',room.host_army,'guestArmy',room.guest_army,
+  return jsonb_build_object('id',room.id,'host',room.host,'me',me,'leader',room.host=me,
+    'joined',coalesce(seat.joined,false) or room.host=me or operation='accept',
+    'seats',(select jsonb_agg(jsonb_build_object('id',member,'joined',joined,'army',army,
+      'ready',ready,'name',left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''),
+       nullif(btrim(s.save_data->>'ownerName'),''),'Ally'),32)) order by slot)
+      from public.fortress_seats fs join public.alliance_people ap on ap.id=fs.member
+      left join auth.users u on u.id=ap.player left join public.player_saves s on s.user_id=ap.player
+      where fs.lobby=room.id),
     'battle',room.battle,'expires',room.expires_at);
 end;
 $lobby$;
@@ -135,11 +167,14 @@ grant execute on function public.fortress_lobby(text,uuid,uuid,integer[]) to aut
 create or replace function public.fortress_channel(topic_name text, sending boolean)
 returns boolean language sql stable security definer set search_path='' as $channel$
   select exists (
-    select from public.fortress_lobbies l join public.alliance_people p on p.id in (l.host,l.guest)
+    select from public.fortress_lobbies l
+    join public.fortress_seats mine on mine.lobby=l.id and mine.joined
+    join public.alliance_people p on p.id=mine.member
+    join public.fortress_seats dest on dest.lobby=l.id and dest.joined
     where p.player=auth.uid() and p.aid=l.aid and p.rank<>'pending'
       and l.battle is not null and l.expires_at>now()
-      and topic_name in ('fortress:'||l.battle||':host','fortress:'||l.battle||':ally')
-      and (not sending or topic_name='fortress:'||l.battle||case when p.id=l.host then ':host' else ':ally' end)
+      and topic_name='fortress:'||l.battle||':'||dest.member
+      and (mine.member=dest.member or (not sending and (mine.slot=0 or dest.slot=0)))
   );
 $channel$;
 revoke all on function public.fortress_channel(text,boolean) from public,anon;
@@ -161,8 +196,11 @@ declare
   seats uuid[] := '{}';
   recipient uuid;
 begin
-  if tg_op <> 'INSERT' then seats:=array[old.host,old.guest]; end if;
-  if tg_op <> 'DELETE' then seats:=seats||array[new.host,new.guest]; end if;
+  if tg_table_name='fortress_seats' then
+    seats:=array[old.member];
+  else
+    seats:=array(select member from public.fortress_seats where lobby=new.id);
+  end if;
   for recipient in select distinct player from public.alliance_people
       where id=any(seats) and player is distinct from auth.uid() loop
     perform realtime.send('{}'::jsonb,'changed','fortress-lobby:'||recipient::text,true);
@@ -172,6 +210,9 @@ end;
 $notify$;
 revoke all on function public.notify_fortress_lobby() from public,anon,authenticated;
 drop trigger if exists fortress_lobby_changed on public.fortress_lobbies;
-create trigger fortress_lobby_changed after insert or update or delete on public.fortress_lobbies
+create trigger fortress_lobby_changed after update on public.fortress_lobbies
+ for each row execute function public.notify_fortress_lobby();
+drop trigger if exists fortress_seat_removed on public.fortress_seats;
+create trigger fortress_seat_removed after delete on public.fortress_seats
  for each row execute function public.notify_fortress_lobby();
 commit;
