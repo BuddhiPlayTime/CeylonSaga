@@ -150,4 +150,28 @@ create policy fortress_receive on realtime.messages for select to authenticated
  using (extension='broadcast' and public.fortress_channel((select realtime.topic()),false));
 create policy fortress_send on realtime.messages for insert to authenticated
  with check (extension='broadcast' and public.fortress_channel((select realtime.topic()),true));
+-- Wake only the affected players. No army or account data in the event.
+drop policy if exists fortress_lobby_receive on realtime.messages;
+create policy fortress_lobby_receive on realtime.messages for select to authenticated
+ using (extension='broadcast' and (select realtime.topic())='fortress-lobby:'||(select auth.uid())::text);
+
+create or replace function public.notify_fortress_lobby()
+returns trigger language plpgsql security definer set search_path='' as $notify$
+declare
+  seats uuid[] := '{}';
+  recipient uuid;
+begin
+  if tg_op <> 'INSERT' then seats:=array[old.host,old.guest]; end if;
+  if tg_op <> 'DELETE' then seats:=seats||array[new.host,new.guest]; end if;
+  for recipient in select distinct player from public.alliance_people
+      where id=any(seats) and player is distinct from auth.uid() loop
+    perform realtime.send('{}'::jsonb,'changed','fortress-lobby:'||recipient::text,true);
+  end loop;
+  return null;
+end;
+$notify$;
+revoke all on function public.notify_fortress_lobby() from public,anon,authenticated;
+drop trigger if exists fortress_lobby_changed on public.fortress_lobbies;
+create trigger fortress_lobby_changed after insert or update or delete on public.fortress_lobbies
+ for each row execute function public.notify_fortress_lobby();
 commit;
