@@ -16,15 +16,7 @@ export async function makeStable(level){
     const edge=j=>[x+r*Math.sin(j*tau/8),y+r*Math.cos(j*tau/8),z];
     for(let j=0;j<8;j++)face([edge(j),edge(j+1),[x,y,z+r*.57]],c,1.36);
   }
-  // Packed earth with a worn center and patches of grass at the paling.
-  for(let i=0;i<40;i++){
-    function rim(j){
-      const f=x=>Math.sign(x)*Math.abs(x)**.37;
-      const [x,z]=ring(j,40);
-      return [4.86*f(x),.022,4.72*f(z)];
-    }
-    face([[0,.033,.15],rim(i),rim(i+1)],0x998652,1,[.98,.74,.74]);
-  }
+  // Leave the paddock open to the terrain. Only the stalls have a raised floor.
   box(0,.12,-2,8.96,.24,4.5,stone);
   box(0,.27,-2,8.82,.15,4.38,bark);
   for(let j=0;j<12;j++)box(0,.37,-4+j*.356,8.74,.08,.34,teak,.8+rand()*.25);
@@ -116,54 +108,54 @@ export async function makeStable(level){
       box(x+s*1.11,1.51,.33,.21,.087,.06,iron);
     }
   }
-  // Both imported tiers use straw, with deeper honey shadows on the upper tier.
-  const straw=rich?[0xffbb56,0xf59e3f]:[0xffc451,0xffae37];
+  // Level two uses tightly bound straw with a shorter, even fringe.
+  const straw=rich?[0xffc751,0xffac30]:[0xffc451,0xffae37];
   // The main roof is layered in courses with lifted tips and a darker cut edge.
-  function roof(w,d,z,y,h,rows,cols,tiled){
+  function roof(w,d,z,y,h,rows,cols,bound){
     for(const side of [-1,1]){
       const p=(x,t,lift)=>[x,y+h*(1-t)-.17*Math.sin(t*Math.PI)+lift+
-        (tiled?.31:.13)*Math.pow(Math.abs(x/w),6)*t,z+side*d*t];
-      // Follow the upturned corners and sag so the lining stays under the tiles.
+        (bound?.31:.13)*Math.pow(Math.abs(x/w),6)*t,z+side*d*t];
+      // Follow the upturned corners and sag so the lining stays under the thatch.
       for(let i=0;i<8;i++)for(let j=0;j<3;j++){
         const x=w*(i/4-1),next=x+w/4,t=j/3,end=(j+1)/3;
         face([p(x,t,-.11),p(next,t,-.11),p(next,end,-.11),p(x,end,-.11)],bark);
       }
       for(let r=0;r<rows;r++)for(let j=0;j<cols;j++){
         const span=2*w/cols,x=-w+(j+.5)*span;
-        const a=r/rows,b=(r+1)/rows+(tiled?.03:.019+rand()*.061);
-        const crest=p(x,a,.022),end=p(x,b,tiled?.188:.22+rand()*.06);
+        const a=r/rows,b=(r+1)/rows+(bound?.043+rand()*.008:.019+rand()*.061);
+        const crest=p(x,a,.022),end=p(x,b,bound?.223:.22+rand()*.06);
         const tint=rand()<.32?straw[0]:straw[1];
-        const brightness=(rich?.98:1.15)+rand()*.31;
+        const brightness=bound?1.18+rand()*.17:1.15+rand()*.31;
         for(const s of [-1,1]){
-          const q=p(x+s*span*.54,b-(tiled?.004:.047),tiled?.104:.147);
+          const q=p(x+s*span*.54,b-(bound?.032:.047),bound?.167:.147);
           face([p(x+s*span*.54,a,.002),crest,end,q],tint,brightness,[.55,.76,1.26,.94],.078);
-          if(!tiled&&side===1){
-            const f=.35+rand()*.4;
+          if(side===1){
+            const f=bound?.53:.35+rand()*.4;
             const root=mix(crest,p(x+s*span*.54,a,.04),f);
             const tip=mix(end,q,f);
             face([mix(root,tip,.28),mix(end,q,f-.27),
-              [tip[0]+.015,tip[1]-.085,tip[2]+side*(.04+rand()*.079)]],0xffcc69,1,[.51,1.16,.74]);
+              [tip[0]+.015,tip[1]-.085,tip[2]+side*(bound?.063:.04+rand()*.079)]],0xffcc69,1,[.51,1.16,.74]);
           }
-          face([q,end,addY(end,-.14),addY(q,-.119)],tint,tiled?.69:.48);
+          face([q,end,addY(end,-.14),addY(q,-.119)],tint,bound?.53:.48);
         }
       }
       for(const s of [-1,1])pole(p(s*w,0,.07),p(s*w,1,.024),.15,rich?gold:teak);
     }
     function addY([a,b,c],v){return [a,b+v,c]}
-    // Rounded clay ridge caps and bound ridge pole.
+    // Rounded timber ridge and lashings.
     const ridge=(x,i,r)=>[x,y+h+.125+r*Math.sin(tau*i/8),z+r*Math.cos(tau*i/8)];
     for(let i=0;i<8;i++)face([ridge(-w-.14,i,.165),ridge(w+.14,i,.165),
-      ridge(w+.14,i+1,.165),ridge(-w-.14,i+1,.165)],tiled?light:teak);
+      ridge(w+.14,i+1,.165),ridge(-w-.14,i+1,.165)],bound?light:teak);
     for(const s of [-1,1]){
-      pole([s*w,y+h+.12,z],[s*(w+.29),y+h+.47,z],.15,tiled?gold:light);
-      pole([s*(w+.29),y+h+.47,z],[s*(w+.32),y+h+.68,z],.092,tiled?gold:light);
+      pole([s*w,y+h+.12,z],[s*(w+.29),y+h+.47,z],.15,bound?gold:light);
+      pole([s*(w+.29),y+h+.47,z],[s*(w+.32),y+h+.68,z],.092,bound?gold:light);
     }
     for(let x=-w+.22;x<w;x+=.91)box(x,y+h+.136,z,.088,.267,.29,gold);
 
   }
-  roof(4.62,2.35,-2,eaves,peak-eaves,5,rich?23:26,rich);
+  roof(4.62,2.35,-2,eaves,peak-eaves,rich?6:5,rich?27:26,rich);
   if(rich){
-    roof(1.77,1.38,-1.73,4.51,1.16,3,10,true);
+    roof(1.77,1.38,-1.73,4.51,1.16,3,11,true);
     box(0,4.14,-.51,3.06,.77,.18,bark);
     for(let i=-6;i<=6;i++)box(i*.225,4.17,-.37,.095,.72,.13,light);
     for(const x of [-4.22,4.22]){
@@ -181,7 +173,13 @@ export async function makeStable(level){
       const tip=[s*1.74,3.55,.88];
       for(let j=0;j<6;j++){
         const a=mix(apex,tip,j/6),b=mix(apex,tip,(j+1)/6);
-        face([a,b,[b[0],b[1],-1.25],[a[0],a[1],-1.25]],j%2?straw[1]:straw[0],1,[1.2,.86,.61,.94]);
+        // Continue the combed straw over the small gable above the entrance.
+        for(let k=0;k<10;k++){
+          const z=.9-k*.217;
+          const edge=[b[0]+s*.045,b[1]+.076,z-.109];
+          face([[a[0],a[1],z],[a[0],a[1],z-.225],[b[0],b[1]+.048,z-.225],edge],straw[1],1.18,[.62,.79,.92,1.2],.06);
+          face([[a[0],a[1],z],edge,[b[0],b[1]+.048,z]],straw[0],1,[.74,1.15,.92],.06);
+        }
         pole([b[0],b[1]+.047,.91],[b[0],b[1]+.047,-1.25],.075,light);
       }
       pole(apex,tip,.15,gold);
@@ -228,7 +226,7 @@ export async function makeStable(level){
     lathe(x,.57,[[2.02,.03],[2.133,.19]],iron,7);
     for(const s of [-1,1])pole([x+s*.123,2.43,.65],[x+s*.15,2.14,.675],.032,bark);
   }
-  // Sandstone pavers, scattered straw, and polished gate hardware.
+  // Polished gate hardware.
   for(const s of [-1,1]){
     for(let i=0;i<3;i++){
       const x=1.6*s,z=3.74;
@@ -237,16 +235,6 @@ export async function makeStable(level){
     for(const x of [1.6,4.2])for(const y of [.46,1.03])
       box(s*x,y,3.87,.25,.081,.065,rich?gold:light);
     for(const x of [1.4,4.2])box(x*s,1.57,.14,.29,.087,.073,gold);
-  }
-  const scatter=random(2621);
-  for(let i=0;i<16;i++){
-    const x=(i%3-1)*.72+scatter()*.16-.08,z=.84+Math.floor(i/3)*.67;
-    const r=.21+scatter()*.14;
-    lathe(x,z,[[.028,r],[.076,r*.88],[.092,.01]],i%3?0xaf9380:0xbba28b,6);
-  }
-  for(let i=0;i<75;i++){
-    const x=-3.98+scatter()*6.71,z=.45+scatter()*3.11;
-    face([[x,.044,z],[x+.046,.044,z-.021],[x+scatter()*.22,.051,z+scatter()*.3-.12]],hay);
   }
   // Water trough, feed barrels and bound sheaves.
   box(3.41,.41,2.06,.97,.74,2.21,bark);
