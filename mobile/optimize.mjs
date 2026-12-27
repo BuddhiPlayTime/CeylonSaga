@@ -1,3 +1,4 @@
+import {optimizeUnits,checkUnits} from './units.mjs';
 import {optimizeBuildings} from './buildings.mjs';
 import {profileMobile} from './profiler.mjs';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs';
@@ -61,12 +62,12 @@ export async function optimizeMobile(out) {
   const dist=join(out,'dist'), files=readdirSync(dist);
   tuneGame(join(dist,files.find(f=>f.startsWith('game.'))));
   mkdirSync(join(out,'textures'),{recursive:true});
-  const seen=new Map();
+  const seen=new Map(),units={};
   const stats={before:0,after:0,parts:0};
   let before=0,after=0;
   for(const name of files.filter(f=>f.startsWith('assets.'))) {
     const file=join(dist,name);
-    const js=await optimizeBuildings(readFileSync(file,'utf8'),stats);
+    const js=await optimizeUnits(await optimizeBuildings(readFileSync(file,'utf8'),stats),units);
     let start=0;
     const parts=[];
     for(const m of js.matchAll(/data:image\/(jpeg|png);base64,([\w+/=]+)/g)) {
@@ -94,6 +95,7 @@ export async function optimizeMobile(out) {
     }
     if(start) writeFileSync(file,parts.join('')+js.slice(start));
   }
+  checkUnits(units);
   if(stats.parts!==35)throw Error('Review building part count: '+stats.parts);
   console.log('Building triangles',stats);
   if(!seen.size) throw Error('Missing Android texture assets');

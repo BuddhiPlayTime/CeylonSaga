@@ -45,3 +45,7 @@ Android Settings > Performance profiler enables a session-only overlay. Counts a
 ## Android buildings
 
 The Android staging step derives indexed meshes for all 17 building variants from the release assets. It simplifies each mesh with UVs and normals as attributes, resizes the original color, normal and material maps, and retains the game factories for placement, upgrades, portraits and animation. The ballista retains separate moving parts. Review the loader guards and part count in optimize.mjs when updating the release bundle. Meshoptimizer runs during packaging only.
+
+## Android units
+
+During staging, units.mjs reduces characters, mounts, creatures and weapons with meshoptimizer. Budgets are per mesh, so mounted totals include both bodies and a weapon. The packaged geometry uses original vertex UVs, normals, bone indices and weights. The animation data and attachment logic stay in the release scripts. The optimizer runs on the build machine. After a release update, check the printed counts and preview idle, movement, work and combat poses before shipping.
