@@ -1,3 +1,4 @@
+import {makeMarketplace} from './marketplace.mjs';
 import {makeQuarry} from './quarry.mjs';
 import {makeLumberCamp} from './lumber-camp.mjs';
 import {makeGranary} from './granary.mjs';
@@ -71,6 +72,8 @@ export async function optimizeBuildings(js,stats) {
       model=await makeLumberCamp(name==='lumberCampAsset'?1:2);
     }else if(name==='stoneQuarryAsset'||name==='stoneQuarry2Asset'){
       model=await makeQuarry(name==='stoneQuarryAsset'?1:2);
+    }else if(name==='market1Asset'||name==='market2Asset'){
+      model=await makeMarketplace(name==='market1Asset'?1:2);
     }else if(name==='royalPalaceAsset'){
       model=await makePalace();
       stats.palaceTriangles=Buffer.from(model.index,'base64').length/6;
