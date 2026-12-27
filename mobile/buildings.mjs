@@ -1,3 +1,4 @@
+import {makeGranary} from './granary.mjs';
 import {makeWatchtower} from './watchtower.mjs';
 import {makeBarrack} from './barrack.mjs';
 import {makeStable} from './stable.mjs';
@@ -62,6 +63,8 @@ export async function optimizeBuildings(js,stats) {
       model=await makeWatchtower();
     }else if(name==='stableAsset'||name==='stable2Asset'){
       model=await makeStable(name==='stableAsset'?1:2);
+    }else if(name==='granaryAsset'||name==='granary2Asset'){
+      model=await makeGranary(name==='granaryAsset'?1:2);
     }else if(name==='royalPalaceAsset'){
       model=await makePalace();
       stats.palaceTriangles=Buffer.from(model.index,'base64').length/6;
