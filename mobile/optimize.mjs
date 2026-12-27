@@ -1,3 +1,4 @@
+import {profileMobile} from './profiler.mjs';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -33,13 +34,14 @@ function tuneGame(file) {
     js=js.replace(from,()=>to);
   }
   patch('new T.ObjectLoader().parse(e.forestEnemy?', 'mobileRig(e.forestEnemy?');
-  patch('new T.WebGLRenderer({canvas,antialias:!0})','new T.WebGLRenderer({canvas,antialias:!1})');
+  patch('new T.WebGLRenderer({canvas,antialias:!0})','profileMobile(new T.WebGLRenderer({canvas,antialias:!1}))');
+  patch('const e=renderer.render.bind(renderer),t=new T.Vector2','const e=renderer.mobileOutline,t=new T.Vector2');
   patch('renderer.setSize(innerWidth,innerHeight,!1)','mobileSize(renderer,canvas)');
   patch('renderer.setPixelRatio(Math.min(devicePixelRatio,[1.5,1,.7][t]))','canvas.dataset.quality=e');
   patch('applyQuality(["low","medium"].includes(preference)?preference:"high")','applyQuality(["low","medium","high"].includes(preference)?preference:"medium")');
   patch('sun.shadow.mapSize.set(4096,4096)','sun.shadow.mapSize.set(2048,2048)');
   patch('?4096:1024;sun.shadow.mapSize','?2048:1024;sun.shadow.mapSize');
-  patch('function attachVillager(',mobileRig.toString()+'\n'+mobileSize.toString()+'\nfunction attachVillager(');
+  patch('function attachVillager(',profileMobile.toString()+'\n'+mobileRig.toString()+'\n'+mobileSize.toString()+'\nfunction attachVillager(');
   writeFileSync(file,js);
 }
 

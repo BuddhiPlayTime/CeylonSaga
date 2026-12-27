@@ -323,3 +323,14 @@ body.placing main :is(#expeditions,#findBase,#chatToggle),main:has(#fortMenu:not
   #placementTools {top:var(--row);right:calc(var(--right) + 3 * var(--step) + var(--idle-slot,0px))}
   main:has(#placementTools) #story.tutorial .mission {width:31vw}
 }
+
+#mobileStats {
+  position:fixed;right:var(--right);top:calc(var(--row) + 26px);
+  margin:0;padding:7px 10px;z-index:40;pointer-events:none;
+  background:#081d18ec;border:1px solid #be9956;border-radius:8px;
+  color:#ffdf97;font:600 clamp(11px,2.7dvh,15px)/1.28 monospace;
+  white-space:pre;user-select:none;
+}
+#graphicsPanel:not([hidden]) ~ #mobileStats {visibility:hidden}
+#graphicsPanel .muteMusic:has(#mobileProfile) {grid-row:6}
+main.storyMode #mobileStats:not([hidden]) {display:block!important}
