@@ -334,3 +334,6 @@ body.placing main :is(#expeditions,#findBase,#chatToggle),main:has(#fortMenu:not
 #graphicsPanel:not([hidden]) ~ #mobileStats {visibility:hidden}
 #graphicsPanel .muteMusic:has(#mobileProfile) {grid-row:6}
 main.storyMode #mobileStats:not([hidden]) {display:block!important}
+
+#graphicsPanel #modelChoice {grid-row:7;line-height:1.2;padding:5px 0}
+#modelHint {display:block;color:#e6d5a6;font-size:12px;line-height:1.25;margin-top:3px}
