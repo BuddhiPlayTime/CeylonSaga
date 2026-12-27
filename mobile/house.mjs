@@ -10,12 +10,49 @@ const bytes=a=>Buffer.from(a.buffer).toString('base64');
 function random(seed){
   return ()=>((seed=seed*16807%2147483647)/2147483647);
 }
+// Project the finished mesh against a hemisphere of sky directions at build time.
+// Bake shelter under eaves, railings and roof courses without runtime shadow passes.
+function bakeShelter(position,index,color){
+  const size=320, rays=36, n=position.length/3;
+  const depth=new Float32Array(size*size), visible=new Float32Array(n);
+  const x=new Float32Array(n),y=new Float32Array(n),z=new Float32Array(n);
+  for(let k=0;k<rays;k++){
+    const az=k*2.399963,co=Math.cos(az),si=Math.sin(az),h=(k+.5)/rays,r=Math.sqrt(1-h*h);
+    for(let i=0;i<n;i++){
+      const a=position[i*3],b=position[i*3+1]-3.3,c=position[i*3+2],t=a*co+c*si;
+      x[i]=(c*co-a*si)*22+size/2;
+      y[i]=(b*r-t*h)*22+size/2;
+      z[i]=b*h+t*r;
+    }
+    depth.fill(-Infinity);
+    for(let i=0;i<index.length;i+=3){
+      const a=index[i],b=index[i+1],c=index[i+2];
+      const bx=x[b]-x[a],by=y[b]-y[a],cx=x[c]-x[a],cy=y[c]-y[a];
+      const det=bx*cy-cx*by;
+      if(Math.abs(det)<.001)continue;
+      const left=Math.ceil(Math.min(x[a],x[b],x[c])),right=Math.max(x[a],x[b],x[c]);
+      const bottom=Math.ceil(Math.min(y[a],y[b],y[c])),top=Math.max(y[a],y[b],y[c]);
+      for(let v=bottom;v<=top;v++)for(let u=left;u<=right;u++){
+        const f=((u-x[a])*cy-(v-y[a])*cx)/det,g=((v-y[a])*bx-(u-x[a])*by)/det;
+        if(f<0||g<0||f+g>1)continue;
+        const d=z[a]+f*(z[b]-z[a])+g*(z[c]-z[a]);
+        const pixel=v*size+u;
+        if(d>depth[pixel])depth[pixel]=d;
+      }
+    }
+    for(let i=0;i<n;i++){
+      const gap=depth[Math.round(y[i])*size+Math.round(x[i])]-z[i];
+      visible[i]+=gap<.06?1:gap>.8?.32:0;
+    }
+  }
+  for(let i=0;i<color.length;i++)color[i]*=.37+.77*visible[Math.floor(i/3)]/rays;
+}
 async function grain(){
   const rand=random(400), pixels=Buffer.alloc(256*256);
-  const strip=Array.from({length:256},()=>rand()*34);
+  const strip=Array.from({length:256},()=>rand()*52);
   for(let y=0;y<256;y++)for(let x=0;x<256;x++){
     const p=x+Math.sin(y*.039+x*.075)*1.8+Math.sin(y*.09+x*.11)*.4;
-    pixels[y*256+x]=Math.min(255,199+strip[Math.round(p)&255]+rand()*18+9*Math.sin(p*.42));
+    pixels[y*256+x]=Math.min(255,185+strip[Math.round(p)&255]+rand()*18+14*Math.sin(p*.42));
   }
   const data=await sharp(pixels,{raw:{width:256,height:256,channels:1}}).png().toBuffer();
   return 'data:image/png;base64,'+data.toString('base64');
@@ -133,19 +170,35 @@ export async function makeHouse(level){
     for(let row=0;row<rows;row++)for(let j=0;j<bundles;j++){
       const span=4.02/bundles,z=-2.01+(j+.5)*span+(rand()-.5)*.045,half=span*.65;
       const a=row/rows,b=(row+1)/rows+.045+rand()*(rich?.025:.067);
-      const c=tile,l=.83+rand()*.45;
-      const top=roof(a,z,.13),tip=roof(b,z+(rand()-.5)*.1,.125+rand()*.035);
+      const c=rand()<.23?(rich?0xe88d31:0xffbe58):tile,l=.77+rand()*.45;
+      const top=roof(a,z,.04),tip=roof(b,z+(rand()-.5)*.1,.20+rand()*.056);
       for(const side of [-1,1]){
-        const p=roof(a,z+side*half,.055),q=roof(b-.063,z+side*half,.08);
+        const p=roof(a,z+side*half,.012),q=roof(b-.043,z+side*half,.157);
         const f=[p,top,tip,q];
         face(s*side<0?f:f.reverse(),c,l,s*side<0?[.46,.65,1.23,.87]:[.87,1.23,.65,.46],.1);
         const lip=[tip,q,roof(b-.037,z+side*half,-.012),roof(b,tip[2],-.01)];
-        face(s*side>0?lip:lip.reverse(),c,l*.64);
+        face(s*side>0?lip:lip.reverse(),c,l*.52);
+        // Split ends of individual palm leaves catch light at the edge.
+        const ends=mix(tip,q,.44),root=mix(top,p,.45);
+        face([mix(root,ends,.38),mix(tip,q,.21),add(ends,[s*(.045+rand()*.09),-.067,side*.016])],
+          rich?0xf5a847:0xffd680,l,[.48,1.12,.78],.03);
       }
     }
   }
-  beam([0,peak+.14,-2.18],[0,peak+.14,2.18],.24,.24,wood);
-  for(let i=-3;i<=3;i++)box(0,peak+.15,i*.655,.295,.285,.086,rope);
+  function ridge(z0,z1,r,c){
+    const arc=(i,z)=>[r*Math.cos(i*Math.PI/5),peak+.17+r*Math.sin(i*Math.PI/5),z];
+    for(let i=0;i<10;i++){
+      face([arc(i,z0),arc(i+1,z0),arc(i+1,z1),arc(i,z1)],c);
+      if(z1>2.18)face([arc(i,z1),arc(i+1,z1),[0,peak+.17,z1]],trim);
+    }
+  }
+  ridge(-2.2,2.2,.147,wood);
+  for(let i=-3;i<=3;i++){
+    const z=i*.655;
+    ridge(z-.068,z+.067,.156,dark);
+    ridge(z-.056,z-.009,.168,rope);
+    ridge(z+.009,z+.056,.168,rope);
+  }
   for(const s of [-1,1])for(const z of [-2,2])
     beam([s*.35,peak-.18,z],[-s*.2,peak+.37,z],.105,.115,trim);
   if(rich){
@@ -164,9 +217,40 @@ export async function makeHouse(level){
     }
     for(const x of [-1.57,1.57])for(const y of [.91,1.76])box(x,y,1.62,.214,.09,.22,rope);
   }
-  for(const [x,z,r] of [[-1.32,1.99,.32],[1.89,1.34,.245],[-1.93,-.22,.22]]){
+  // Woven cane panels, a brass sun motif and suspended oil lamps.
+  for(const x of rich?[-1.02,1.02]:[-.8]){
+    for(let j=-3;j<=3;j++){
+      const a=x+j*.103;
+      beam([a,.95,1.69],[a+.105,1.33,1.69],.034,.038,trim);
+    }
+  }
+  const medallionY=rich?3.18:2.54;
+  for(let j=0;j<12;j++){
+    const tip=(k,r,z)=>[Math.sin(k*Math.PI/6)*r,medallionY+Math.cos(k*Math.PI/6)*r,z];
+    face([tip(j,.103,1.91),tip(j+1,.103,1.91),tip(j,0,1.98)],rope);
+    face([tip(j-.38,.114,1.91),tip(j+.38,.114,1.91),tip(j,.215,1.92)],trim);
+  }
+  for(const x of rich?[-.66,.66]:[-.07]){
+    box(x,1.93,1.84,.027,.36,.027,dark);
+    lathe(x,1.84,[[1.51,.024],[1.58,.104],[1.74,.092],[1.78,.047]],0xffbb34,7);
+    lathe(x,1.84,[[1.74,.135],[1.83,.041]],dark,7);
+    lathe(x,1.84,[[1.51,.035],[1.55,.107]],trim,7);
+  }
+  const pots=[[-1.32,1.99,.32],[1.89,1.34,.245],[-1.93,-.22,.22]];
+  for(const [x,z,r] of pots){
     lathe(x,z,[[0,r*.52],[r*.43,r*.93,.69],[r*1.06,r],[r*1.56,r*.57,1.22],
       [r*1.68,r*.73],[r*1.8,r*.73,1.3],[r*1.8,r*.49,1.55],[r*1.31,r*.45,.24]],0xc7622d);
+  }
+  // Painted pottery bands and dark interiors.
+  for(const [x,z,r] of pots){
+    lathe(x,z,[[r*1.02,r*1.013],[r*1.14,r*.958]],rope,9);
+    lathe(x,z,[[r*1.3,r*.46],[r*1.3,.001]],recess,9);
+  }
+  for(let i=0;i<16;i++){
+    const x=-1.95+i*.26,z=1.8+rand()*.31;
+    if(Math.abs(x-door)<.67||Math.abs(x+1.32)<.29)continue;
+    const r=.095+rand()*.103;
+    lathe(x,z,[[.009,r],[.088,r*.91],[.115,.007]],i%2?0xc59665:0x92765d,5);
   }
   for(let i=0;i<17;i++){
     const x=(i%2?1:-1)*(1.82+rand()*.27),z=-1.85+rand()*3.52;
@@ -182,6 +266,27 @@ export async function makeHouse(level){
       }
     }
   }
+  // Broad leaves and hibiscus mark the veranda corners at gameplay zoom.
+  for(const [x,z] of [[-1.86,1.7],[1.62,1.93],[-1.86,-1.49],[1.95,-1.41]]){
+    for(let i=0;i<10;i++){
+      const a=i*2.4,dx=Math.sin(a),dz=Math.cos(a),h=.36+rand()*.47;
+      const base=[x,.04,z],mid=[x+dx*.29,h*.76,z+dz*.29],tip=[x+dx*.58,h*.62,z+dz*.58];
+      for(const side of [-1,1]){
+        const q=add(mid,[side*dz*.14,-.085,-side*dx*.14]);
+        const green=side===1?0xaaba29:0x8caa27;
+        face([base,q,mid],green,1,[.28,.74,1]);
+        face([mid,q,tip],green,1,[1,.7,1.28]);
+      }
+    }
+    for(let i=0;i<3;i++){
+      const center=[x+rand()*.31-.15,.48+rand()*.17,z+rand()*.35-.16];
+      for(let j=0;j<5;j++){
+        const petal=t=>add(center,[.115*Math.sin(t*1.257),.085,.115*Math.cos(t*1.257)]);
+        face([center,petal(j),petal(j+1)],0xff3821,1.35,[.57,1,1.25]);
+      }
+    }
+  }
+  bakeShelter(position,index,color);
   if(position.length/3>65535||!normal.every(Number.isFinite))throw Error("Invalid Android house mesh");
   const attrs={};
   for(const [name,list] of Object.entries({position,normal,color,uv}))attrs[name]=bytes(new Float32Array(list));
