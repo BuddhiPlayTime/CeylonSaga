@@ -67,3 +67,5 @@ Both lumber camp levels use lumber-camp.mjs, facing +Z without imported asset ro
 Both stone quarry tiers use quarry.mjs, retaining the runtime scale with zero rotation offset. The derrick and hand cart are static details in the single building mesh.
 
 Marketplace levels use marketplace.mjs, with joined roof courses and counters laid out around the open trading courtyard.
+
+ballista.mjs generates the fixed foundation and platform, rotating arm and two independently spinning wheels. The runtime adds the loaded bolt and drives aim and reload.

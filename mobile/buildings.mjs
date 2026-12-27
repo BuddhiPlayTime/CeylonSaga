@@ -1,3 +1,4 @@
+import {makeBallistaPart} from './ballista.mjs';
 import {makeMarketplace} from './marketplace.mjs';
 import {makeQuarry} from './quarry.mjs';
 import {makeLumberCamp} from './lumber-camp.mjs';
@@ -58,7 +59,17 @@ export async function optimizeBuildings(js,stats) {
     const [,name,sep,p,n,u,color,normal,rm]=m;
 
     let model;
-    if(name==='houseAsset'||name==='house2Asset'){
+    if(js.startsWith('const ballistaParts=') && sep===':'){
+      if(name.startsWith('tripo_part_')){
+        // The new Arm includes these rigid fittings. Drop their leading commas.
+        if(m.index!==start+1||js[start]!==',')throw Error('Unexpected ballista part layout');
+        start=m.index+m[0].length;
+        stats.before+=Buffer.byteLength(p,'base64')/36;
+        stats.parts++;
+        continue;
+      }
+      model=await makeBallistaPart(name);
+    }else if(name==='houseAsset'||name==='house2Asset'){
       model=await makeHouse(name==='houseAsset'?1:2);
     }else if(name==='barrackAsset'||name==='barrack2Asset'){
       model=await makeBarrack(name==='barrackAsset'?1:2);
