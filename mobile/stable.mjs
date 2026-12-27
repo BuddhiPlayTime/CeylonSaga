@@ -1,4 +1,4 @@
-import {workshop,random} from './workshop.mjs';
+import {workshop,random,mix} from './workshop.mjs';
 
 // Open-front cavalry yard, facing local +Z. All horses and fittings are
 // architectural details, independent of trained units and their animation rigs.
@@ -11,6 +11,11 @@ export async function makeStable(level){
   const tau=2*Math.PI;
   function pole(a,b,r,c){beam(a,b,r,r,c)}
   function ring(i,n){return [Math.cos(tau*i/n),Math.sin(tau*i/n)]}
+  // Faceted brass ornaments, set proud of the fascia and bridles.
+  function stud(x,y,z,r,c=gold){
+    const edge=j=>[x+r*Math.sin(j*tau/8),y+r*Math.cos(j*tau/8),z];
+    for(let j=0;j<8;j++)face([edge(j),edge(j+1),[x,y,z+r*.57]],c,1.36);
+  }
   // Packed earth with a worn center and patches of grass at the paling.
   for(let i=0;i<40;i++){
     function rim(j){
@@ -48,7 +53,10 @@ export async function makeStable(level){
   // Closed elliptical cross sections form the body, muzzle and arched neck.
   function horse(x,coat,mane,yaw,blaze){
     const co=Math.cos(yaw),si=Math.sin(yaw);
-    const local=([a,y,z])=>[x+a*co+z*si,y,z*co-a*si+1.09];
+    const local=([a,y,z])=>{
+      const lift=x<0?.09:x>0?-.125:0;
+      return [x+1.09*(a*co+z*si),y+lift*Math.max(0,z+1),z*co-a*si+1.11];
+    };
     function loft(profile,n,c,alongY=false){
       let prev;
       for(const [y,z,w,h,tint] of profile){
@@ -71,11 +79,20 @@ export async function makeStable(level){
       const a=p(.105,2.62,-.076),b=p(.24,2.55,-.045),tip=p(.26,2.963,-.16);
       face([a,b,tip],mane);face([a,tip,p(.166,2.64,-.194)],coat);
       face([p(.13,2.63,-.061),p(.215,2.64,-.04),p(.23,2.87,-.117)],0xd88d67);
+      const strap=rich?0xb72119:0xe49849;
+      pole(p(.012,2.562,.288),p(.258,2.474,.165),.052,strap);
+      pole(p(.26,2.45,.22),p(.262,2.439,.23),.029,0xffeeb2);
+      face([p(.285,2.29,.135),p(.313,2.24,.135),p(.366,1.88,-.49),p(.358,1.94,-.49)],strap);
+      face([p(.358,1.94,-.49),p(.366,1.88,-.49),p(.36,2.11,-.76)],gold);
       pole(p(.247,2.43,.23),p(.247,2.39,.282),.077,0x201316);
       pole(p(.13,2.045,.66),p(.126,2.063,.675),.052,0x201316);
       pole(p(.24,2.62,-.09),p(.287,2.29,.122),.045,bark);
       pole(p(.287,2.29,.122),p(.18,2.066,.543),.041,rich?red:bark);
       pole(p(.272,2.3,.14),p(.29,2.31,.14),.089,gold);
+    }
+    for(let j=-2;j<=2;j++){
+      const a=.06*j;
+      face([local([a-.061,2.68,.09]),local([a+.056,2.72,.044]),local([a-.05,2.54+.036*Math.abs(j),.31])],mane,1.33);
     }
     face([local([-.105,2.64,.16]),local([.105,2.64,.16]),local([0,2.34,.412])],blaze?0xffe8bf:mane);
     pole(local([-.18,2.195,.523]),local([.18,2.195,.523]),.055,rich?gold:light);
@@ -88,6 +105,10 @@ export async function makeStable(level){
   for(const i of [-1,0,1]){
     const x=i*2.8;
     horse(x,[0xa24a22,0xecd1a3,0x613326][i+1],[0x44201b,0xae7540,0x24191a][i+1],-i*.27,i!==0);
+    for(const s of [-1,1]){
+      box(x+s*1.19,1.04,.289,.084,1.03,.075,bark);
+      for(const y of [.64,1.43])stud(x+s*1.19,y,.348,.055);
+    }
     for(let j=0;j<7;j++)box(x+(j-3)*.353,.99,.135,.339,1.14,.13,teak,.82+rand()*.35);
     for(const y of [.56,1.53])box(x,y,.23,2.55,.14,.16,light);
     for(const s of [-1,1]){
@@ -98,26 +119,45 @@ export async function makeStable(level){
   // The main roof is layered in courses with lifted tips and a darker cut edge.
   function roof(w,d,z,y,h,rows,cols,tiled){
     for(const side of [-1,1]){
-      const p=(x,t,lift)=>[x,y+h*(1-t)-.14*Math.sin(t*Math.PI)+lift,z+side*d*t];
-      face([p(-w,0,-.18),p(w,0,-.18),p(w,1,-.18),p(-w,1,-.18)],bark);
+      const p=(x,t,lift)=>[x,y+h*(1-t)-.17*Math.sin(t*Math.PI)+lift+
+        (tiled?.31:.13)*Math.pow(Math.abs(x/w),6)*t,z+side*d*t];
+      // Follow the upturned corners and sag so the lining stays under the tiles.
+      for(let i=0;i<8;i++)for(let j=0;j<3;j++){
+        const x=w*(i/4-1),next=x+w/4,t=j/3,end=(j+1)/3;
+        face([p(x,t,-.11),p(next,t,-.11),p(next,end,-.11),p(x,end,-.11)],bark);
+      }
       for(let r=0;r<rows;r++)for(let j=0;j<cols;j++){
         const span=2*w/cols,x=-w+(j+.5)*span;
         const a=r/rows,b=(r+1)/rows+(tiled?.03:.019+rand()*.061);
-        const crest=p(x,a,.06),end=p(x,b,.19);
+        const crest=p(x,a,.022),end=p(x,b,tiled?.188:.22+rand()*.06);
         const tint=tiled?(rand()<.28?0xea6727:0xcc451f):(rand()<.3?0xffbb49:0xe79b36);
         const brightness=.81+rand()*.39;
         for(const s of [-1,1]){
-          const q=p(x+s*span*.54,b-(tiled?.002:.034),.12);
+          const q=p(x+s*span*.54,b-(tiled?.004:.047),tiled?.104:.147);
           face([p(x+s*span*.54,a,.002),crest,end,q],tint,brightness,[.51,.72,1.18,.82],.078);
-          face([q,end,addY(end,-.12),addY(q,-.09)],tint,.54);
+          if(!tiled&&side===1){
+            const f=.35+rand()*.4;
+            const root=mix(crest,p(x+s*span*.54,a,.04),f);
+            const tip=mix(end,q,f);
+            face([mix(root,tip,.28),mix(end,q,f-.27),
+              [tip[0]+.015,tip[1]-.085,tip[2]+side*(.04+rand()*.079)]],0xffcc69,1,[.51,1.16,.74]);
+          }
+          face([q,end,addY(end,-.14),addY(q,-.119)],tint,tiled?.69:.48);
         }
       }
       for(const s of [-1,1])pole(p(s*w,0,.07),p(s*w,1,.024),.15,rich?gold:teak);
     }
     function addY([a,b,c],v){return [a,b+v,c]}
-    box(0,y+h+.13,z,2*w+.32,.23,.25,teak);
+    // Rounded clay ridge caps and bound ridge pole.
+    const ridge=(x,i,r)=>[x,y+h+.125+r*Math.sin(tau*i/8),z+r*Math.cos(tau*i/8)];
+    for(let i=0;i<8;i++)face([ridge(-w-.14,i,.165),ridge(w+.14,i,.165),
+      ridge(w+.14,i+1,.165),ridge(-w-.14,i+1,.165)],tiled?red:teak);
+    for(const s of [-1,1]){
+      pole([s*w,y+h+.12,z],[s*(w+.29),y+h+.47,z],.15,tiled?gold:light);
+      pole([s*(w+.29),y+h+.47,z],[s*(w+.32),y+h+.68,z],.092,tiled?gold:light);
+    }
     for(let x=-w+.22;x<w;x+=.91)box(x,y+h+.136,z,.088,.267,.29,gold);
-    for(const s of [-1,1])pole([s*(w-.21),y+h+.11,z],[s*(w+.22),y+h+.48,z],.15,light);
+
   }
   roof(4.62,2.35,-2,eaves,peak-eaves,5,rich?23:26,rich);
   if(rich){
@@ -131,12 +171,36 @@ export async function makeStable(level){
       for(const s of [-1,1])pole([x,2.02,3.796],[x+s*.17,2.28,3.796],.065,gold);
     }
   }
+  // A projecting carved gable gives the upgraded roof a distinct skyline.
+  if(rich){
+    const apex=[0,5.49,.88];
+    face([[-1.69,3.59,.88],[1.69,3.59,.88],apex],0x87251b);
+    for(const s of [-1,1]){
+      const tip=[s*1.74,3.55,.88];
+      for(let j=0;j<6;j++){
+        const a=mix(apex,tip,j/6),b=mix(apex,tip,(j+1)/6);
+        face([a,b,[b[0],b[1],-1.25],[a[0],a[1],-1.25]],j%2?0xcc401d:0xe66022,1,[1.2,.86,.61,.94]);
+        pole([b[0],b[1]+.047,.91],[b[0],b[1]+.047,-1.25],.075,light);
+      }
+      pole(apex,tip,.15,gold);
+      pole([0,5.17,.97],[s*1.28,3.73,.97],.074,light);
+      pole([s*1.33,3.69,.93],[s*1.77,3.81,.93],.106,gold);
+      for(let j=0;j<3;j++)pole([s*(.27+j*.22),3.68,.94],[s*(.47+j*.22),3.92,.94],.064,gold);
+    }
+    box(0,3.62,.875,3.48,.137,.21,teak);
+    stud(0,4.213,.975,.29);
+    for(let j=0;j<12;j++){
+      const pt=(i,r)=>[r*Math.sin(i*tau/12),4.213+r*Math.cos(i*tau/12),.99];
+      face([pt(j-.36,.326),pt(j+.36,.326),pt(j,.521)],gold,1.4);
+    }
+  }
   // Brass horseshoe sign hangs over the central stall.
-  box(0,3.27,.668,1.58,.73,.13,bark);
-  for(const y of [2.93,3.62])box(0,y,.74,1.65,.062,.09,light);
+  for(const s of [-1,1])pole([s*.62,3.11,0],[s*.62,3.34,.97],.102,bark);
+  box(0,3.27,.968,1.58,.73,.13,bark);
+  for(const y of [2.93,3.62])box(0,y,1.04,1.65,.062,.09,light);
   function arc(i){
     const a=i*Math.PI/8;
-    return [.245*Math.sin(a),3.314-.249*Math.cos(a),.785];
+    return [.245*Math.sin(a),3.314-.249*Math.cos(a),1.085];
   }
   for(let i=-5;i<5;i++)pole(arc(i),arc(i+1),.084,gold);
   for(const s of [-1,1]){
@@ -152,6 +216,15 @@ export async function makeStable(level){
     box(s*1.6,.75,3.74,.24,1.48,.24,teak);
     box(s*1.6,1.42,3.74,.31,.16,.31,rich?gold:light);
     pole([s*1.64,1.02,3.74],[s*4.17,.42,3.74],.108,light);
+  }
+  // Oil lamps on the two stall dividers.
+  for(const x of [-1.4,1.4]){
+    pole([x,2.78,.07],[x,2.78,.64],.074,bark);
+    pole([x,2.78,.57],[x,2.52,.57],.036,iron);
+    lathe(x,.57,[[2.07,.049],[2.15,.19],[2.43,.135],[2.51,.06]],0xffbd47,7);
+    lathe(x,.57,[[2.4,.218],[2.55,.061]],rich?gold:teak,7);
+    lathe(x,.57,[[2.02,.03],[2.133,.19]],iron,7);
+    for(const s of [-1,1])pole([x+s*.123,2.43,.65],[x+s*.15,2.14,.675],.032,bark);
   }
   // Sandstone pavers, scattered straw, and polished gate hardware.
   for(const s of [-1,1]){
@@ -214,6 +287,23 @@ export async function makeStable(level){
   for(let i=0;i<5;i++){
     const z=1.38+rand()*1.34,x=3.12+rand()*.45;
     face([[x,.806,z],[x+.16,.806,z-.023],[x+.06,.806,z+.04]],0x9be4d0);
+  }
+  // Small paddock planting and flowers around the entrance.
+  for(const s of [-1,1])for(const x of [1.94,4.15]){
+    for(let j=0;j<9;j++){
+      const [a,b]=ring(j,9),h=.3+rand()*.39;
+      const root=[s*x,.04,4.18],mid=[s*x+a*.22,h,4.18+b*.22],tip=[s*x+a*.55,h*.69,4.18+b*.55];
+      for(const k of [-1,1]){
+        const q=[mid[0]+b*.142*k,h*.76,mid[2]-a*.142*k];
+        face([root,mid,q],0x729326,1,[.29,1.24,.84]);
+        face([q,mid,tip],k>0?0xa5c52d:0x85ad27);
+      }
+    }
+    for(let j=0;j<3;j++){
+      const cx=s*x+rand()*.44-.22,cz=4.08+rand()*.29;
+      const petal=i=>[cx+.154*Math.sin(i*tau/5),.62,cz+.154*Math.cos(i*tau/5)];
+      for(let i=0;i<5;i++)face([[cx,.48,cz],petal(i),petal(i+1)],j===0?gold:0xff3820,1.4);
+    }
   }
   return finish();
 }
