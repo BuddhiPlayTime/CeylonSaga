@@ -10,11 +10,32 @@
     const view=new Three.WebGLRenderer({canvas:buffer,alpha:true,antialias:true});
     view.setSize(220,240,false);
     const ctx=target.getContext('2d');
+    const frames=new WeakMap();
     return {
       render(scene,camera){
+        // The first group contains the three foot units. Mounted actors are
+        // separate groups. Snapshot only the requested model, never its peers.
+        const foot=scene.children[0];
+        const actor=foot.visible ? foot.children.find(child=>child.visible)
+          : scene.children.find(child=>child.isGroup&&child!==foot&&child.visible);
+        if(!actor){ctx.clearRect(0,0,target.width,target.height);return;}
+        let frame=frames.get(actor);
+        if(!frame){
+          frame=new Three.Scene();
+          for(const light of scene.children)if(light.isLight)frame.add(light.clone());
+          frames.set(actor,frame);
+        }
+        // Keep the original rig and its bones intact. The source parents
+        // are identity groups and the renderer only needs the actor subtree.
+        frame.children.push(actor);
         view.setViewport(0,0,220,240);
-        view.render(scene,camera);
-        ctx.clearRect(0,0,target.width,target.height);
+        try{
+          view.clear();
+          view.render(frame,camera);
+        }finally{
+          frame.children.pop();
+        }
+        ctx.globalCompositeOperation='copy';
         ctx.drawImage(buffer,0,0,target.width,target.height);
       }
     };
