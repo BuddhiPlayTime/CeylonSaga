@@ -89,14 +89,19 @@ export async function optimizeUnits(js,stats) {
   for(const [rig,asset,model,colorKey='color'] of [
     ['villagerAsset','villagerTextures','Villager_Male','basecolor'],
     ['archerRig','archerAsset','Archer'],
-    ['soldierRig','swordsmanAsset','Swordsman']
+    ['soldierRig','swordsmanAsset','Swordsman'],
+    ['cavalryAsset','cavalryTextures','Horseman','basecolor'],
+    ['horseArcherAsset','horseArcherTextures','Horsemen_Archer','basecolor']
   ]){
     if(!js.includes(rig+'='))continue;
-    const material=new RegExp(asset+'='+/\{(?:color|basecolor):"[^"]+",normal:"[^"]+",rm:"[^"]+"\}/.source);
+    const mounted=rig==='cavalryAsset'||rig==='horseArcherAsset';
+    const material=new RegExp(asset+'='+/\{(?:color|basecolor):"[^"]+",normal:"[^"]+",(?:rm:"[^"]+"|roughness:"[^"]+",metallic:"[^"]+")\}/.source);
     if(!material.test(js))throw Error('Missing material for '+model);
     const {data,textures}=await infantryModel(js,rig,asset,model);
     replacements.set(rig,data);
-    js=js.replace(material,asset+'='+JSON.stringify({[colorKey]:textures.color,normal:textures.normal,rm:textures.rm}));
+    // Three reads green for roughness and blue for metalness from the packed GLB map.
+    const maps=mounted?{roughness:textures.rm,metallic:textures.rm}:{rm:textures.rm};
+    js=js.replace(material,asset+'='+JSON.stringify({[colorKey]:textures.color,normal:textures.normal,...maps}));
   }
   js=js.replace(pattern,(full,name,data)=>{
     if(stats[name]||!Object.hasOwn(budgets,name))throw Error('Review rig '+name);
