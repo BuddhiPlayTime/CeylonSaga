@@ -7,26 +7,26 @@ export async function makeBallistaPart(name){
   const bar=(a,b,r,c)=>beam(a,b,r,r,c);
   const ring=(x,z,y,r,h,c,n=12)=>lathe(x,z,[[y,r],[y+h*.22,r*1.035],[y+h*.8,r*1.035],[y+h,r]],c,n);
   if(name==='Foundation'){
-    const heart=0xb97037,honey=0xffcb83,post=0xe99c52;
-    const plank=[0xf6b66c,0xeaa35b,0xedaa5e,0xffc279,0xde924e];
+    const heart=0xb75525,honey=0xff9e52,post=0xf58840;
+    const deck=[0xf6b66c,0xeaa35b,0xedaa5e,0xffc279,0xde924e];
     // Lay boards along their long axis so the baked grain follows the cut.
     for(let i=0;i<16;i++){
       const z=(i-7.5)*.338;
-      beam([-2.705,5.708,z],[2.705,5.708,z],.173,.332,plank[i%5]);
+      beam([-2.705,5.708,z],[2.705,5.708,z],.173,.332,deck[i%deck.length]);
     }
     for(const s of [-1,1])for(const side of [true,false]){
       const pt=(u,y,d=0)=>side?[s*(2.55+d),y,u]:[u,y,s*(2.55+d)];
       const run=(u,y,w,h,d,c,l=1)=>beam(pt(u-w/2,y),pt(u+w/2,y),h,d,c,l);
       // Rough-sawn planks with a recessed lower edge and a sunlit bevel.
       function board(u,y,w){
-        const c=plank[Math.floor(rand()*plank.length)],d=.124+rand()*.027;
+        const c=0xfc8c42,shade=1.04+rand()*.18,d=.124+rand()*.027;
         const profile=[[-.194,.081],[-.147,d],[.139,d],[.187,d-.046],[.187,-.12],[-.194,-.12]];
         for(let i=0;i<profile.length;i++){
           const edge=(k,v)=>pt(u+v*w/2,y+profile[k][0],profile[k][1]);
           const j=(i+1)%profile.length;
           const quad=[edge(i,-1),edge(j,-1),edge(j,1),edge(i,1)];
           if((side?1:-1)*s<0)quad.reverse();
-          face(quad,c,[.56,1.07,1.34,.98,.66,.54][i],[.87,1,1,.87],.084);
+          face(quad,c,shade*[.56,1.07,1.34,.98,.66,.54][i],[.87,1,1,.87],.084);
         }
         // Small tapered checks, inset to leave room for the corner bindings.
         const v=u-w*.31+rand()*w*.47;
