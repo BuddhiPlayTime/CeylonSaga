@@ -2,7 +2,7 @@
 // account permissions, notifications and game event handlers stay attached.
 (() => {
   const main=document.querySelector('main');
-  main.dataset.unitScale='2';
+  main.dataset.unitScale='1.8';
   // Keep WebGL independent of the dock's changing CSS size and visibility.
   // Training and group portraits also read the full frame from this canvas.
   window.mobilePortraitRenderer=(target,Three)=>{

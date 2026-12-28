@@ -29,14 +29,6 @@ function mobileSize(renderer,canvas) {
 
 function tuneGame(file) {
   let js = readFileSync(file,'utf8');
-  patch('document.querySelector("#portrait"),n=new T.WebGLRenderer({canvas:t,alpha:!0,antialias:!0})',
-        'document.querySelector("#portrait"),n=window.mobilePortraitRenderer(t,T)');
-  // Match the touch browser's model scale on the native release bundle.
-  patch('s.add(s.ring),cacheUnitRig(s)','s.add(s.ring),s.bodyGroup.scale.multiplyScalar(2),cacheUnitRig(s)');
-  patch('n.y+=a.horseman?4.2:3','n.y+=a.horseman?8.4:6');
-  patch('n.mesh?5:n.horseman?4:2.75','n.mesh?5:n.horseman?8:5.5');
-  patch('Se.ring.scale.setScalar(1.4)','Se.scale.multiplyScalar(2),Se.ring.scale.setScalar(.7)');
-  patch('3.65:2.6,S.project(c)','3.65:2.6,(h===Se||h.bodyGroup)&&(S.y*=2),S.project(c)');
   // A new PC release may change the minifier output. Fail closed on drift.
   function patch(from,to) {
     if (!js.includes(from) || js.indexOf(from)!==js.lastIndexOf(from))
@@ -48,7 +40,7 @@ function tuneGame(file) {
   patch('const e=renderer.render.bind(renderer),t=new T.Vector2','const e=renderer.mobileOutline,t=new T.Vector2');
   patch('renderer.setSize(innerWidth,innerHeight,!1)','mobileSize(renderer,canvas)');
   patch('renderer.setPixelRatio(Math.min(devicePixelRatio,[1.5,1,.7][t]))','canvas.dataset.quality=e');
-  patch('applyQuality(["low","medium"].includes(preference)?preference:"high")','applyQuality(["low","medium","high"].includes(preference)?preference:"medium")');
+  patch('applyQuality(["low","medium","high"].includes(preference)?preference:touchBrowser?"low":"high")','applyQuality(["low","medium","high"].includes(preference)?preference:"medium")');
   patch('sun.shadow.mapSize.set(4096,4096)','sun.shadow.mapSize.set(2048,2048)');
   patch('?4096:1024;sun.shadow.mapSize','?2048:1024;sun.shadow.mapSize');
   patch('function attachVillager(',profileMobile.toString()+'\n'+mobileRig.toString()+'\n'+mobileSize.toString()+'\nfunction attachVillager(');
