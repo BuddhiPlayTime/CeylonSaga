@@ -419,3 +419,23 @@ main #buildingPanel:not(.showDetails) #stallReserves input {border-radius:6px}
 @media(max-width:700px) {
   main #buildingPanel:not(.showDetails):has(#marketPanel:not([hidden])) #buildingPortrait {display:none}
 }
+
+/* Two horizontal staffing slots. Keep the original button labels for assistive tech. */
+main #buildingPanel:not(.showDetails) #crew:not(:empty):not([hidden]) {
+  display:flex;width:auto;gap:6px;padding:0 0 0 6px;max-height:none;overflow:visible
+}
+main #buildingPanel:not(.showDetails) #crew div {
+  width:144px;border:0;padding:0;margin:0;gap:4px;font:bold 12px/16px Arial;color:#ffe4ad
+}
+main #buildingPanel:not(.showDetails) #crew small {
+  font:11px/14px Arial;overflow:hidden;white-space:nowrap;text-overflow:ellipsis
+}
+main #buildingPanel:not(.showDetails) #crew span:not(:has(small)) {font-size:0}
+main #buildingPanel:not(.showDetails) #crew span:not(:has(small))::before {
+  content:'Empty';font:12px Arial;color:#d7dbbd
+}
+main #buildingPanel:not(.showDetails) #crew button {
+  width:44px;min-width:44px;height:44px;padding:0;border-radius:10px;font-size:0
+}
+main #buildingPanel:not(.showDetails) #crew button::before {content:'+';font:26px Arial;color:#cef19b}
+main #buildingPanel:not(.showDetails) #crew span:has(small) + button::before {content:'−';color:#ffc58e}
