@@ -393,3 +393,29 @@ main #buildingPanel:not(.showDetails) :is(#armyStatus,#hireStatus) {max-width:15
 main #build:not(.showDetails) .choices button::before {font-size:10px}
 main :is(#build,#groupPanel,#fieldStats).showDetails .selectionTools {position:static;order:-1;flex-direction:column}
 main :is(#groupPanel,#fieldStats).showDetails {width:min(560px,var(--wide))}
+
+/* Market quick view. Full steppers, stock figures and help remain under i. */
+main #buildingPanel:not(.showDetails):has(#marketPanel:not([hidden])) .buildingActions {
+  display:grid;grid-template-columns:repeat(2,44px);gap:4px
+}
+main #buildingPanel:not(.showDetails) #marketPanel:not([hidden]) {min-height:0;height:124px;gap:5px}
+main #buildingPanel:not(.showDetails) #marketPanel :is(.cartOrders,#stall) {
+  padding:4px 6px;max-height:none;overflow:hidden
+}
+main #buildingPanel:not(.showDetails) .cartOrders {width:194px;font-size:12px}
+main #buildingPanel:not(.showDetails) #marketPanel h3 {font: bold 13px/16px Georgia;margin:0 0 3px}
+main #buildingPanel:not(.showDetails) #orderList {max-height:95px;overscroll-behavior:contain}
+main #buildingPanel:not(.showDetails) #orderList div {padding:1px 0;gap:3px;font-size:12px}
+main #buildingPanel:not(.showDetails) #orderList small {margin-top:1px;font-size:11px}
+main #buildingPanel:not(.showDetails) #orderList button {padding:0;width:44px;flex:none;height:44px;font-size:12px}
+main #buildingPanel:not(.showDetails) #stall {width:230px}
+main #buildingPanel:not(.showDetails) #stall h3 {font-size:0;gap:0}
+main #buildingPanel:not(.showDetails) #stall h3::before {content:'Sell stock above these limits';font-size:13px}
+main #buildingPanel:not(.showDetails) #stall :is(small,.stallHelp,span,em,button) {display:none}
+main #buildingPanel:not(.showDetails) #stallReserves {grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 7px}
+main #buildingPanel:not(.showDetails) #stallReserves .reserveRow {grid-template-columns:22px minmax(0,1fr);gap:3px}
+main #buildingPanel:not(.showDetails) #stallReserves .reserveStepper {display:block}
+main #buildingPanel:not(.showDetails) #stallReserves input {border-radius:6px}
+@media(max-width:700px) {
+  main #buildingPanel:not(.showDetails):has(#marketPanel:not([hidden])) #buildingPortrait {display:none}
+}
