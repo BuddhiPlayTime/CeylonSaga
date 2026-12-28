@@ -10,9 +10,23 @@
     const view=new Three.WebGLRenderer({canvas:buffer,alpha:true,antialias:true});
     view.setSize(220,240,false);
     const ctx=target.getContext('2d');
+    // Keep the shared training/group scratch canvas out of the visible dock.
+    // A direct tap can change selected without ever hiding the panel.
+    let visible=target.cloneNode(false),pending=false;
+    target.replaceWith(visible);
+    function present(){
+      pending=false;
+      if(!selected||document.getElementById('build').hidden)return;
+      const next=target.cloneNode(false);
+      next.getContext('2d').drawImage(target,0,0);
+      visible.replaceWith(next);
+      visible=next;
+    }
     const frames=new WeakMap();
     return {
       render(scene,camera){
+        // Only publish the final portrait after any intermediate roster draws.
+        if(!pending){pending=true;queueMicrotask(present);}
         // The first group contains the three foot units. Mounted actors are
         // separate groups. Snapshot only the requested model, never its peers.
         const foot=scene.children[0];
