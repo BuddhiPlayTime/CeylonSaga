@@ -116,12 +116,35 @@ main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) :is(#f
 main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) #expeditions {right:calc(var(--right) + var(--step))}
 main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) #chatToggle {right:calc(var(--right) + 2 * var(--step))}
 main:has(:is(#build,#buildingPanel,#groupPanel,#fortPanel):not([hidden])) #onlinePlayers {display:none}
-main :is(#accountPanel,#graphicsPanel) {top:var(--top);max-height:var(--room);overflow:auto;z-index:64;padding:12px}
-main #accountPanel {left:var(--left)}
-main #graphicsPanel {right:var(--right);width:min(390px,94vw)}
-#graphicsPanel .muteMusic {display:flex;align-items:center;gap:10px;min-height:44px;margin:0;border-top:1px solid #ffdf8b25}
-#graphicsPanel input[type=checkbox] {width:22px;height:22px;accent-color:#ecbe68}
-#musicVolume {height:34px}
+/* Compact account and settings popovers */
+main :is(#accountPanel,#graphicsPanel) {
+  top:var(--top);max-height:var(--room);overflow:auto;overscroll-behavior:contain;
+  z-index:64;padding:10px;font:12px/1.3 Arial,sans-serif;
+  background:linear-gradient(135deg,#203c30,#0c211afc);border-radius:12px;
+}
+main #accountPanel {left:var(--left);right:auto;width:min(246px,var(--wide))}
+#accountPanel h2 {font:700 10px Georgia;letter-spacing:1.4px;text-transform:uppercase;color:#edc36c;margin:0 0 3px}
+#accountPanel #accountName {font:bold 15px/1.15 Georgia;margin:0}
+#accountPanel #xpPanel {gap:4px;margin:7px 0;padding:7px 8px;font-size:12px}
+#accountPanel #xpBar {height:7px}
+#accountPanel #xpRemaining {font-size:11px}
+#accountPanel p {margin:4px 0;font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+#accountPanel p:empty {display:none}
+#accountPanel #accountActions button {min-height:36px;width:100%;font-size:13px;padding:4px;margin:4px 0 0}
+main #graphicsPanel {right:var(--right);width:min(338px,var(--wide))}
+#graphicsPanel:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:1px 12px}
+#graphicsPanel>:not(.muteMusic) {grid-column:1}
+#graphicsPanel .muteMusic {grid-column:2;display:flex;align-items:center;gap:7px;min-height:37px;margin:0;border-bottom:1px solid #ffdf8b25}
+#graphicsPanel .muteMusic:has(#musicMute) {grid-row:1/3}
+#graphicsPanel .muteMusic:has(#showFps) {grid-row:3}
+#graphicsPanel .muteMusic:has(#showPing) {grid-row:4}
+#graphicsPanel .muteMusic:has(#showHealthBars) {grid-row:5}
+#graphicsPanel input[type=checkbox] {flex:none;width:18px;height:18px;accent-color:#ecbe68;margin:0}
+#graphicsPanel #quality {margin:0;min-height:36px;font-size:14px;padding:4px 7px}
+#graphicsPanel p {margin:2px 0;font-size:11px;line-height:1.2;color:#c0d5bc}
+#graphicsPanel #musicVolume {height:36px;margin:0}
+#graphicsPanel #settingsDone {grid-column:1/-1;position:static;min-height:36px;margin-top:5px;padding:4px;font-size:14px;background:linear-gradient(#ffe6a2,#dca84f);color:#182b20}
+
 
 
 /* Selection docks and horizontal action trays */
@@ -269,17 +292,7 @@ main #story.tutorial .mission {top:var(--row);left:var(--left)}
 #campaignBook[open] {display:flex;overflow:auto}
 #campaignBook #bookFeatured {position:static}
 #bookMissions {margin:4px 0}
-#settingsDone {position:static}
 @media(max-height:610px){
-  #graphicsPanel:not([hidden]) {display:grid;grid-template-columns:1.3fr 1fr;gap:2px 18px;width:min(530px,var(--wide));align-items:center}
-  #graphicsPanel>:not(.muteMusic) {grid-column:1}
-  #graphicsPanel .muteMusic {grid-column:2;font-size:14px}
-  #graphicsPanel .muteMusic:has(#musicMute) {grid-row:1/3}
-  #graphicsPanel .muteMusic:has(#showFps) {grid-row:3}
-  #graphicsPanel .muteMusic:has(#showPing) {grid-row:4}
-  #graphicsPanel .muteMusic:has(#showHealthBars) {grid-row:5}
-  #graphicsPanel p,#quality {margin:3px 0}
-  #graphicsPanel #settingsDone {grid-column:1/-1;background:#f1ca79;color:#182b20}
   #journey:has(#routes:not([hidden])) {padding:10px 14px;max-height:var(--room)}
   #journey:has(#routes:not([hidden])) h2 {font-size:22px;margin:3px 0}
   #journey:not(.battleResult) .chapterLabel {display:none}
