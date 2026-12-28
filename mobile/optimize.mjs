@@ -29,6 +29,12 @@ function mobileSize(renderer,canvas) {
 
 function tuneGame(file) {
   let js = readFileSync(file,'utf8');
+  // Match the touch browser's model scale on the native release bundle.
+  patch('s.add(s.ring),cacheUnitRig(s)','s.add(s.ring),s.bodyGroup.scale.multiplyScalar(2),cacheUnitRig(s)');
+  patch('n.y+=a.horseman?4.2:3','n.y+=a.horseman?8.4:6');
+  patch('n.mesh?5:n.horseman?4:2.75','n.mesh?5:n.horseman?8:5.5');
+  patch('Se.ring.scale.setScalar(1.4)','Se.scale.multiplyScalar(2),Se.ring.scale.setScalar(.7)');
+  patch('3.65:2.6,S.project(c)','3.65:2.6,(h===Se||h.bodyGroup)&&(S.y*=2),S.project(c)');
   // A new PC release may change the minifier output. Fail closed on drift.
   function patch(from,to) {
     if (!js.includes(from) || js.indexOf(from)!==js.lastIndexOf(from))

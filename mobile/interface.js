@@ -2,6 +2,7 @@
 // account permissions, notifications and game event handlers stay attached.
 (() => {
   const main=document.querySelector('main');
+  main.dataset.unitScale='2';
   const get=id=>document.getElementById(id);
   const toggle=document.createElement('button');
   toggle.id='realmToggle';
