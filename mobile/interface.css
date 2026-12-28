@@ -530,3 +530,39 @@ body main #rankBoard[open] {
   #rankBoard[open] footer {grid-area:4/1/5/-1;padding-top:5px}
   #rankBoard #rankRows .playerDetails {display:grid;gap:1px}
 }
+
+/* Keep the raid filters visible while reports scroll. */
+body main #raidHistory[open] {
+  display:grid;grid-template-columns:1fr auto 44px;grid-template-rows:44px minmax(0,1fr) auto;
+  width:min(570px,var(--wide));height:min(480px,var(--room));padding:6px 8px 8px;gap:0 6px;overflow:hidden
+}
+#raidHistory[open] .chapterLabel {display:none}
+#raidHistory[open] #raidTitle {grid-area:1/1;align-self:center;text-align:left;margin:0 0 0 5px;font:700 18px Georgia}
+#raidHistory[open] form {grid-area:1/3;position:static}
+#raidHistory[open] form button {width:44px;padding:0;font-size:19px}
+#raidHistory[open] nav {grid-area:1/2;margin:0;gap:4px}
+#raidHistory[open] nav button {flex:auto;min-width:44px;padding:0 11px;font:700 13px Arial}
+#raidHistory[open] #raidRows {
+  grid-area:2/1/3/-1;min-height:0;margin-top:5px;border-top:1px solid #977848;
+  font:13px/1.4 Arial;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y
+}
+#raidHistory[open] #raidRows article {
+  grid-template-columns:minmax(0,1fr) 54px 124px;gap:6px;padding:2px 4px 2px 7px;
+  min-height:49px;font:700 13px/16px Arial
+}
+#raidHistory[open] #raidRows small {font:11px/15px Arial}
+#raidHistory[open] #raidRows b {text-align:center;font-size:12px}
+#raidHistory[open] .raidActions {display:flex;justify-content:flex-end;gap:5px}
+#raidHistory[open] #raidRows .raidActions button {width:75px;padding:0;font:700 12px Arial}
+#raidHistory[open] #raidRows .raidActions button:not([title]) {width:44px;font-size:0;background:#304939;color:#ffe4a1}
+#raidHistory[open] .raidActions button:not([title])::before {content:'▶';font:16px Arial}
+#raidHistory[open] #raidStatus {grid-area:3/1/4/-1;font:12px/16px Arial}
+#raidHistory[open] #raidStatus:empty {display:none}
+@media(max-width:455px){
+  #raidHistory[open] nav button {padding:0 5px;font-size:11px}
+  #raidHistory[open] #raidTitle {font-size:14px;margin:0}
+  #raidHistory[open] #raidRows article {grid-template-columns:minmax(0,1fr) 124px;gap:0 4px;padding-block:4px}
+  #raidHistory[open] #raidRows b {grid-area:2/1;text-align:left}
+  #raidHistory[open] .raidActions {grid-area:1/2/3/3}
+}
+body #raidHistory[open] .raidActions:has(button:not([title])) {justify-content:flex-start}
