@@ -3,6 +3,13 @@
 (() => {
   const main=document.querySelector('main');
   main.dataset.unitScale='1.8';
+  const notice=document.getElementById('scoutNotice');
+  if(notice)new MutationObserver(()=>{
+    const message=notice.textContent;
+    if(message.startsWith('New Marketplace order · ')){
+      notice.textContent=message.replace('New Marketplace order · ','Order · ').replace(' for ',' → ');
+    }
+  }).observe(notice,{childList:true});
   // Keep WebGL independent of the dock's changing CSS size and visibility.
   // Training and group portraits also read the full frame from this canvas.
   window.mobilePortraitRenderer=(target,Three)=>{

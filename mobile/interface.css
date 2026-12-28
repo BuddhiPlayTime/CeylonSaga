@@ -29,7 +29,12 @@ button svg {pointer-events:none}
 }
 #loginGate::before {display:block;background-position:center,left center,left 17%}
 .lankaTitle {flex:1;min-width:0;align-self:flex-end;margin:0 0 5vh}
-.lankaTitle h1 {font-size:clamp(24px,4.9vw,72px);white-space:normal}
+.lankaTitle h1 {
+  font-size:clamp(24px,4.9vw,72px);white-space:normal;
+  /* Older WebViews can paint the entire gradient behind transparent text. */
+  background:none;color:#ffe29c;-webkit-text-fill-color:currentColor;
+  filter:none;text-shadow:0 2px #804311,0 3px 3px #2d1508,0 0 12px #000;
+}
 #loginCard {width:clamp(330px,43vw,440px);max-width:100%;margin:0;max-height:var(--room);overflow:auto;padding:20px}
 #accountForm:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #accountForm>* {min-width:0}
@@ -49,9 +54,10 @@ button svg {pointer-events:none}
   #loginCard .loginDivider {margin:0}
 }
 @media(max-width:570px){
-  #loginGate:not([hidden]) {justify-content:center}
-  .lankaTitle {display:none}
-  #loginCard {width:400px}
+  #loginGate:not([hidden]) {justify-content:center;flex-direction:column;gap:8px}
+  .lankaTitle {flex:none;align-self:center;margin:0}
+  .lankaTitle div {display:none}
+  #loginCard {width:400px;min-height:0;max-height:calc(var(--room) - 44px)}
 }
 
 /* Village HUD */
@@ -231,12 +237,17 @@ body dialog button:disabled {touch-action:pan-y}
 main.storyMode #settingsButton,main.scouting #settingsButton,#story #missionCamera {top:var(--top)}
 #story #missionCamera {right:calc(var(--right) + var(--step))}
 main.storyMode #graphicsPanel {top:var(--row);max-height:calc(var(--room) - var(--step) - 6px)}
-#story .mission {left:var(--left);top:var(--top);width:min(300px,34vw);padding:8px 10px}
+main #story .mission,main #story.tutorial .mission {
+  left:var(--left);top:var(--top);width:fit-content;max-width:clamp(170px,29vw,225px);
+  padding:5px 8px;border-left-width:2px;border-radius:0 8px 8px 0;
+  background:#10261ee8;box-shadow:0 2px 6px #0005;
+}
 main #story.tutorial .mission {top:var(--row);left:var(--left)}
-#missionTitle {font-size:clamp(17px,2.3vw,24px);line-height:1.1;margin:2px 0 4px}
-#story .missionGoal {font-size:14px;line-height:1.24}
-#story .chapterLabel {font-size:10px;letter-spacing:1px}
-#story .battleGoals {font-size:12px}
+#story #missionTitle {font:bold clamp(13px,1.8vw,16px)/1.15 Georgia;letter-spacing:0;margin:0 0 3px;color:#ffd57a}
+#story .missionGoal {font:clamp(11px,1.4vw,13px)/1.3 Arial,sans-serif;color:#fff3d5;text-wrap:pretty}
+#story .missionGoal::before,#story .chapterLabel {display:none}
+#story .battleGoals {font-size:inherit}
+#story .battleGoals>span {padding:2px 0}
 #march {max-width:42vw;padding:6px 10px;bottom:var(--foot);right:var(--right);font-size:12px}
 #story:has(#fieldStats:not([hidden])) #march {display:none}
 #siegePanel,#siegePanel:has(#bridgeChoices:not([hidden])) {bottom:var(--foot);right:var(--right);max-height:calc(var(--room) - var(--step));overflow:auto}
@@ -672,10 +683,61 @@ main.scouting #scoutBar #scoutProfile {
 #scoutBar #scoutProfile small {font:700 12px/15px Arial;letter-spacing:.5px;white-space:nowrap;color:#ffda85}
 main #scoutBar button {display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:8px}
 main #scoutBar #returnHome {background:#294536;color:#ffe1a0}
+main:not(.scouting) #scoutNotice:not(:empty) {
+  right:var(--right);bottom:calc(var(--foot) + 2 * var(--step));
+  max-width:min(260px,var(--wide));margin:0;padding:5px 9px;
+  border-radius:8px;font:600 12px/1.25 Arial,sans-serif;
+  box-shadow:0 2px 6px #0005;
+}
 main.scouting #scoutNotice:not(:empty) {bottom:calc(var(--foot) + 105px);margin:0;font-size:12px}
 @media(max-width:430px){
   main.scouting #scoutBar:not([hidden]) {width:246px;grid-template-columns:repeat(3,1fr);border-radius:12px}
   main.scouting #scoutBar #scoutProfile {grid-column:1/-1}
   main #scoutBar button {width:100%}
   main.scouting #scoutNotice:not(:empty) {bottom:calc(var(--foot) + 160px)}
+}
+
+/* Story dialogue and replay controls */
+main.raidReplay:has(> #exitReplay:not([hidden])) #stock {
+  right:calc(var(--right) + 98px);max-width:calc(var(--wide) - 98px);
+}
+main.raidReplay:has(#exitReplay:not([hidden])) > button#exitReplay:not([hidden]),
+main:has(#exitReplay:not([hidden])) > button#exitReplay:not([hidden]) {
+  top:var(--top);right:var(--right);width:92px;
+  height:36px;min-height:36px;padding:0 10px;font:bold 12px Georgia;border-radius:10px;
+}
+main.storyMode:has(> #exitReplay:not([hidden])) #settingsButton {
+  right:calc(var(--right) + 98px);
+}
+main.storyMode:has(> #exitReplay:not([hidden])) #missionCamera {
+  right:calc(var(--right) + 98px + var(--step));
+}
+#story #speech {
+  --figure:min(26vw,50dvh);
+  --gap:calc(var(--figure) * .95);
+}
+#story #speech .chapterFigure {bottom:0;max-height:76dvh;object-fit:contain;object-position:left bottom}
+#story #speech #princePortrait {object-position:right bottom}
+#story #speech>div {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
+  gap:3px 10px;align-items:center;box-sizing:border-box;
+  left:calc(var(--left) + var(--gap));right:auto;bottom:var(--foot);
+  width:min(680px,var(--wide) - var(--gap));max-height:min(52dvh,var(--room) - 50px);
+  padding:9px 12px;border-radius:12px;box-shadow:0 4px 14px #0006;overflow:hidden;
+}
+#story #speech.prince>div {left:auto;right:calc(var(--right) + var(--gap))}
+#story #speech strong {font:bold 14px Georgia;letter-spacing:0}
+#story #speech blockquote {
+  margin:0;min-height:0;align-self:stretch;overflow:auto;touch-action:pan-y;
+  overscroll-behavior:contain;font:clamp(13px,3.6dvh,16px)/1.5 sans-serif;
+}
+#story #speech button {
+  grid-area:1/2/3/3;min-width:44px;max-width:86px;min-height:44px;
+  white-space:normal;padding:4px 9px;font:bold 12px Georgia;border-radius:10px;
+}
+@media(max-aspect-ratio:1/1){
+  #story #speech {--figure:min(58vw,37dvh);--gap:0px}
+  #story #speech .chapterFigure {bottom:40dvh;max-height:min(48dvh,var(--room) - 40dvh - 44px)}
+  #story #speech>div {height:41dvh;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
+  #story #speech button {grid-area:3/1;max-width:none}
 }
