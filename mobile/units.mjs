@@ -1,3 +1,4 @@
+import {archerModel} from './archer.mjs';
 import {MeshoptSimplifier as meshopt} from 'meshoptimizer';
 
 // Triangle budgets per independently animated body. Heroes have close-up dialogue scenes.
@@ -84,8 +85,19 @@ export async function optimizeUnits(js,stats) {
   if(!js.includes('geometries:['))return js;
   await meshopt.ready;
   const pattern=/(?:const |,)(\w+)=\{(?:asset:\{)?metadata:\{[^}]+\},(?:geometries:\[\{)?uuid:"[^"]+",type:"BufferGeometry",(?:name:"[^"]*",)?data:(\{attributes:\{[^;]*?\})(?=\}(?:\]|,soldierGrip=))/g;
+  const archer=js.includes('archerRig=')?await archerModel(js):null;
+  if(archer){
+    const material=/archerAsset=\{color:"[^"]+",normal:"[^"]+",rm:"[^"]+"\}/;
+    if(!material.test(js))throw Error('Missing archer material');
+    js=js.replace(material,'archerAsset='+JSON.stringify(archer.textures));
+  }
   js=js.replace(pattern,(full,name,data)=>{
     if(stats[name]||!Object.hasOwn(budgets,name))throw Error('Review rig '+name);
+    if(name==='archerRig'){
+      const original=data.match(/position:\{[^}]*array:"([^"]+)"/)[1];
+      stats[name]=[Buffer.byteLength(original,'base64')/36,archer.data.index.array.length/3];
+      return full.slice(0,-data.length)+JSON.stringify(archer.data);
+    }
     return full.slice(0,-data.length)+geometry(name,data,stats);
   });
   return js.replace(/const swordAsset=\{meshes:\[\{position:"([^"]+)",normal:"([^"]+)",uv:"([^"]+)"\}\]/,
