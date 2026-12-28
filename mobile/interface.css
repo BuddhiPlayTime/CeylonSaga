@@ -566,3 +566,41 @@ body main #raidHistory[open] {
   #raidHistory[open] .raidActions {grid-area:1/2/3/3}
 }
 body #raidHistory[open] .raidActions:has(button:not([title])) {justify-content:flex-start}
+
+/* Touch campaign book: chapter rail and independently scrolling missions. */
+body main #campaignBook[open] {
+  display:grid;width:min(760px,var(--wide));height:min(466px,var(--room));
+  grid-template-columns:clamp(160px,25vw,202px) minmax(0,1fr) 44px;
+  grid-template-rows:23px 21px minmax(0,1fr) auto;
+  grid-template-areas:"title featured close" "progress featured close" "tabs missions missions" "note missions missions";
+  gap:0 7px;padding:7px;overflow:hidden
+}
+#campaignBook[open] .chapterLabel {display:none}
+#campaignBook[open] form {grid-area:close;position:static}
+#campaignBook[open] form button {width:44px;padding:0}
+#campaignBook[open] #bookTitle {grid-area:title;margin:0;font:700 17px/23px Georgia}
+#campaignBook[open] #bookProgress {grid-area:progress;font:11px/18px Arial}
+#campaignBook[open] #bookFeatured {grid-area:featured;width:100%;margin:0;padding:3px 8px;font:700 13px/16px Georgia}
+#campaignBook[open] #bookTabs {
+  grid-area:tabs;flex-direction:column;gap:6px;margin:6px 0;overflow:auto;scrollbar-width:thin
+}
+#campaignBook[open] #bookTabs button {flex:none;min-width:0;min-height:48px;padding:7px;font:700 12px/17px Georgia}
+#campaignBook[open] #bookNote {grid-area:note;font:11px/15px Arial;color:#dfd6b9;margin:0;padding:6px 3px;border-top:1px solid #b89c6355;text-align:left}
+#campaignBook[open] #bookMissions {grid-area:missions;min-height:0;margin:6px 0 0;scrollbar-width:thin;overscroll-behavior:contain;touch-action:pan-y}
+#campaignBook[open] #bookMissions li {min-height:0;padding:1px 4px;gap:4px;grid-template-columns:23px minmax(0,1fr) auto auto}
+#campaignBook[open] #bookMissions :is(.bookSection,.bookChapter) {padding:5px 7px;margin:0;font:700 13px/16px Georgia}
+#campaignBook[open] #bookMissions .bookName {font:700 13px/16px Georgia;padding:2px 0}
+#campaignBook[open] #bookMissions small {font-size:11px}
+#campaignBook[open] #bookMissions span {grid-column:3;font:11px Arial}
+#campaignBook[open] #bookMissions button:not(.bookName) {grid-area:1/4;padding:0 8px;font:700 12px Arial}
+#campaignBook[open] #bookMissions .bookConditions {padding:6px 8px 6px 31px;font:12px/16px Arial}
+#campaignBook[open] #bookMissions .bookConditions strong {margin:0}
+@media(max-width:560px){
+  body main #campaignBook[open] {
+    grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:23px 21px auto auto minmax(0,1fr) auto;
+    grid-template-areas:"title close" "progress close" "featured featured" "tabs tabs" "missions missions" "note note"
+  }
+  #campaignBook[open] #bookTabs {flex-direction:row;margin-bottom:0}
+  #campaignBook[open] #bookTabs button {flex:1;min-width:128px}
+  #campaignBook[open] #bookMissions span {font-size:10px}
+}
