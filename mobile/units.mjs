@@ -86,16 +86,17 @@ export async function optimizeUnits(js,stats) {
   await meshopt.ready;
   const pattern=/(?:const |,)(\w+)=\{(?:asset:\{)?metadata:\{[^}]+\},(?:geometries:\[\{)?uuid:"[^"]+",type:"BufferGeometry",(?:name:"[^"]*",)?data:(\{attributes:\{[^;]*?\})(?=\}(?:\]|,soldierGrip=))/g;
   const replacements=new Map();
-  for(const [rig,asset,model] of [
+  for(const [rig,asset,model,colorKey='color'] of [
+    ['villagerAsset','villagerTextures','Villager_Male','basecolor'],
     ['archerRig','archerAsset','Archer'],
     ['soldierRig','swordsmanAsset','Swordsman']
   ]){
     if(!js.includes(rig+'='))continue;
-    const material=new RegExp(asset+'='+/\{color:"[^"]+",normal:"[^"]+",rm:"[^"]+"\}/.source);
+    const material=new RegExp(asset+'='+/\{(?:color|basecolor):"[^"]+",normal:"[^"]+",rm:"[^"]+"\}/.source);
     if(!material.test(js))throw Error('Missing material for '+model);
     const {data,textures}=await infantryModel(js,rig,asset,model);
     replacements.set(rig,data);
-    js=js.replace(material,asset+'='+JSON.stringify(textures));
+    js=js.replace(material,asset+'='+JSON.stringify({[colorKey]:textures.color,normal:textures.normal,rm:textures.rm}));
   }
   js=js.replace(pattern,(full,name,data)=>{
     if(stats[name]||!Object.hasOwn(budgets,name))throw Error('Review rig '+name);
