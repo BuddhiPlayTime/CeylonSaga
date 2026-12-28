@@ -3,10 +3,10 @@ import {fileURLToPath} from 'node:url';
 
 // The GLB and the animated FBX share the same bind pose in metres and cm.
 // Keep the game's skeleton, clips and grip, remapping the GLB's joint palette.
-export async function archerModel(source){
-  const doc=await new NodeIO().read(fileURLToPath(new URL('./Mobile_Source/Units/Archer_Mobile.glb',import.meta.url)));
+export async function infantryModel(source,rigName,assetName,model){
+  const doc=await new NodeIO().read(fileURLToPath(new URL('./Mobile_Source/Units/'+model+'_Mobile.glb',import.meta.url)));
   const root=doc.getRoot(),mesh=root.listMeshes()[0].listPrimitives()[0];
-  const rig=source.slice(source.indexOf('archerRig='),source.indexOf('archerAsset='));
+  const rig=source.slice(source.indexOf(rigName+'='),source.indexOf(assetName+'='));
   const names=new Map([...rig.matchAll(/uuid:"([^"]+)",type:"Bone",name:"([^"]+)"/g)].map(m=>[m[1],m[2]]));
   const bones=JSON.parse(rig.match(/skeletons:\[\{bones:(\[[^\]]+\])/)[1]).map(id=>names.get(id));
   const palette=root.listSkins()[0].listJoints().map(node=>{
@@ -23,7 +23,7 @@ export async function archerModel(source){
   const skinWeight=attr('WEIGHTS_0');
   const skinIndex=Uint16Array.from(attr('JOINTS_0'),(joint,i)=>{
     const id=palette[joint];
-    if(skinWeight[i] && !(id>=0))throw Error('Unmapped archer joint '+joint);
+    if(skinWeight[i] && !(id>=0))throw Error('Unmapped '+model+' joint '+joint);
     return skinWeight[i]?id:0;
   });
   const attributes={};

@@ -1,4 +1,4 @@
-import {archerModel} from './archer.mjs';
+import {infantryModel} from './infantry.mjs';
 import {MeshoptSimplifier as meshopt} from 'meshoptimizer';
 
 // Triangle budgets per independently animated body. Heroes have close-up dialogue scenes.
@@ -85,18 +85,25 @@ export async function optimizeUnits(js,stats) {
   if(!js.includes('geometries:['))return js;
   await meshopt.ready;
   const pattern=/(?:const |,)(\w+)=\{(?:asset:\{)?metadata:\{[^}]+\},(?:geometries:\[\{)?uuid:"[^"]+",type:"BufferGeometry",(?:name:"[^"]*",)?data:(\{attributes:\{[^;]*?\})(?=\}(?:\]|,soldierGrip=))/g;
-  const archer=js.includes('archerRig=')?await archerModel(js):null;
-  if(archer){
-    const material=/archerAsset=\{color:"[^"]+",normal:"[^"]+",rm:"[^"]+"\}/;
-    if(!material.test(js))throw Error('Missing archer material');
-    js=js.replace(material,'archerAsset='+JSON.stringify(archer.textures));
+  const replacements=new Map();
+  for(const [rig,asset,model] of [
+    ['archerRig','archerAsset','Archer'],
+    ['soldierRig','swordsmanAsset','Swordsman']
+  ]){
+    if(!js.includes(rig+'='))continue;
+    const material=new RegExp(asset+'='+/\{color:"[^"]+",normal:"[^"]+",rm:"[^"]+"\}/.source);
+    if(!material.test(js))throw Error('Missing material for '+model);
+    const {data,textures}=await infantryModel(js,rig,asset,model);
+    replacements.set(rig,data);
+    js=js.replace(material,asset+'='+JSON.stringify(textures));
   }
   js=js.replace(pattern,(full,name,data)=>{
     if(stats[name]||!Object.hasOwn(budgets,name))throw Error('Review rig '+name);
-    if(name==='archerRig'){
+    if(replacements.has(name)){
+      const replacement=replacements.get(name);
       const original=data.match(/position:\{[^}]*array:"([^"]+)"/)[1];
-      stats[name]=[Buffer.byteLength(original,'base64')/36,archer.data.index.array.length/3];
-      return full.slice(0,-data.length)+JSON.stringify(archer.data);
+      stats[name]=[Buffer.byteLength(original,'base64')/36,replacement.index.array.length/3];
+      return full.slice(0,-data.length)+JSON.stringify(replacement);
     }
     return full.slice(0,-data.length)+geometry(name,data,stats);
   });
