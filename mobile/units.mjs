@@ -6,7 +6,7 @@ const budgets={
   villagerAsset:4200,soldierRig:3800,archerRig:4200,forestEnemyRig:4000,
   horseAsset:5600,cavalryAsset:4300,horseArcherAsset:4600,
   abhayaAsset:9500,mahanagaAsset:9500,assaguththaAsset:6500,tissaAsset:9000,sumittaAsset:9000,
-  wolfAsset:4800,ravagerAsset:4800,serpentData:7400,basiliskData:8000,
+  wolfAsset:4800,ravagerAsset:4800,serpentData:null,basiliskData:null,
   bowGeometryData:780,swordAsset:800
 };
 const decode=(text,Type)=>new Type(Uint8Array.from(Buffer.from(text,'base64')).buffer);
@@ -72,12 +72,29 @@ function geometry(name,data,stats) {
   if(!attrs.position||!attrs.uv||!attrs.normal||(!attrs.skinWeight&&name!=='bowGeometryData'))
     throw Error('Review Android unit attributes: '+name);
   const index=data.match(/index:\{type:"Uint(?:16|32)Array",array:\[([^\]]+)\]/);
-  const faces=reduce(name,attrs,index?.[1].split(','),stats);
+  const original=index?.[1].split(',');
+  // Serpents only appear as bosses. Keep the entire source mesh intact.
+  if(budgets[name]===null){
+    const triangles=(original?.length??attrs.position.length/3)/3;
+    stats[name]=[triangles,triangles];
+    return data;
+  }
+  // Shared enemies keep their small mesh and a packed original for boss encounters.
+  let bossMesh;
+  if(['wolfAsset','ravagerAsset','forestEnemyRig'].includes(name)){
+    bossMesh={attributes:{}};
+    for(const [key,{itemSize,type}] of Object.entries(layout)){
+      bossMesh.attributes[key]={itemSize,type,bytes:encode(attrs[key])};
+    }
+    if(original)bossMesh.index=encode(Uint32Array.from(original));
+    stats[name+'Boss']=[(original?.length??attrs.position.length/3)/3,(original?.length??attrs.position.length/3)/3];
+  }
+  const faces=reduce(name,attrs,original,stats);
   const attributes={};
   for(const [key,{itemSize,type,binary}] of Object.entries(layout)){
     attributes[key]={itemSize,type,normalized:false,array:binary?encode(attrs[key]):Array.from(attrs[key])};
   }
-  return JSON.stringify({attributes,index:{type:'Uint16Array',array:Array.from(faces)},
+  return JSON.stringify({attributes,bossMesh,index:{type:'Uint16Array',array:Array.from(faces)},
     groups:[{start:0,count:faces.length,materialIndex:0}]});
 }
 
