@@ -334,3 +334,62 @@ body.placing main :is(#expeditions,#findBase,#chatToggle),main:has(#fortMenu:not
 #graphicsPanel:not([hidden]) ~ #mobileStats {visibility:hidden}
 #graphicsPanel .muteMusic:has(#mobileProfile) {grid-row:6}
 main.storyMode #mobileStats:not([hidden]) {display:block!important}
+
+/* Compact touch HUD, independent of desktop scaling. */
+:root {--tap:44px;--step:46px;--row:calc(var(--top) + var(--step))}
+main #accountButton {width:var(--tap);padding:0;border-radius:50%}
+main #accountButton .playerDetails {display:none}
+main #stock {height:36px;width:auto;max-width:calc(var(--wide) - var(--step) - 4px);padding:1px 3px}
+main #stock .resource {padding:0 clamp(4px,1vw,10px);column-gap:3px}
+main #stock .resource span {font-size:0}
+main #stock .resource .productionRate {font-size:10px;line-height:12px}
+main #stock .resource:not(:has(small)) strong {grid-row:1/3}
+main #stock .resource strong {font-size:12px;line-height:14px}
+main #stock svg {width:19px}
+main :is(#settingsButton,#campaignButton,#findIdle,#realmToggle,#chatToggle,#findBase,#expeditions) {scale:.89}
+main :is(#build,#groupPanel,#fieldStats) .selectionTools {
+  display:flex;flex:none;order:10;gap:4px;position:sticky;right:0;z-index:2;
+  background:#14281f;border-radius:24px;pointer-events:auto
+}
+.selectionTools button {padding:0;width:44px;height:44px;border-radius:50%;font:bold italic 22px Georgia;color:#ffe0a0}
+.selectionTools button:last-child {font:26px Arial;border-color:#f2c874}
+.selectionTools button[aria-expanded=true] {background:#efc46e;color:#18291b}
+main :is(#build,#groupPanel,#fieldStats):not(.showDetails):not([hidden]) {
+  width:max-content;min-width:0;max-width:var(--wide);height:auto;min-height:58px;
+  padding:5px;gap:6px;align-items:center;flex-wrap:nowrap;overflow-y:hidden
+}
+main #build:not(.showDetails):not(.military) {width:min(736px,var(--wide))}
+main #build:not(.showDetails) #portrait {width:44px;height:50px;flex:none}
+main #build:not(.showDetails) :is(.stats,#unitDetails .statBody),
+main #build:not(.showDetails):not(.military) #unitDetails,
+main :is(#groupPanel,#fieldStats):not(.showDetails) :is(.unitMetrics,.statBody:has(.unitCounts) strong),
+main :is(#build,#groupPanel,#fieldStats):not(.showDetails) .stanceCommands::before {display:none}
+main #build:not(.showDetails) #unitDetails {min-width:0;flex:none;padding:0;border:none}
+main #build:not(.showDetails) .orders {border:0;padding:0}
+main #build:not(.showDetails) .choices {--row:50px;gap:4px;scrollbar-width:none;scrollbar-gutter:auto}
+main #build:not(.showDetails) .choices button {width:59px;padding:1px;font-size:0;line-height:0}
+main #build:not(.showDetails) .choices canvas {width:100%;height:auto}
+main #build:not(.showDetails) .choices :is(.cost,.fortCost) {display:none}
+main #build:not(.showDetails) #practice {width:44px;height:44px;padding:0;font-size:0}
+main #build:not(.showDetails) #practice::after {content:'◎';font:26px Arial}
+main :is(#build,#groupPanel,#fieldStats):not(.showDetails) .stanceCommands {display:flex;gap:4px;padding:0;border:0}
+main :is(#build,#groupPanel,#fieldStats):not(.showDetails) .stanceCommands button {width:44px;height:44px;font-size:0;gap:0;justify-content:center;padding:0}
+main :is(#build,#groupPanel,#fieldStats):not(.showDetails) .stanceCommands svg {width:24px;height:24px}
+main :is(#groupPanel,#fieldStats):not(.showDetails) .statBody {flex:none}
+main :is(#groupPanel,#fieldStats):not(.showDetails) .unitCounts {margin:0 3px 2px;height:auto}
+main :is(#groupPanel,#fieldStats):not(.showDetails) progress {margin:3px 0 0;height:4px;display:block}
+main #buildingPanel:not(.showDetails) {width:max-content;padding:5px;gap:6px;align-items:center}
+main #buildingPanel:not(.showDetails) #buildingPortrait {width:46px;height:50px}
+main #buildingPanel:not(.showDetails) .buildingStats {width:auto;flex:none;min-width:0}
+main #buildingPanel:not(.showDetails) .buildingActions {margin:0}
+main #buildingPanel:not(.showDetails) :is(#buildingName,#buildingInfo,.healthLabel,#demolish,.upgradeLabel,.upgradePrice,#palaceMax),
+main #buildingPanel:not(.showDetails) :is(#armyCommands,#palaceCommands) h3 {display:none}
+main #buildingPanel:not(.showDetails) :is(#armyCommands,#palaceCommands,#buildingUpgrades) {width:auto;min-width:0;flex:none;padding:0;border:none;gap:4px;grid-template-columns:none;grid-auto-columns:auto}
+main #buildingPanel:not(.showDetails) :is(#armyCommands,#palaceCommands,#buildingUpgrades) button:not([hidden]) {display:flex;align-items:center;justify-content:center;width:50px;min-width:0;height:50px;padding:2px;margin:0}
+main #buildingPanel:not(.showDetails) :is(#armyCommands,#palaceCommands) button span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+main #buildingPanel:not(.showDetails) .trainingPortrait {width:40px;height:44px}
+main #buildingPanel:not(.showDetails) :is(#armyStatus,#hireStatus):empty {display:none}
+main #buildingPanel:not(.showDetails) :is(#armyStatus,#hireStatus) {max-width:150px;font-size:11px}
+main #build:not(.showDetails) .choices button::before {font-size:10px}
+main :is(#build,#groupPanel,#fieldStats).showDetails .selectionTools {position:static;order:-1;flex-direction:column}
+main :is(#groupPanel,#fieldStats).showDetails {width:min(560px,var(--wide))}

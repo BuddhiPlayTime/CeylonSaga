@@ -66,7 +66,49 @@
     };
     new MutationObserver(adapt).observe(el,{childList:true});
   }
+  // Keep selection tools outside the stats subtree, which refreshes during combat.
+  for(const id of ['build','groupPanel','fieldStats']){
+    const dock=get(id);
+    const tools=document.createElement('div');
+    tools.className='selectionTools';
+    tools.innerHTML='<button aria-label="Selection details" aria-expanded="false">i</button><button aria-label="Deselect units">&#215;</button>';
+    const info=tools.firstElementChild;
+    function expand(on){
+      dock.classList.toggle('showDetails',on);
+      info.setAttribute('aria-expanded',String(on));
+      dock.scrollLeft=0;
+    }
+    info.onclick=()=>expand(!dock.classList.contains('showDetails'));
+    tools.lastElementChild.onclick=()=>{
+      if(id==='fieldStats'){
+        const chosen=dock.querySelector('.stanceCommands')?.mission?.chosen();
+        if(!chosen)return;
+        for(const unit of chosen)unit.ring.visible=false;
+        chosen.length=0;
+        dock.hidden=true;
+      }else{
+        if(document.body.classList.contains('placing'))choose(null);
+        selectVillager(null);
+      }
+    };
+    dock.append(tools);
+    new MutationObserver(()=>{if(dock.hidden)expand(false)})
+      .observe(dock,{attributes:true,attributeFilter:['hidden']});
+  }
   const panel=get('buildingPanel');
+  const buildingInfo=document.createElement('button');
+  buildingInfo.setAttribute('aria-label','Building details');
+  buildingInfo.textContent='i';
+  const details=on=>{
+    panel.classList.toggle('showDetails',on);
+    buildingInfo.setAttribute('aria-expanded',String(on));
+    panel.scrollLeft=0;
+  };
+  details(false);
+  buildingInfo.onclick=()=>details(!panel.classList.contains('showDetails'));
+  get('closeBuilding').before(buildingInfo);
+  new MutationObserver(()=>{if(panel.hidden)details(false)})
+    .observe(panel,{attributes:true,attributeFilter:['hidden']});
   new MutationObserver(()=>{if(!panel.hidden)panel.scrollLeft=panel.scrollTop=0})
     .observe(panel,{attributes:true,attributeFilter:['hidden']});
 })();
