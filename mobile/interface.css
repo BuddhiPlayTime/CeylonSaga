@@ -604,3 +604,52 @@ body main #campaignBook[open] {
   #campaignBook[open] #bookTabs button {flex:1;min-width:128px}
   #campaignBook[open] #bookMissions span {font-size:10px}
 }
+
+/* Expedition picker only. Battle results retain their own layout. */
+body main #journey[open]:not(.battleResult):has(:is(#routes,#expeditionParty):not([hidden])) {
+  width:min(650px,var(--wide));height:fit-content;max-height:var(--room);padding:8px 9px;
+  overflow:auto;overscroll-behavior:contain
+}
+#journey[open]:not(.battleResult) .chapterLabel {display:none}
+#journey[open]:not(.battleResult):has(:is(#routes,#expeditionParty):not([hidden])) h2 {
+  font:700 18px/23px Georgia;text-align:left;margin:0 50px 0 3px
+}
+body main #journey[open]:not(.battleResult):has(:is(#routes,#expeditionParty):not([hidden])) #journeyInfo {padding:0;margin:1px 50px 7px 3px;text-align:left;font:12px/16px Arial;min-height:19px}
+#journey[open]:not(.battleResult):has(:is(#routes,#expeditionParty):not([hidden])) #leaveJourney {
+  position:absolute;top:6px;right:8px;margin:0;padding:0;width:44px;height:44px;font-size:0
+}
+#journey[open]:has(#routes:not([hidden])) #leaveJourney::before {content:'×';font:22px Arial}
+#journey[open]:has(#expeditionParty:not([hidden])) #leaveJourney::before {content:'←';font:22px Arial}
+#journey[open] #routes {gap:8px}
+#journey[open] #routes .routeArt {height:clamp(78px,24dvh,128px)}
+#journey[open] #routes .routeArt strong {font:700 16px/20px Georgia;padding:0 4px 4px}
+#journey[open] #routes .routeStats {font:700 11px/15px Arial;gap:5px;padding:3px}
+#journey[open] #routes .routeFoes {display:none}
+#journey[open] #routes .routeAction {display:grid;place-items:center;margin:auto 5px 5px;min-height:34px;padding:3px;font:700 12px/15px Arial}
+#journey[open] #expeditionParty:not([hidden]) {display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px}
+#journey[open] #partyRows {grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0}
+#journey[open] #partyRows>div {grid-template-columns:44px 1fr;align-items:center;padding:6px 3px 4px;gap:6px 3px}
+#journey[open] #partyRows .partyPortrait {width:39px;height:43px;box-shadow:none}
+#journey[open] #partyRows label {font:700 12px/14px Arial;text-align:left;justify-self:start}
+#journey[open] #partyRows small {font:11px/13px Arial;margin:2px 0 0}
+#journey[open] #partyRows .partySteps {grid-column:1/-1;gap:2px}
+#journey[open] #partyRows input {font-size:16px;padding:0}
+#journey[open] #expeditionParty .partySummary {margin:0;gap:5px;font:12px Arial}
+#journey[open] #expeditionParty .partyCapacity {margin:0 5px 0 0}
+#journey[open] #partyMeter {height:5px;margin-top:4px}
+#journey[open] #expeditionParty .partySummary button {min-width:46px;padding:0 9px;font:700 12px Arial}
+#journey[open] #expeditionParty #departJourney {margin:0;width:auto;padding:0 14px;font:700 14px Georgia}
+@media(max-width:628px){
+  #journey[open] #partyRows {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #journey[open] #partyRows>div {grid-template-columns:40px 1fr auto}
+  #journey[open] #partyRows .partySteps {grid-column:3}
+}
+@media(max-width:520px){
+  #journey[open] #routes:not([hidden]) {grid-template-columns:1fr}
+  #journey[open] #partyRows>div {grid-template-columns:44px 1fr}
+  #journey[open] #partyRows .partySteps {grid-column:1/-1}
+  #journey[open] #expeditionParty:not([hidden]) {grid-template-columns:1fr}
+}
+@media(max-width:335px){
+  #journey[open] #partyRows {grid-template-columns:1fr}
+}
