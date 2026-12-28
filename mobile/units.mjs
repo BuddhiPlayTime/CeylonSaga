@@ -43,7 +43,7 @@ function reduce(name,attributes,original,stats) {
   const weights=[.65,.65,.035,.035,.035];
   if(skinIndex)weights.push(...Array(8).fill(.08));
   const [faces]=meshopt.simplifyWithAttributes(indices,position,3,features,stride,weights,null,
-    budgets[name]*3,.035,['Permissive']);
+    Math.min(indices.length,budgets[name]*3),.035,['Permissive']);
   const [dest,n]=meshopt.compactMesh(faces);
   if(n>65535||!faces.length||faces.length%3||faces.some(i=>i>=n))throw Error('Invalid mobile mesh '+name);
   for(const [key,a] of Object.entries(attributes)){
