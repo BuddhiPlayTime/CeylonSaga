@@ -7,8 +7,8 @@ export async function makeBallistaPart(name){
   const bar=(a,b,r,c)=>beam(a,b,r,r,c);
   const ring=(x,z,y,r,h,c,n=12)=>lathe(x,z,[[y,r],[y+h*.22,r*1.035],[y+h*.8,r*1.035],[y+h,r]],c,n);
   if(name==='Foundation'){
-    const heart=0xae5126,honey=0xf69a50,post=0xd77536;
-    const plank=[0xe28647,0xd77536,0xdb7436,0xf19250,0xc86a33];
+    const heart=0xb97037,honey=0xffcb83,post=0xe99c52;
+    const plank=[0xf6b66c,0xeaa35b,0xedaa5e,0xffc279,0xde924e];
     // Lay boards along their long axis so the baked grain follows the cut.
     for(let i=0;i<16;i++){
       const z=(i-7.5)*.338;
