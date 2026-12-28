@@ -3,6 +3,22 @@
 (() => {
   const main=document.querySelector('main');
   main.dataset.unitScale='2';
+  // Keep WebGL independent of the dock's changing CSS size and visibility.
+  // Training and group portraits also read the full frame from this canvas.
+  window.mobilePortraitRenderer=(target,Three)=>{
+    const buffer=document.createElement('canvas');
+    const view=new Three.WebGLRenderer({canvas:buffer,alpha:true,antialias:true});
+    view.setSize(220,240,false);
+    const ctx=target.getContext('2d');
+    return {
+      render(scene,camera){
+        view.setViewport(0,0,220,240);
+        view.render(scene,camera);
+        ctx.clearRect(0,0,target.width,target.height);
+        ctx.drawImage(buffer,0,0,target.width,target.height);
+      }
+    };
+  };
   const get=id=>document.getElementById(id);
   const toggle=document.createElement('button');
   toggle.id='realmToggle';

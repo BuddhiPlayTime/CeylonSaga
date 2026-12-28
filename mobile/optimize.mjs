@@ -29,6 +29,8 @@ function mobileSize(renderer,canvas) {
 
 function tuneGame(file) {
   let js = readFileSync(file,'utf8');
+  patch('document.querySelector("#portrait"),n=new T.WebGLRenderer({canvas:t,alpha:!0,antialias:!0})',
+        'document.querySelector("#portrait"),n=window.mobilePortraitRenderer(t,T)');
   // Match the touch browser's model scale on the native release bundle.
   patch('s.add(s.ring),cacheUnitRig(s)','s.add(s.ring),s.bodyGroup.scale.multiplyScalar(2),cacheUnitRig(s)');
   patch('n.y+=a.horseman?4.2:3','n.y+=a.horseman?8.4:6');
