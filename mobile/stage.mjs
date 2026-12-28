@@ -13,8 +13,6 @@ for(const script of scripts)if(!readdirSync(join(out,'dist')).includes(script.sl
 for(const name of ['touch.js','touch.css','interface.js','interface.css'])cpSync(join(root,'mobile',name),join(out,name));
 if(!html.includes('id="settingsDone"')) throw Error('Missing Android settings');
 const page=html
-  .replace('<button id="settingsDone"', '<label class="muteMusic"><input type="checkbox" id="mobileProfile" autocomplete="off"> Performance profiler</label><button id="settingsDone"')
-  .replace('<div id="fpsDisplay"', '<pre id="mobileStats" hidden aria-live="off"></pre><div id="fpsDisplay"')
   .replace('</head>','<link rel="stylesheet" href="touch.css"><link rel="stylesheet" href="interface.css"></head>').replace('</body>','<script src="interface.js"></script><script src="touch.js"></script></body>')
   .replace('Left-click or drag to select \u00b7 Right-click to move \u00b7 Right-drag to pan','Tap to select or move \u00b7 Hold and drag to select a group \u00b7 Pinch to zoom');
 writeFileSync(join(out,'index.html'),page);
