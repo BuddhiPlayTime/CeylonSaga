@@ -441,3 +441,52 @@ main #buildingPanel:not(.showDetails) #crew button::before {content:'+';font:26p
 main #buildingPanel:not(.showDetails) #crew span:has(small) + button::before {content:'−';color:#ffc58e}
 
 main #build #portrait {display:block;flex:none;object-fit:contain}
+
+/* Landscape alliance hub: fixed navigation rail and a scrolling content pane. */
+body main #allianceBoard[open] {
+  display:grid;grid-template-columns:112px minmax(0,1fr);
+  grid-template-rows:44px auto minmax(0,1fr) auto;
+  grid-template-areas:"banner banner" "tabs tools" "tabs content" "tabs status";
+  width:min(810px,var(--wide));height:min(456px,var(--room));max-height:var(--room);
+  padding:6px;gap:0 8px;overflow:hidden;border:1px solid #c9a060
+}
+body #allianceBoard[open] header {grid-area:banner;margin:0;min-height:0;padding:0 48px;border-radius:6px}
+#allianceBoard[open] header small {display:none}
+#allianceBoard[open] header #allianceTitle {font:700 19px/22px Georgia;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#allianceBoard[open] form[method=dialog] {position:absolute;inset:6px 6px auto auto;margin:0}
+#allianceBoard[open] form[method=dialog] button,#allianceBoard[open] #allianceRefresh {position:static;width:44px;height:44px;padding:0;margin:0;font-size:20px;background:#10271fdd}
+#allianceBoard[open] #allianceRefresh {position:absolute;left:6px;top:6px;font-size:0;gap:0}
+#allianceBoard[open] footer {grid-area:status;padding:3px 1px 0;border:0;min-height:0}
+#allianceBoard[open] footer span {font:11px/14px Arial}
+#allianceBoard[open] nav {grid-area:tabs;flex-direction:column;align-items:stretch;gap:5px;padding:6px 0 0;overflow:auto}
+#allianceBoard[open] nav button {flex:0 0 44px;min-width:0;justify-content:flex-start;font:700 12px Arial;gap:4px;padding:0 5px}
+#allianceBoard[open] nav svg {display:block;width:16px;height:16px;flex:none}
+#allianceBoard[open] #allianceTools {grid-area:tools;gap:4px;padding-top:5px;flex-wrap:nowrap;overflow:auto}
+#allianceBoard[open] #allianceTools input {padding:5px;font-size:16px}
+#allianceBoard[open] #allianceRows {grid-area:content;min-height:0;border:0;padding:6px 0 0;overflow:auto;overscroll-behavior:contain;gap:6px}
+#allianceBoard[open] :is(#allianceTools,#allianceRows) button {font-size:12px;padding:5px 9px;gap:4px}
+#allianceBoard[open] .allianceRow {padding:4px 6px;gap:7px}
+#allianceBoard[open] .allianceRow bdi {font-size:14px}
+#allianceBoard[open] .allianceRow span {font:11px/15px Arial}
+#allianceBoard[open] .allianceRow .royalPortrait {width:36px;height:36px}
+#allianceBoard[open] .leader svg {width:22px;height:22px}
+#allianceBoard[open] .allianceCards {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;flex:1;min-height:92px}
+#allianceBoard[open] #allianceRows .allianceCards button {display:flex;align-items:flex-start;justify-content:flex-end;padding:10px;gap:2px;min-height:0}
+#allianceBoard[open] .allianceCards button:before {background-position:center,center,right top;background-size:auto,auto,auto 104%}
+#allianceBoard[open] .allianceCards button:after {content:'';position:absolute;inset:5px;z-index:-1;background:linear-gradient(0deg,#071912ed,transparent 88%)}
+#allianceBoard[open] .allianceCards svg {margin:0 auto auto 0;width:19px;height:19px}
+#allianceBoard[open] .allianceCards strong {font-size:14px}
+#allianceBoard[open] .allianceCards b {font-size:22px;order:-1}
+#allianceBoard[open] .allianceCards span {font-size:11px}
+#allianceBoard[open] .allianceCards em {display:none}
+#allianceBoard[open] .fortressBanner {min-height:64px;margin:0 0 5px}
+#allianceBoard[open] #allianceRows p {font:13px/1.4 Arial;margin:10px auto}
+@media(max-height:355px){
+  #allianceBoard[open] .allianceCards svg {display:none}
+  #allianceBoard[open] .allianceCards b {margin-bottom:auto}
+}
+@media(max-width:540px){
+  body main #allianceBoard[open] {grid-template-columns:72px minmax(0,1fr);column-gap:4px}
+  #allianceBoard[open] nav button {font-size:10px;flex-direction:column;justify-content:center;gap:1px}
+  #allianceBoard[open] .allianceCards {grid-auto-flow:row;grid-auto-rows:minmax(94px,1fr);min-height:max-content}
+}
