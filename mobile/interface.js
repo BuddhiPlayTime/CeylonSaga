@@ -61,6 +61,17 @@
     };
   };
   const get=id=>document.getElementById(id);
+  // Keep the game's original buttons and their disabled states.
+  for(const [id,label,path] of [
+    ['attackVillage','Attack village','M3 3l4 1 12 12-3 3L4 7zM14 20l6-6m-2 4 3 3M21 3l-4 1-3 3 3 3 3-3zM8 13l-4 4 3 3 4-4M4 14l6 6M6 18l-3 3'],
+    ['nextBase','Next base','M5 5l7 7-7 7M13 5l7 7-7 7'],
+    ['returnHome','Return home','M2 11l10-8 10 8M5 9v12h5v-7h4v7h5V9']
+  ]){
+    const button=get(id);
+    button.setAttribute('aria-label',label);
+    button.title=label;
+    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+  }
   const toggle=document.createElement('button');
   toggle.id='realmToggle';
   toggle.setAttribute('aria-label','Kingdom menu');

@@ -653,3 +653,25 @@ body main #journey[open]:not(.battleResult):has(:is(#routes,#expeditionParty):no
 @media(max-width:335px){
   #journey[open] #partyRows {grid-template-columns:1fr}
 }
+
+/* One scouting strip, leaving the village visible behind it. */
+main.scouting #scoutBar:not([hidden]) {
+  flex-wrap:nowrap;gap:5px;padding:4px;max-width:calc(var(--wide) - var(--step) - 4px);
+  border-radius:26px 10px 10px 26px
+}
+main.scouting #scoutBar #scoutProfile {
+  position:static;order:-1;transform:none;min-width:0;height:44px;
+  gap:7px;padding:0 6px 0 1px;border:0;background:none;box-shadow:none
+}
+#scoutBar #scoutProfile .royalPortrait {position:static;width:39px;height:39px;padding:2px;flex:none}
+#scoutBar #scoutProfile .playerDetails {gap:2px;font:700 14px Georgia;min-width:0}
+#scoutBar #scoutOwner {max-width:min(24vw,144px)}
+#scoutBar #scoutProfile small {font:700 10px Arial;letter-spacing:.6px}
+main #scoutBar button {display:grid;place-items:center;flex:0 0 44px;height:44px;padding:0;border-radius:8px}
+main #scoutBar #returnHome {background:#294536;color:#ffe1a0}
+main #scoutBar #attackVillage {margin-right:5px}
+main.scouting #scoutNotice:not(:empty) {bottom:calc(var(--foot) + 60px);margin:0;font-size:12px}
+@media(max-width:360px){
+  main.scouting #scoutBar #scoutProfile {padding-right:0;gap:4px}
+  #scoutBar #scoutProfile .royalPortrait {width:32px;height:32px}
+}
