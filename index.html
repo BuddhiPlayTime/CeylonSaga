@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=village-gifts-1">
+  <link rel="stylesheet" href="style.css?v=village-likes-1">
 </head>
 <body>
   <dialog id="dailyRewards" aria-labelledby="dailyTitle">
@@ -177,7 +177,11 @@
       <button id="nextBase" title="Next village" aria-label="Next village"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l7 7-7 7M13 5l7 7-7 7"/></svg></button>
       <button id="returnHome" title="Return home" aria-label="Return home"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11l10-8 10 8M5 9v12h5v-7h4v7h5V9"/></svg></button>
       <aside id="scoutProfile" aria-label="Village owner" aria-live="polite"><span class="royalPortrait"><img src="Story/Chapter/Prologue_TheArrival/MahaNaga_Dialogue_2.png" alt=""></span>
-      <span class="playerDetails"><bdi id="scoutOwner"></bdi><small>Level 1</small></span></aside>
+      <span class="playerDetails"><bdi id="scoutOwner"></bdi><small>Level 1</small></span>
+      <button id="villageLike" type="button" aria-label="Like village" aria-pressed="false" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"><path d="M12 21C9 18 2 13 2 8a5.4 5.4 0 0 1 10-3 5.4 5.4 0 0 1 10 3c0 5-7 10-10 13Z"/></svg>
+        <span aria-live="polite">–</span>
+      </button></aside>
     </section>
     <dialog id="giftDialog" aria-labelledby="giftTitle">
       <form id="giftForm">
@@ -306,6 +310,16 @@
       <div id="rankSummary" role="status"></div>
       <ol id="rankRows"></ol>
       <footer><button id="rankPrev">Previous</button><button id="rankMine">My rank</button><button id="rankNext">Next</button></footer>
+    </dialog>
+    <dialog id="storageNotice" aria-labelledby="storageHeadline">
+      <div class="chapterLabel">Development of City</div>
+      <h2 id="storageHeadline">Storage for Magama</h2>
+      <div class="storageIntro">
+        <canvas width="300" height="260" aria-hidden="true"></canvas>
+        <p><strong>Hello, kings of Ruhuna!</strong><br>We’ve added a new building, the <strong>Storage House</strong>. Build one to store <b>1,000 more</b> of each resource. Give it a try!</p>
+      </div>
+      <button class="dismiss">Later</button>
+      <button class="view primary">View mission</button>
     </dialog>
     <dialog id="campaignBook" aria-labelledby="bookTitle">
       <form method="dialog"><button aria-label="Close campaign book">×</button></form>
@@ -438,6 +452,7 @@
         <button data-kind="7">🛒 Marketplace</button>
         <button data-kind="8" hidden>🐎 Stable</button>
         <button data-kind="9">Ballista Tower</button>
+        <button data-kind="10">Storage House</button>
         <button id="fortButton" hidden aria-controls="fortMenu" title="Walls, gates, stairs and towers"><canvas width="176" height="112" aria-hidden="true"></canvas>Timber Walls <span aria-hidden="true">›</span><small class="fortCost"></small></button>
       </div>
       <div id="fortMenu" hidden></div>
@@ -450,8 +465,8 @@
       <path fill="#ffcf64" d="M19 12 23 15 19 18 15 15Z"/>
     </svg>
   </div>
-  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.7da38ee087b87f33.min.js"></script><script src="dist/assets.f7a290c33d469524.min.js"></script><script src="dist/assets.2fb24bcc79b235b4.min.js"></script><script src="dist/assets.2945e84cfadef741.min.js"></script><script src="dist/assets.472c8d6cfc7504e7.min.js"></script><script src="dist/assets.361c836c68a8fab4.min.js"></script><script src="dist/assets.8596377d887f1589.min.js"></script><script src="dist/assets.2c6f0e20e93749ba.min.js"></script><script src="dist/assets.d85e52a958893c2b.min.js"></script><script src="dist/assets.57b2aefdb195601b.min.js"></script><script src="dist/assets.172fc84b5a03fe3b.min.js"></script><script src="dist/assets.29947297b20d3226.min.js"></script><script src="dist/assets.02206590d5b78c28.min.js"></script><script src="dist/assets.5d4babec2cad2bbd.min.js"></script><script src="dist/assets.d1380dd24350e301.min.js"></script><script src="dist/game.b60fb8dee864fc64.min.js"></script></template>
-<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.77a6dd03689b2ed5.min.js"></script></template>
+  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.7da38ee087b87f33.min.js"></script><script src="dist/assets.f7a290c33d469524.min.js"></script><script src="dist/assets.2fb24bcc79b235b4.min.js"></script><script src="dist/assets.2945e84cfadef741.min.js"></script><script src="dist/assets.472c8d6cfc7504e7.min.js"></script><script src="dist/assets.361c836c68a8fab4.min.js"></script><script src="dist/assets.8596377d887f1589.min.js"></script><script src="dist/assets.2c6f0e20e93749ba.min.js"></script><script src="dist/assets.d85e52a958893c2b.min.js"></script><script src="dist/assets.57b2aefdb195601b.min.js"></script><script src="dist/assets.172fc84b5a03fe3b.min.js"></script><script src="dist/assets.29947297b20d3226.min.js"></script><script src="dist/assets.02206590d5b78c28.min.js"></script><script src="dist/assets.5d4babec2cad2bbd.min.js"></script><script src="dist/assets.d1380dd24350e301.min.js"></script><script src="dist/game.98a53ed2f381591d.min.js"></script></template>
+<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.bddc9e41711cb3d7.min.js"></script></template>
 <script src="dist/entry.547bf2d9f5ef5c99.min.js"></script>
 </body>
 </html>
