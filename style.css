@@ -1294,3 +1294,87 @@ main.fortressBattle :is(#scoutProfile,#scoutBar,#stock,#accountButton),main.fort
 .bridgePlayers:not([hidden]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-bottom:6px}
 .bridgePlayers bdi {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#081e19cc;border-radius:5px;font:bold 13px/21px Arial;padding:0 4px;margin-top:3px}
 .bridgePlayers:not([hidden]) + #bridgeChoices:not([hidden]) {border:0;padding-top:0}
+
+/* Global standings and village visits */
+main #rankBoard[open] {width:min(840px,95vw);height:min(820px,92dvh)}
+#rankBoard #rankRows {margin:0;padding:0;list-style:none;overscroll-behavior:contain}
+#rankRows li {position:relative;grid-template-columns:54px 46px minmax(0,1fr) auto}
+#rankRows .rankIdentity {display:flex;min-width:0;align-items:center;gap:8px;flex-wrap:wrap;row-gap:3px}
+#rankRows .rankGuild {
+  display:inline-flex;align-items:center;gap:5px;box-sizing:border-box;
+  padding:3px 8px;border:1px solid #b39350;border-radius:6px;
+  background:linear-gradient(#334c36,#21372a);color:#ffda85;
+  font:700 12px/1.2 Arial;white-space:normal;overflow-wrap:anywhere
+}
+#rankRows .rankGuild::before {
+  content:'';width:10px;height:12px;flex:none;
+  background:linear-gradient(90deg,#ffe4a2 50%,#d59a3d 50%);
+  clip-path:polygon(0 0,100% 0,95% 65%,50% 100%,5% 65%)
+}
+#rankBoard #rankRows .rankXP {font:bold 14px Georgia;color:#efce89;text-align:right}
+#rankBoard[open] #rankRows .rankSelect {
+  position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;
+  background:transparent;box-shadow:none;border:0;text-align:right;touch-action:pan-y
+}
+#rankRows li{padding-right:30px}
+#rankRows .rankSelect::after {content:'›';margin-right:9px;font:22px Georgia;color:#dfbd75}
+#rankRows .rankSelect[aria-expanded=true]::after {content:'⌄'}
+#rankBoard #rankRows .rankSelect:is(:focus-visible,[aria-expanded=true]) {outline:1px solid #f6cc73;outline-offset:-2px;background:#ffd8780d}
+#rankRows li:has(.rankSelect):hover {background-color:#ffdb8110}
+#rankBoard #rankRows .rankVisit {
+  position:relative;grid-column:3/-1;justify-self:end;background:linear-gradient(#ffe3a0,#dca34a);
+  color:#17261b;border:1px solid #ffdf8c;padding:6px 18px;min-height:36px;font:bold 14px Georgia
+}
+#rankRows .rankVisit[hidden]{display:none}
+@media(max-width:600px){
+  #rankRows li {grid-template-columns:36px 38px minmax(0,1fr) auto}
+  #rankRows .rankGuild {padding:2px 5px;font-size:10px}
+  #rankBoard #rankRows .rankXP {font-size:12px}
+}
+
+/* Compact scouting dock */
+.scouting #scoutBar:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) repeat(4,44px);width:min(460px,95%);border-radius:28px 12px 12px 28px;gap:6px;padding:6px;background:linear-gradient(115deg,#224333,#0d201bf5)}
+.scouting #scoutBar #scoutProfile {position:static;order:-1;display:grid;grid-template-columns:42px minmax(0,1fr);gap:9px;padding:0 5px 0 0;min-width:0;height:auto;border:0;box-shadow:none;background:none;transform:none}
+#scoutBar .royalPortrait {position:static;width:42px;height:42px;padding:2px}
+#scoutBar .playerDetails {font-size:16px;min-width:0;gap:2px}
+#scoutBar #scoutOwner {max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#scoutBar button {padding:0;display:grid;place-items:center;height:44px;border-radius:10px}
+#scoutBar #returnHome {background:#233f32;color:#ffe0a3}
+#scoutBar #giftOpen {color:#ffda85;background:#345638;border-color:#ccad6c}
+#scoutBar button:hover {filter:brightness(1.2)}
+@media(max-width:470px){
+ .scouting #scoutBar:not([hidden]) {grid-template-columns:repeat(4,1fr);width:245px;border-radius:14px}
+ .scouting #scoutBar #scoutProfile {grid-column:1/-1}
+}
+#giftDialog,#giftBanner {
+  background:radial-gradient(ellipse at top,#2b4a38,#10251e 78%);color:#ffefcc;
+  border:1px solid #d7ac5f;border-radius:14px;box-shadow:0 8px 30px #0008,inset 0 0 0 4px #091d174d;
+  text-align:center;padding:18px;width:min(420px,94vw);max-height:92dvh;overflow:auto;box-sizing:border-box
+}
+#giftDialog::backdrop {background:#02131096}
+#giftDialog h2 {margin:0 0 3px;font:bold 22px Georgia}
+#giftTarget,#giftFrom {color:#ffce77;overflow-wrap:anywhere}
+#giftDialog #giftCancel,#giftBanner #giftDismiss {position:absolute;top:6px;right:7px;width:36px;height:36px;min-height:0;padding:0;border:none;background:transparent;color:#ffe4aa;font-size:22px}
+#giftGoods {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+#giftGoods label {display:grid;grid-template-columns:24px 1fr;align-items:center;text-align:left;gap:4px;font:bold 14px Georgia;min-width:0}
+#giftGoods small {color:#bcd4b3;font:12px Arial;grid-column:1/-1}
+#giftGoods svg,#giftItems svg {width:23px;height:23px;stroke:#251e16;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+#giftDialog :is(input,textarea) {grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;padding:8px;background:#091f18;color:#fff0c8;font:16px Arial;border:1px solid #847445;border-radius:6px;resize:none}
+#giftText::placeholder,#giftGoods input::placeholder {color:#a8baa9}
+#giftError {color:#ffc28a;font:13px Arial;margin:5px 0}
+#giftDialog #giftSend {color:#17281b;background:linear-gradient(#ffe3a1,#dfa84f);width:100%;min-height:40px}
+#giftBanner:not([hidden]) {position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:88;width:min(500px,93vw);padding:14px 38px;animation:giftReveal .36s ease-out}
+#giftBanner strong {font:bold 19px Georgia}
+#giftBanner strong svg {vertical-align:middle;color:#ffcf73}
+#giftItems,#giftItems span {display:flex;align-items:center;justify-content:center;gap:5px}
+#giftItems {flex-wrap:wrap;gap:4px 12px;margin-top:6px;font:bold 14px Georgia;color:#ffde99}
+#giftNote:not(:empty) {margin-top:8px;padding-top:7px;border-top:1px solid #ae945959;font:15px/1.35 Arial;white-space:pre-wrap;overflow-wrap:anywhere}
+@keyframes giftReveal {from{opacity:0;transform:translate(-50%,-25px)}}
+@media(max-height:470px) and (min-width:500px){
+ #giftDialog {width:min(560px,92vw);padding:10px 14px}
+ #giftGoods {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:7px 0}
+ #giftDialog h2 {font-size:17px}
+ #giftDialog textarea {height:42px}
+ #giftGoods small {font-size:10px}
+ #giftBanner:not([hidden]) {padding:8px 35px}
+}

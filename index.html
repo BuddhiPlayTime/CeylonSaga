@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=party-3">
+  <link rel="stylesheet" href="style.css?v=village-gifts-1">
 </head>
 <body>
   <dialog id="dailyRewards" aria-labelledby="dailyTitle">
@@ -172,12 +172,29 @@
     </button>
 
     <section id="scoutBar" hidden aria-label="Scouting">
-      <button id="attackVillage">⚔ Attack</button>
-      <button id="nextBase">Next Base</button>
-      <button id="returnHome">Return Home</button>
+      <button id="attackVillage" title="Attack village" aria-label="Attack village"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l4 1 12 12-3 3L4 7zM14 20l6-6m-2 4 3 3M21 3l-4 1-3 3 3 3 3-3zM8 13l-4 4 3 3 3-3M4 14l6 6M6 18l-3 3"/></svg></button>
+      <button id="giftOpen" title="Send gift" aria-label="Send gift"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v4H3z M5 13v8h14v-8 M12 9v12 M12 9C2 9 5 0 9 4L12 9C22 9 19 0 15 4Z"/></svg></button>
+      <button id="nextBase" title="Next village" aria-label="Next village"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l7 7-7 7M13 5l7 7-7 7"/></svg></button>
+      <button id="returnHome" title="Return home" aria-label="Return home"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11l10-8 10 8M5 9v12h5v-7h4v7h5V9"/></svg></button>
       <aside id="scoutProfile" aria-label="Village owner" aria-live="polite"><span class="royalPortrait"><img src="Story/Chapter/Prologue_TheArrival/MahaNaga_Dialogue_2.png" alt=""></span>
       <span class="playerDetails"><bdi id="scoutOwner"></bdi><small>Level 1</small></span></aside>
     </section>
+    <dialog id="giftDialog" aria-labelledby="giftTitle">
+      <form id="giftForm">
+        <button type="button" id="giftCancel" aria-label="Close">×</button>
+        <h2 id="giftTitle">Send a gift</h2>
+        <bdi id="giftTarget"></bdi>
+        <div id="giftGoods"></div>
+        <textarea id="giftText" aria-label="Gift message" maxlength="160" placeholder="Add a message (optional)" rows="2"></textarea>
+        <div id="giftError" role="status"></div>
+        <button id="giftSend" type="submit">Send gift</button>
+      </form>
+    </dialog>
+    <aside id="giftBanner" hidden aria-live="polite">
+      <button type="button" id="giftDismiss" aria-label="Dismiss gift">×</button>
+      <strong><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v4H3z M5 13v8h14v-8 M12 9v12 M12 9C2 9 5 0 9 4L12 9C22 9 19 0 15 4Z"/></svg> Gift from <bdi id="giftFrom"></bdi></strong>
+      <div id="giftItems"></div><div id="giftNote" dir="auto"></div>
+    </aside>
     <p id="scoutNotice" role="status"></p>
     <canvas id="siegeBars" hidden></canvas>
     <section id="siegePanel" hidden>
@@ -433,8 +450,8 @@
       <path fill="#ffcf64" d="M19 12 23 15 19 18 15 15Z"/>
     </svg>
   </div>
-  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.0cf5b18fac652f0b.min.js"></script><script src="dist/assets.58ae587229c2174c.min.js"></script><script src="dist/assets.fce776e575e1c253.min.js"></script><script src="dist/assets.f54d145796f90bb4.min.js"></script><script src="dist/assets.c22b38d824636a48.min.js"></script><script src="dist/assets.3f2b7c46a0f60c4e.min.js"></script><script src="dist/assets.33c3486b17985960.min.js"></script><script src="dist/assets.6986d3b2bb99ea19.min.js"></script><script src="dist/assets.1041525bfa98f3fa.min.js"></script><script src="dist/assets.499542586d4753f4.min.js"></script><script src="dist/assets.59acb59c304cb4c1.min.js"></script><script src="dist/assets.12ee140d88068453.min.js"></script><script src="dist/assets.ce3331104018b379.min.js"></script><script src="dist/assets.ed9ee4f3b3dcce3b.min.js"></script><script src="dist/assets.e8c1c0e36a30eeed.min.js"></script><script src="dist/game.1eaa9d16f116c27f.min.js"></script></template>
-<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.01e1cf064c931bc3.min.js"></script></template>
+  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.0cf5b18fac652f0b.min.js"></script><script src="dist/assets.58ae587229c2174c.min.js"></script><script src="dist/assets.fce776e575e1c253.min.js"></script><script src="dist/assets.f54d145796f90bb4.min.js"></script><script src="dist/assets.c22b38d824636a48.min.js"></script><script src="dist/assets.3f2b7c46a0f60c4e.min.js"></script><script src="dist/assets.33c3486b17985960.min.js"></script><script src="dist/assets.6986d3b2bb99ea19.min.js"></script><script src="dist/assets.1041525bfa98f3fa.min.js"></script><script src="dist/assets.499542586d4753f4.min.js"></script><script src="dist/assets.59acb59c304cb4c1.min.js"></script><script src="dist/assets.12ee140d88068453.min.js"></script><script src="dist/assets.ce3331104018b379.min.js"></script><script src="dist/assets.ed9ee4f3b3dcce3b.min.js"></script><script src="dist/assets.e8c1c0e36a30eeed.min.js"></script><script src="dist/game.29d45ef6cee5743f.min.js"></script></template>
+<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.7434137314d18ae5.min.js"></script></template>
 <script src="dist/entry.0e9f78ea5328b479.min.js"></script>
 </body>
 </html>

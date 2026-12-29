@@ -75,6 +75,7 @@
       width:(dot?16:Math.abs(dx))+'px',height:(dot?16:Math.abs(dy))+'px'
     });
   }
+  let origin;
   function handle(e){
     if(e.pointerType!=='touch')return;
     const down=e.type==='pointerdown';
@@ -91,7 +92,16 @@
       fingers.set(e.pointerId,p);
       if(fingers.size===1){
         surface=e.target;first=p;id=e.pointerId;mode='tap';
-        timer=setTimeout(()=>{mode='box';drawBox(first)},380);
+        if(surface.id==='game'&&window.mobileBuild?.spot){
+          const tool=window.mobileBuild;
+          origin=tool.spot;
+          if(tool.hit(p))mode='ghost';
+          else timer=setTimeout(()=>{
+            mode='ghost';
+            tool.point(first.x,first.y);
+            origin=tool.spot;
+          },300);
+        }else timer=setTimeout(()=>{mode='box';drawBox(first)},380);
       }else{
         clearTimeout(timer);
         if(mode==='pan')endPan();
@@ -111,6 +121,11 @@
           }));
           gap=next;
         }
+        return;
+      }
+      if(mode==='ghost'){
+        if(window.mobileBuild.spot)window.mobileBuild.set(origin.x+(p.x-first.x)*span/innerHeight,
+          origin.z+(p.y-first.y)*span/innerHeight/.8);
         return;
       }
       if(mode==='tap'&&distance(first,p)>9){
@@ -133,7 +148,10 @@
     }
     try{
       if(e.type!=='pointerup')return;
-      if(mode==='tap'&&distance(first,p)<=9)tap(p);
+      if(mode==='tap'&&distance(first,p)<=9){
+        if(surface.id==='game'&&window.mobileBuild?.spot)window.mobileBuild.point(p.x,p.y);
+        else tap(p);
+      }
       if(mode==='box'){
         if(distance(first,p)>8){
           emit('pointerdown',first);

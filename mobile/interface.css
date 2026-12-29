@@ -669,8 +669,8 @@ body main #journey[open]:not(.battleResult):has(:is(#routes,#expeditionParty):no
 
 /* Reserve independent tracks so action buttons cannot compress the owner. */
 main.scouting #scoutBar:not([hidden]) {
-  display:grid;grid-template-columns:minmax(0,1fr) repeat(3,44px);
-  gap:6px;padding:5px;width:clamp(342px,51vw,410px);
+  display:grid;grid-template-columns:minmax(0,1fr) repeat(4,44px);
+  gap:6px;padding:5px;width:clamp(370px,59vw,465px);
   max-width:calc(var(--wide) - var(--step) - 4px);
   border-radius:26px 10px 10px 26px
 }
@@ -692,8 +692,8 @@ main:not(.scouting) #scoutNotice:not(:empty) {
   box-shadow:0 2px 6px #0005;
 }
 main.scouting #scoutNotice:not(:empty) {bottom:calc(var(--foot) + 105px);margin:0;font-size:12px}
-@media(max-width:430px){
-  main.scouting #scoutBar:not([hidden]) {width:246px;grid-template-columns:repeat(3,1fr);border-radius:12px}
+@media(max-width:470px){
+  main.scouting #scoutBar:not([hidden]) {width:246px;grid-template-columns:repeat(4,1fr);border-radius:12px}
   main.scouting #scoutBar #scoutProfile {grid-column:1/-1}
   main #scoutBar button {width:100%}
   main.scouting #scoutNotice:not(:empty) {bottom:calc(var(--foot) + 160px)}
@@ -743,3 +743,40 @@ main.storyMode:has(> #exitReplay:not([hidden])) #missionCamera {
   #story #speech>div {height:41dvh;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
   #story #speech button {grid-area:3/1;max-width:none}
 }
+
+/* Keep the build card mounted while a finger is dragging from it. */
+body.placing main :is(#placementTools,#build,#buildingPanel) {visibility:hidden;pointer-events:none}
+#buildCompass:not([hidden]) {
+  --key:clamp(42px,10dvh,50px);
+  --sx:clamp(30px,var(--rx,30px),min(20vw,120px));
+  --sy:clamp(30px,var(--ry,30px),min(19dvh,100px));
+  --edge-x:calc(var(--sx) + var(--key) + 6px);
+  --edge-y:calc(var(--sy) + var(--key) + 6px);
+  position:fixed;z-index:15;pointer-events:none;
+  left:clamp(calc(var(--left) + var(--edge-x)),var(--cx,50vw),calc(100vw - var(--right) - var(--edge-x)));
+  top:clamp(calc(var(--top) + var(--edge-y)),var(--cy,50dvh),calc(100dvh - var(--foot) - var(--edge-y)));
+  transform:translate(-50%,-50%);
+  display:grid;gap:6px;
+  grid-template-columns:var(--key) calc(2 * var(--sx)) var(--key);
+  grid-template-rows:var(--key) calc(2 * var(--sy)) var(--key);
+  grid-template-areas:". up rotate" "left . right" "cancel down confirm";
+  place-items:center;
+}
+main #buildCompass button {
+  pointer-events:auto;touch-action:manipulation;width:var(--key);height:var(--key);min-width:0;min-height:0;
+  padding:0;border-radius:12px;border:1px solid #efc77c;background:#122e24ee;color:#ffedbe;
+  box-shadow:0 2px 5px #0008,inset 0 1px #ffffff36;font:700 26px/1 Arial;
+}
+#buildUp{grid-area:up} #buildLeft{grid-area:left} #buildRight{grid-area:right} #buildDown{grid-area:down}
+main #buildCompass #buildRotate{grid-area:rotate;color:#ffcc68}
+main #buildCompass #buildCancel{grid-area:cancel;background:#8b3224;color:white}
+main #buildCompass #buildConfirm{grid-area:confirm;background:#368332;color:white}
+main #buildCompass #buildConfirm:disabled{background:#414d40;color:#afbaa9;border-color:#8b927d;opacity:.92}
+main #buildCompass button:active{transform:scale(.93)}
+
+body main #rankBoard[open] {width:min(760px,var(--wide));height:min(590px,var(--room))}
+#rankBoard[open] #rankRows li {padding-right:25px}
+#rankBoard[open] #rankRows .rankXP {font:700 12px Arial;min-width:0;padding-left:5px}
+#rankBoard #rankRows .rankGuild {font-size:10px;padding:2px 5px}
+#rankBoard #rankRows .rankIdentity {gap:3px 6px}
+#rankBoard[open] #rankRows .rankVisit {height:40px;font-size:13px}

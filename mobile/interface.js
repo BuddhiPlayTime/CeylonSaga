@@ -131,6 +131,97 @@
   tray.append(rotate,cancel);
   main.append(tray);
 
+  // Mobile placement uses world coordinates, so panning and zooming never move the site.
+  const tools=document.createElement('div');
+  tools.id='buildCompass';
+  tools.hidden=true;
+  main.append(tools);
+  const control=(id,label,icon,action)=>{
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.id='build'+id;
+    btn.setAttribute('aria-label',label);
+    btn.textContent=icon;
+    // A tap after dragging from the build menu may not produce a browser click.
+    btn.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+    btn.onpointerup=e=>{
+      if(e.pointerType!=='touch'||!e.isPrimary||btn.disabled)return;
+      if(document.elementFromPoint(e.clientX,e.clientY)===btn)action();
+    };
+    btn.onclick=e=>{
+      if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)action();
+    };
+    tools.append(btn);
+    return btn;
+  };
+  let grid,halfX,halfZ;
+  const previewTool=window.mobileBuild={
+    spot:null,
+    start(next){
+      tools.hidden=next===null;
+      this.spot=null;
+      if(grid)grid.visible=false;
+      if(next===null)return;
+      if(!grid){
+        grid=new T.GridHelper(48,48,0xffedb4,0xffedb4);
+        grid.material.transparent=true;
+        grid.material.opacity=.24;
+        grid.material.depthWrite=false;
+        grid.renderOrder=2;
+        scene.add(grid);
+      }
+      this.set(relocating?.x??focus.x,relocating?.z??focus.z);
+      accept.disabled=true;
+      accept.setAttribute('aria-label',relocating?'Confirm relocation':'Confirm build');
+    },
+    set(x,z){
+      this.spot={x:Math.round(x),z:Math.round(z)};
+      grid.position.set(this.spot.x,.27,this.spot.z);
+      grid.visible=true;
+      dirty=true;
+    },
+    point(x,y){
+      this.set(focus.x+(x-innerWidth/2)*span/innerHeight,focus.z+(y-innerHeight/2)*span/innerHeight/.8);
+    },
+    hit(p){
+      const unit=innerHeight/span;
+      return Math.abs(p.x-innerWidth/2-(this.spot.x-focus.x)*unit)<=Math.max(24,halfX*unit)&&
+        Math.abs(p.y-innerHeight/2-(this.spot.z-focus.z)*unit*.8)<=Math.max(24,halfZ*unit*.8);
+    },
+    refresh(invalid,w,d){
+      halfX=w;halfZ=d;
+      // Project the footprint centre with the same camera scale as touch hit testing.
+      const pixels=innerHeight/span;
+      const x=Math.round(innerWidth/2+(this.spot.x-focus.x)*pixels);
+      const y=Math.round(innerHeight/2+(this.spot.z-focus.z)*pixels*.8);
+      const layout=[x,y,Math.ceil(w*pixels),Math.ceil(d*pixels*.8)].join(',');
+      if(this.layout!==layout){
+        this.layout=layout;
+        tools.style.setProperty('--cx',x+'px');
+        tools.style.setProperty('--cy',y+'px');
+        tools.style.setProperty('--rx',Math.ceil(w*pixels)+'px');
+        tools.style.setProperty('--ry',Math.ceil(d*pixels*.8)+'px');
+      }
+      const disabled=invalid||(!relocating&&!affordable(kind));
+      if(accept.disabled!==disabled)accept.disabled=disabled;
+    }
+  };
+  for(const [name,icon,dx,dz] of [['Up','↑',0,-1],['Left','←',-1,0],['Right','→',1,0],['Down','↓',0,1]]){
+    control(name,'Move '+name.toLowerCase(),icon,()=>{
+      const spot=previewTool.spot;
+      if(spot)previewTool.set(spot.x+dx,spot.z+dz);
+    });
+  }
+  control('Rotate','Rotate','↻',rotate.onclick);
+  control('Cancel','Cancel placement','×',()=>choose(null));
+  const accept=control('Confirm','Confirm build','✓',()=>{
+    if(!previewTool.spot||placement||kind===null)return;
+    const target=preview();
+    if(!target)return;
+    if(relocating)moveBuilding(relocating,target);
+    else placeBuilding();
+  });
+
   for(const id of ['siegeHint','buildingInfo','march']){
     const el=get(id);
     // Only rewrite plain instructions, never replace party rosters or buttons.
