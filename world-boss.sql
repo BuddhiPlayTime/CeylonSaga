@@ -1,0 +1,341 @@
+begin;
+create table if not exists public.world_boss_entries (
+  event_day date not null,
+  player_id uuid not null references auth.users(id) on delete cascade,
+  troops integer[] not null check (array_ndims(troops)=1 and array_lower(troops,1)=1
+    and cardinality(troops)=4 and array_position(troops,null) is null and 0<=all(troops)
+    and troops[1]+troops[2]+troops[3]+troops[4] between 1 and 3),
+  registered_at timestamptz not null default now(),
+  primary key(event_day, player_id)
+);
+alter table public.world_boss_entries enable row level security;
+revoke all on public.world_boss_entries from public,anon,authenticated;
+
+
+alter table public.world_boss_entries add column if not exists seat integer generated always as identity;
+alter table public.world_boss_entries add column if not exists deployed boolean not null default false;
+
+-- One row per Sri Lankan evening. Only the RPCs can read or modify this state.
+create table if not exists public.world_boss_battles(
+  event_day date primary key, tick integer not null, hp integer not null, capacity integer not null,
+  bx float8 not null default 18, bz float8 not null default -42,
+  engaged boolean not null default false, next_cast integer not null default 0,
+  cycle integer not null default 0, warning jsonb, impact jsonb,
+  players jsonb not null default '{}', army float8[][] not null default '{}'
+);
+alter table public.world_boss_battles enable row level security;
+revoke all on public.world_boss_battles from public,anon,authenticated;
+
+-- One durable entitlement per deployed player. Store the amounts at victory
+-- so changing future prizes never changes an offline player's payout.
+create table if not exists public.world_boss_rewards (
+  player_id uuid not null references auth.users(id) on delete cascade,
+  event_day date not null,
+  prize jsonb not null,
+  paid_at timestamptz,
+  primary key(player_id,event_day)
+);
+alter table public.world_boss_rewards enable row level security;
+revoke all on public.world_boss_rewards from public,anon,authenticated;
+
+create or replace function public.world_boss_event(p_day date default null,p_troops integer[] default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  uid uuid := auth.uid();
+  stamp timestamptz := clock_timestamp();
+  d date := (stamp at time zone 'Asia/Colombo')::date;
+  starts timestamptz := (d + time '21:00') at time zone 'Asia/Colombo';
+  roster jsonb;
+  i integer;
+begin
+  if uid is null then raise exception 'Sign in required'; end if;
+  if stamp>=starts+interval '10 minutes' then
+    d:=d+1;
+    starts:=starts+interval '24 hours';
+  end if;
+  if p_troops is not null then
+    if p_day is distinct from d or stamp<starts-interval '5 minutes' then
+      raise exception 'Registration closed';
+    end if;
+    if cardinality(p_troops)<>4 or array_ndims(p_troops)<>1 or array_lower(p_troops,1)<>1
+      or array_position(p_troops,null) is not null or 0>any(p_troops) or 3<any(p_troops)
+      or p_troops[1]+p_troops[2]+p_troops[3]+p_troops[4] not between 1 and 3 then
+      raise exception 'Choose one to three troops';
+    end if;
+    if exists(select from public.world_boss_battles where event_day=d and hp=0) then
+      raise exception 'Kavara already defeated';
+    end if;
+    select save_data->'soldiers' into roster from public.player_saves where user_id=uid;
+    for i in 0..3 loop
+      if p_troops[i+1]>(select count(*) from jsonb_array_elements(roster) u
+        where coalesce((u->>'hp')::numeric,1)>0
+        and (case when u->'archer'='true'::jsonb then 1 else 0 end
+            +case when u->'horseman'='true'::jsonb then 2 else 0 end)=i) then
+        raise exception 'Troops unavailable';
+      end if;
+    end loop;
+    insert into public.world_boss_entries(event_day,player_id,troops)
+      values(d,uid,p_troops) on conflict(event_day,player_id) do update set troops=excluded.troops
+      where not public.world_boss_entries.deployed;
+    if not found then raise exception 'Squad already deployed'; end if;
+  end if;
+  return jsonb_build_object('day',d,'nowMs',floor(extract(epoch from stamp)*1000),
+    'startMs',floor(extract(epoch from starts)*1000),
+    'pendingReward',exists(select from public.world_boss_rewards where player_id=uid and paid_at is null),
+    'deployed',coalesce((select deployed from public.world_boss_entries where event_day=d and player_id=uid),false),
+    'victory',exists(select from public.world_boss_battles where event_day=d and hp=0),
+    'troops',(select troops from public.world_boss_entries where event_day=d and player_id=uid));
+end;
+$$;
+revoke all on function public.world_boss_event(date,integer[]) from public,anon;
+grant execute on function public.world_boss_event(date,integer[]) to authenticated;
+
+-- Command slots are local to auth.uid(). No player supplies hit points or damage.
+-- Army columns (1-based): seat, slot, kind, x, z, hp, next strike, order,
+-- destination x/z, strike count, damage dealt, last active tick.
+create or replace function public.world_boss_sync(p_day date, p_orders jsonb default '[]')
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  who uuid:=auth.uid();
+  starts timestamptz:=(p_day+time '21:00') at time zone 'Asia/Colombo';
+  stamp timestamptz:=clock_timestamp();
+  entry public.world_boss_entries%rowtype;
+  game public.world_boss_battles%rowtype;
+  a float8[][]; unit float8[]; cmd jsonb; zones jsonb; area jsonb;
+  i int; j int; k int; n int; t int; current_tick int; initial int; slot int:=0;
+  distance float8; nearest float8; target int; x float8; z float8; dx float8; dz float8;
+  ratio float8; reach float8; ranged boolean; strike int; rage boolean; wind int; action int;
+  prize jsonb;
+  roster jsonb; display_name text; changed boolean:=false; spawn_x float8; spawn_z float8;
+begin
+  if who is null or starts is null or stamp<starts or stamp>=starts+interval '11 minutes' then
+    raise exception 'World boss event is not active';
+  end if;
+  if p_orders is null or jsonb_typeof(p_orders)<>'array' or jsonb_array_length(p_orders)>3
+     or pg_column_size(p_orders)>1024 then raise exception 'Invalid orders'; end if;
+  select * into entry from public.world_boss_entries where event_day=p_day and player_id=who for update;
+  if not found then raise exception 'Register a squad first'; end if;
+  if stamp>=starts+interval '10 minutes' and not entry.deployed then raise exception 'Event closed'; end if;
+  select * into game from public.world_boss_battles where event_day=p_day for update;
+  if not found then
+    select greatest(1800,900*count(*)) into initial from public.world_boss_entries where event_day=p_day;
+    insert into public.world_boss_battles(event_day,tick,hp,capacity)
+      values(p_day,floor(extract(epoch from stamp-starts)*5)::int,initial,initial)
+      on conflict do nothing;
+    select * into game from public.world_boss_battles where event_day=p_day for update;
+  end if;
+  stamp:=clock_timestamp();
+  current_tick:=least(3000,floor(extract(epoch from stamp-starts)*5)::int);
+  a:=game.army;
+  n:=coalesce(array_length(a,1),0);
+  -- The first poll after each 200 ms boundary advances everyone exactly once.
+  -- No offline farming if all clients disappear.
+  if current_tick>game.tick and game.hp>0 then
+    changed:=true;
+    for t in greatest(game.tick+1,current_tick-49)..least(current_tick,2999) loop
+      rage:=game.hp*5<=game.capacity*2;
+      target:=0;nearest:=1e6;
+      for i in 1..n loop
+        if a[i][6]<=0 then continue; end if;
+        x:=a[i][4];z:=a[i][5];
+        if t-a[i][13]<=45 then
+          ranged:=a[i][3]::int%2=1;
+          reach:=case when ranged then 13.6 else 6.3 end;
+          dx:=game.bx-x; dz:=game.bz-z;
+          if a[i][8]<>1 and dx*dx+dz*dz<=reach*reach then
+            if t>=a[i][7] then
+              strike:=least(game.hp,case when ranged then 17 else 20 end);
+              game.hp:=game.hp-strike;
+              a[i][7]:=t+6;a[i][11]:=a[i][11]+1;a[i][12]:=a[i][12]+strike;
+              exit when game.hp=0;
+            end if;
+            -- Fan out instead of stacking every attacker at the nearest edge.
+            if a[i][8]=2 then
+              ratio:=a[i][1]*2.39996+a[i][2]*.84;
+              dx:=dx+sin(ratio)*(reach-1);dz:=dz+cos(ratio)*(reach-1);
+              distance:=sqrt(dx*dx+dz*dz);
+              if distance>.4 then
+                ratio:=least(1,1.2/distance);
+                x:=greatest(-220,least(220,x+dx*ratio));z:=greatest(-200,least(200,z+dz*ratio));
+                a[i][4]:=round(x*100)/100;a[i][5]:=round(z*100)/100;
+              end if;
+            end if;
+          elsif a[i][8]<>0 then
+            if a[i][8]=1 then dx:=a[i][9]-x;dz:=a[i][10]-z;
+            else
+              -- Spread melee and ranged formations around the boss.
+              ratio:=(a[i][1]*2.39996+a[i][2]*.84);
+              dx:=dx+sin(ratio)*(reach-1); dz:=dz+cos(ratio)*(reach-1);
+            end if;
+            distance:=sqrt(dx*dx+dz*dz);
+            ratio:=least(1,(case when a[i][3]>=2 then 1.8 else 1.4 end)/greatest(distance,.001));
+            x:=greatest(-220,least(220,x+dx*ratio));z:=greatest(-200,least(200,z+dz*ratio));
+            a[i][4]:=round(x*100)/100;a[i][5]:=round(z*100)/100;
+            if ratio=1 and a[i][8]=1 then a[i][8]:=0;end if;
+          end if;
+          if (x+72)^2+(z-51)^2<100 or (x-98)^2+(z+75)^2<100 or (x+138)^2+(z+105)^2<100 then
+            a[i][6]:=least(120,round(a[i][6]*10+24)/10);
+          end if;
+          distance:=(game.bx-x)^2+(game.bz-z)^2;
+          if distance<nearest then nearest:=distance;target:=i;end if;
+        end if;
+      end loop;
+      exit when game.hp=0;
+      if game.warning is not null then
+        if t>=(game.warning->>'at')::int then
+          for i in 1..n loop
+            if a[i][6]<=0 then continue;end if;
+            for area in select value from jsonb_array_elements(game.warning->'areas') loop
+              if (a[i][4]-(area->>'x')::float8)^2+(a[i][5]-(area->>'z')::float8)^2<=(area->>'r')::float8^2 then
+                a[i][6]:=greatest(0,a[i][6]-case when rage then 24 else 17 end);
+                exit;
+              end if;
+            end loop;
+          end loop;
+          game.impact:=game.warning;game.warning:=null;
+          game.next_cast:=t+case when rage then 10 else 16 end;
+        end if;
+      elsif target>0 then
+        nearest:=sqrt(nearest);
+        if nearest<40 and not game.engaged then game.engaged:=true;game.next_cast:=t+10;end if;
+        if game.engaged and nearest>6.3 then
+          ratio:=(case when rage then .94 else .7 end)/nearest;
+          game.bx:=game.bx+(a[target][4]-game.bx)*ratio;
+          game.bz:=game.bz+(a[target][5]-game.bz)*ratio;
+        end if;
+        if game.engaged and t>=game.next_cast and nearest<19 then
+          action:=game.cycle%3;game.cycle:=game.cycle+1;
+          if action=0 and nearest>10 then action:=2;end if;
+          wind:=case when rage then 9 else 12 end;
+          if action=0 then
+            zones:=jsonb_build_array(jsonb_build_object('x',game.bx,'z',game.bz,'r',10));
+          elsif action=1 then
+            zones:='[]';
+            for j in 0..n-1 loop
+              i:=1+(j+game.cycle*7)%n;
+              if a[i][6]>0 and t-a[i][13]<=45 and (a[i][4]-game.bx)^2+(a[i][5]-game.bz)^2<1600 then
+                zones:=zones||jsonb_build_object('x',a[i][4],'z',a[i][5],'r',5.2);
+                exit when jsonb_array_length(zones)>=12;
+              end if;
+            end loop;
+          else
+            zones:=jsonb_build_array(jsonb_build_object('x',a[target][4],'z',a[target][5],'r',8));
+          end if;
+          game.warning:=jsonb_build_object('type',action,'areas',zones,'at',t+wind,'wind',wind);
+        end if;
+      end if;
+    end loop;
+    game.tick:=current_tick;
+    if game.hp=0 then
+      prize:=jsonb_build_object('Gold',500,'Wood',1000,'Stone',1000,'Food',1000,'Coal',250,'XP',200);
+      insert into public.world_boss_rewards(player_id,event_day,prize)
+        select e.player_id,p_day,prize from public.world_boss_entries e
+        where e.event_day=p_day and e.deployed
+        on conflict(player_id,event_day) do nothing;
+    end if;
+  end if;
+  if game.hp>0 and current_tick<3000 then
+    if not entry.deployed then
+      select save_data->'soldiers',left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''),
+            nullif(btrim(save_data->>'ownerName'),''),'Player '||entry.seat),32)
+        into roster,display_name from public.player_saves s join auth.users u on u.id=s.user_id where s.user_id=who;
+      if roster is null then raise exception 'Village unavailable';end if;
+      -- Keep parties in separate files through the southern gate.
+      j:=(select count(*) from jsonb_object_keys(game.players));
+      spawn_x:=((j%5)-2)*9+floor(j/45.0)*.7;
+      spawn_z:=164+((j/5)%9)*4;
+      for k in 0..3 loop
+        if entry.troops[k+1]>(select count(*) from jsonb_array_elements(roster) u
+          where coalesce((u->>'hp')::numeric,1)>0 and
+           (case when u->'archer'='true'::jsonb then 1 else 0 end+
+            case when u->'horseman'='true'::jsonb then 2 else 0 end)=k) then
+          raise exception 'Troops unavailable';
+        end if;
+        for j in 1..entry.troops[k+1] loop
+          unit:=array[entry.seat,slot,k,spawn_x+(slot-1)*3,spawn_z,120,0,0,0,0,0,0,current_tick]::float8[];
+          a:=array_cat(a,array[unit]);slot:=slot+1;n:=n+1;
+        end loop;
+      end loop;
+      game.players:=game.players||jsonb_build_object(entry.seat::text,display_name);
+      update public.world_boss_entries set deployed=true where event_day=p_day and player_id=who;
+      changed:=true;
+    end if;
+    for i in 1..n loop
+      if a[i][1]<>entry.seat or a[i][6]<=0 then continue; end if;
+      if current_tick-a[i][13]>=10 then a[i][13]:=current_tick;changed:=true; end if;
+      for cmd in select value from jsonb_array_elements(p_orders) loop
+        if (cmd->>0)::int is distinct from a[i][2]::int then continue;end if;
+        if cmd->>1='attack' then a[i][8]:=2;
+        elsif cmd->>1='move' and (cmd->>2)::float8 between -220 and 220 and (cmd->>3)::float8 between -200 and 200 then
+          a[i][8]:=1;a[i][9]:=(cmd->>2)::float8;a[i][10]:=(cmd->>3)::float8;
+        else raise exception 'Invalid destination';end if;
+        changed:=true;
+      end loop;
+    end loop;
+  end if;
+  if changed then
+    update public.world_boss_battles set tick=game.tick,hp=game.hp,bx=game.bx,bz=game.bz,
+      engaged=game.engaged,next_cast=game.next_cast,cycle=game.cycle,warning=game.warning,
+      impact=game.impact,players=game.players,army=a where event_day=p_day;
+  end if;
+  if game.hp=0 and entry.deployed then
+    select r.prize into prize from public.world_boss_rewards r where r.player_id=who and r.event_day=p_day;
+  else
+    prize:=null;
+  end if;
+  return jsonb_build_object('reward',prize,'seat',entry.seat,'tick',game.tick,'hp',game.hp,'max',game.capacity,
+    'bx',game.bx,'bz',game.bz,'engaged',game.engaged,'players',game.players,
+    'warning',game.warning,'impact',game.impact,'units',a,
+    'remaining',greatest(0,600000-floor(extract(epoch from stamp-starts)*1000)));
+end;
+$$;
+revoke all on function public.world_boss_sync(date,jsonb) from public,anon;
+grant execute on function public.world_boss_sync(date,jsonb) to authenticated;
+
+-- Credit all outstanding wins and mark them paid in the same transaction.
+create or replace function public.receive_world_boss_rewards(expected_time timestamptz)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  who uuid:=auth.uid();
+  village jsonb;
+  stamp timestamptz;
+  item text;
+  amount bigint;
+  balance numeric;
+  xp bigint;
+  totals jsonb:='{}';
+  days date[];
+begin
+  if who is null then raise exception 'Sign in required'; end if;
+  if not exists(select from public.world_boss_rewards where player_id=who and paid_at is null)
+    then return null; end if;
+  select save_data,updated_at into village,stamp from public.player_saves where user_id=who for update;
+  if not found or village->>'version' is distinct from '1' or jsonb_typeof(village->'resources') is distinct from 'object'
+    then raise exception 'Village unavailable';end if;
+  if stamp is distinct from expected_time then raise exception 'Reload village before receiving rewards';end if;
+  -- Freeze the exact set, even if a different event completes during delivery.
+  select array_agg(event_day order by event_day) into days from public.world_boss_rewards
+    where player_id=who and paid_at is null;
+  if days is null then return null;end if;
+  foreach item in array array['Gold','Wood','Stone','Food','Coal','XP'] loop
+    select sum((prize->>item)::integer) into amount from public.world_boss_rewards
+      where player_id=who and event_day=any(days);
+    totals:=totals||jsonb_build_object(item,amount);
+    if item='XP' then
+      xp:=coalesce((village->>'playerXP')::bigint,jsonb_array_length(village->'completedMissions')*75,0);
+      village:=jsonb_set(village,'{playerXP}',to_jsonb(xp+amount));
+    else
+      balance:=coalesce(village->'resources'->>item,village->'resources'->>lower(item),'0')::numeric;
+      village:=jsonb_set(village,array['resources',item],to_jsonb(balance+amount));
+    end if;
+  end loop;
+  village:=jsonb_set(village,'{writeId}',to_jsonb(gen_random_uuid()));
+  update public.player_saves set save_data=village,updated_at=greatest(clock_timestamp(),stamp+interval '1 millisecond')
+    where user_id=who returning updated_at into stamp;
+  update public.world_boss_rewards set paid_at=stamp where player_id=who and event_day=any(days);
+  return jsonb_build_object('save_data',village,'updated_at',stamp,'days',days,'totals',totals);
+end;
+$$;
+revoke all on function public.receive_world_boss_rewards(timestamptz) from public,anon;
+grant execute on function public.receive_world_boss_rewards(timestamptz) to authenticated;
+commit;
