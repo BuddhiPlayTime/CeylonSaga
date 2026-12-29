@@ -491,6 +491,7 @@ main.briefing > :not(#game,#story){display:none!important}
 #build .choices button[hidden]{display:none}
 main.stableQuest #build [data-kind="8"]:enabled,
 main.towerQuest #build [data-kind="2"]:enabled,
+main.storageQuest #build [data-kind="10"]:enabled,
 main.marketQuest #build [data-kind="7"]:enabled,
 main.orderQuest #orderList button:enabled,
 main.barrackQuest #build [data-kind="6"]:enabled,
@@ -499,7 +500,7 @@ main.houseQuest #build [data-kind="0"]:enabled,
 main.hireQuest #hireVillager:enabled,
 main.stoneQuest #build [data-kind="4"]:enabled,
 main.woodQuest #build [data-kind="3"]:enabled,
-main.granaryQuest:not(.towerQuest):not(.marketQuest):not(.orderQuest):not(.barrackQuest):not(.trainingQuest):not(.houseQuest):not(.hireQuest):not(.assignQuest):not(.woodQuest):not(.stoneQuest):has(#granaryTip) #build [data-kind="1"]:enabled,
+main.granaryQuest:not(.storageQuest):not(.towerQuest):not(.marketQuest):not(.orderQuest):not(.barrackQuest):not(.trainingQuest):not(.houseQuest):not(.hireQuest):not(.assignQuest):not(.woodQuest):not(.stoneQuest):has(#granaryTip) #build [data-kind="1"]:enabled,
 main.growthQuest #upgradePalace:enabled,
 main.assignQuest #crew .tutorialAssign:enabled {border-color:#ffd475;box-shadow:inset 0 0 0 2px #ffc65699}
 #granaryTip {margin-top:7px;line-height:1.4;color:#ded8bc}
@@ -1377,4 +1378,46 @@ main #rankBoard[open] {width:min(840px,95vw);height:min(820px,92dvh)}
  #giftDialog textarea {height:42px}
  #giftGoods small {font-size:10px}
  #giftBanner:not([hidden]) {padding:8px 35px}
+}
+
+/* Keep the heart and count together beside the village owner's name. */
+main.scouting #scoutBar:not([hidden]) #scoutProfile {
+  grid-template-columns:42px minmax(0,1fr) auto;gap:7px
+}
+main.scouting #scoutBar #villageLike {
+  pointer-events:auto;display:grid;place-content:center;justify-items:center;gap:2px;
+  width:auto;min-width:44px;height:44px;padding:0 4px;border:1px solid #cbad6b55;
+  border-radius:10px;background:#0b211c88;color:#ffda9a;font:700 12px/1 Arial;
+  font-variant-numeric:tabular-nums
+}
+#villageLike svg {color:#ffa090}
+#villageLike[aria-pressed=true] svg {fill:#f36459;color:#ffba96}
+@media(prefers-reduced-motion:no-preference){
+  #villageLike:active svg {transform:scale(.82)}
+  #villageLike svg {transition:transform .14s,fill .18s}
+}
+
+#stock .resource[data-storage]{position:relative}
+#stock .resource[data-storage]::after{content:"";position:absolute;bottom:0;left:0;height:2px;width:var(--used);background:#93c25c;pointer-events:none}
+#stock .resource.storageFull::after{background:#ffac40}
+#stock .resource.storageFull strong{color:#ffc05a}
+
+#storageNotice{box-sizing:border-box;width:min(488px,94vw);max-height:94dvh;overflow:auto;padding:18px 22px;text-align:center;background:radial-gradient(ellipse at top,#30533f,#122e25 58%,#0a211a);color:#ffedcb;border:1px solid #edc674;border-radius:14px;box-shadow:inset 0 0 0 4px #10241c,inset 0 0 0 5px #b48b4677,0 14px 50px #0009}
+#storageNotice::backdrop{background:#03100ba6}
+#storageNotice .chapterLabel{display:flex;align-items:center;justify-content:center;gap:10px;font-size:10px;letter-spacing:1.6px;color:#efc779}
+#storageNotice .chapterLabel::before,#storageNotice .chapterLabel::after{content:"";width:15%;height:1px;background:linear-gradient(90deg,transparent,#dfb663)}
+#storageNotice .chapterLabel::after{transform:rotate(180deg)}
+#storageNotice h2{margin:4px 0 10px;font-size:24px;text-shadow:0 2px 4px #0007}
+#storageNotice .storageIntro{display:flex;align-items:center;gap:14px;border-block:1px solid #d3ae5852;background:linear-gradient(90deg,#061d1766,transparent);padding:10px 0;margin-bottom:13px}
+#storageNotice canvas{width:32%;height:auto;background:radial-gradient(ellipse,#dfb04544,transparent 72%);filter:drop-shadow(0 5px 3px #0005)}
+#storageNotice p{margin:0;text-align:left;font:14px/1.45 Arial,sans-serif;color:#eee3c3}
+#storageNotice p strong:first-child{display:inline-block;margin-bottom:4px;font:bold 16px Georgia,serif;color:#ffeab5}
+#storageNotice p b{color:#ffd478}
+#storageNotice button{min-height:42px;padding:6px 18px}
+#storageNotice .view{background:linear-gradient(#ffe29b,#e6ad4c);color:#14211a;margin-left:6px;border:1px solid #ffe2a1}
+@media(max-height:330px),(max-width:400px){
+  #storageNotice{padding:12px 15px}
+  #storageNotice h2{font-size:20px;margin:3px 0 5px}
+  #storageNotice .storageIntro{gap:8px;padding:6px 0;margin-bottom:7px}
+  #storageNotice p{font-size:13px}
 }
