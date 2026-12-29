@@ -69,3 +69,15 @@ Both stone quarry tiers use quarry.mjs, retaining the runtime scale with zero ro
 Marketplace levels use marketplace.mjs, with joined roof courses and counters laid out around the open trading courtyard.
 
 ballista.mjs generates the fixed foundation and platform, rotating arm and two independently spinning wheels. The runtime adds the loaded bolt and drives aim and reload.
+
+## Offline VAT battle test
+
+After running `npm run sync`, run these commands from mobile to build the separate test app.
+
+```powershell
+node stage-battle.mjs
+Set-Location android
+.\gradlew.bat -I ../battle-test.gradle assembleDebug
+```
+
+The Tests menu switches between VAT and rigged soldiers. Both use the game's troop scale, movement, spacing and combat simulation. The normal app does not load the benchmark or its baked textures.

@@ -1,0 +1,10 @@
+// Only enabled with gradlew -I ../battle-test.gradle
+gradle.beforeProject { p ->
+    if (p.path == ':app') {
+        p.plugins.withId('com.android.application') {
+            p.android.defaultConfig.applicationIdSuffix = '.battle'
+            p.android.sourceSets.main.assets.setSrcDirs([p.file('build/arena/assets')])
+            p.android.sourceSets.debug.res.srcDir(p.file('build/arena/res'))
+        }
+    }
+}
