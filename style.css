@@ -1476,7 +1476,6 @@ main:is(.scouting,.raiding,.raidReplay,.fortressBattle,.fortressEditing) #bossCl
 #duneScreen nav button:last-child{color:#271a15;background:#ffd07b}
 #duneScreen .duneLeave{top:max(9px,env(safe-area-inset-top))}
 #duneScreen article{top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);padding:24px}
-#bossEvent footer .practice{color:#ffedca;background:#244838}
 @media(max-height:520px),(max-width:600px){
  #duneScreen section{padding:5px;font-size:12px;width:min(340px,60vw)}
  #duneScreen aside{top:72px;font-size:11px}
