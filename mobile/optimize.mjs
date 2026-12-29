@@ -36,6 +36,12 @@ function tuneGame(file) {
       from=swapLocals(from);
       to=swapLocals(to);
     }
+    // Additional resource prices can swap n and o in the minifier's frequency order.
+    const swapNO=text=>text.replace(/\b[no]\b/g,id=>id==='n'?'o':'n');
+    if(!js.includes(from)&&js.includes(swapNO(from))){
+      from=swapNO(from);
+      to=swapNO(to);
+    }
     if (!js.includes(from) || js.indexOf(from)!==js.lastIndexOf(from))
       throw Error('Review Android rendering hook for '+from);
     js=js.replace(from,()=>to);

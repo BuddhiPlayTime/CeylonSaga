@@ -1,3 +1,4 @@
+import {makeUluAssets} from './ulu/index.mjs';
 import {makeBallistaPart} from './ballista.mjs';
 import {makeMarketplace} from './marketplace.mjs';
 import {makeQuarry} from './quarry.mjs';
@@ -102,5 +103,10 @@ export async function optimizeBuildings(js,stats) {
     start=m.index+m[0].length;
   }
   parts.push(js.slice(start));
+  if(stats.palaceTriangles&&!stats.ulu){
+    const assets=await makeUluAssets();
+    stats.ulu=assets.length;
+    parts.push(';const uluAssets='+JSON.stringify(assets)+';');
+  }
   return parts.join('');
 }
