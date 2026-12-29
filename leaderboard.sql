@@ -3,7 +3,9 @@ create or replace function public.global_leaderboard(page_number integer default
 returns jsonb language sql stable security definer set search_path = ''
 as $ranking$
   with players as (
-    select s.user_id,
+    select s.user_id, a.name as guild,
+      case when s.user_id<>auth.uid() and s.save_data->'sites' @> '[{"kind":5}]'::jsonb
+        then md5(s.user_id::text) end as village_token,
       left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''),
         nullif(btrim(s.save_data->>'ownerName'),''),'Unnamed village'),32) as player_name,
       case when s.save_data->>'playerXP' ~ '^[0-9]{1,15}$'
@@ -12,10 +14,12 @@ as $ranking$
         then jsonb_array_length(s.save_data->'completedMissions')::bigint * 75
         else 0 end as xp
     from public.player_saves s join auth.users u on u.id=s.user_id
+    left join public.alliance_people ap on ap.player=s.user_id and ap.rank<>'pending'
+    left join public.alliances a on a.id=ap.aid
     where auth.uid() is not null and s.save_data->>'version'='1'
   ), ranked as (
     select row_number() over(order by xp desc,player_name,user_id) as position,
-      player_name,xp,user_id=auth.uid() as mine from players
+      player_name,xp,guild,village_token,user_id=auth.uid() as mine from players
   ), entries as (
     select * from ranked order by position
     limit 25 offset (greatest(1,page_number)::bigint-1)*25
@@ -28,4 +32,44 @@ as $ranking$
 $ranking$;
 revoke all on function public.global_leaderboard(integer) from public,anon;
 grant execute on function public.global_leaderboard(integer) to authenticated;
+-- Return only the public scouting layout, excluding inventory and account details.
+create or replace function public.visit_ranked_village(village_token text)
+returns jsonb language sql stable security definer set search_path = ''
+as $scout$
+  with candidates as (
+    select md5(s.user_id::text) as token, s.save_data as village,
+      left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''), nullif(btrim(s.save_data->>'ownerName'),'')),32) as owner_name
+    from public.player_saves s
+    join auth.users u on u.id = s.user_id
+    where auth.uid() is not null and s.user_id <> auth.uid()
+      and md5(s.user_id::text)=village_token
+      and s.save_data->>'version' = '1'
+      and s.save_data->'sites' @> '[{"kind":5}]'::jsonb
+  
+  )
+  select jsonb_build_object(
+    'token',token,
+    'ownerName',owner_name,
+    'raidVersion',1,
+    'walls',(select jsonb_agg(jsonb_build_object('x',w->'x','z',w->'z','type',w->'type','dir',w->'dir'))
+      from jsonb_array_elements(case when jsonb_typeof(village->'walls')='array' then village->'walls' else '[]'::jsonb end) as tiles(w)
+      where w->>'pending' is distinct from 'true'),
+    'playerXP',village->'playerXP',
+    'removed',village->'removed',
+    'deposits',village->'deposits',
+    'sites',(select jsonb_agg(jsonb_build_object(
+      'kind',b->'kind','level',b->'level','x',b->'x','z',b->'z','angle',b->'angle','height',b->'height',
+      'growth',(select jsonb_agg(case when f->>'visible'='true' then f->'growth' else null end order by n)
+        from jsonb_array_elements(case when jsonb_typeof(b->'fields')='array' then b->'fields' else '[]'::jsonb end)
+        with ordinality as fields(f,n))))
+      from jsonb_array_elements(village->'sites') as buildings(b)),
+    'units',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle'))
+      from jsonb_array_elements(village->'units') as people(u)),
+    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle',u->'archer',u->'horseman',u->'y'))
+      from jsonb_array_elements(village->'soldiers') as army(u))
+  ) from candidates;
+$scout$;
+
+revoke all on function public.visit_ranked_village(text) from public,anon;
+grant execute on function public.visit_ranked_village(text) to authenticated;
 commit;
