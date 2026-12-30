@@ -68,7 +68,8 @@ $$;
 revoke all on function public.world_boss_replay(date,integer) from public,anon;
 grant execute on function public.world_boss_replay(date,integer) to authenticated;
 
--- One durable entitlement per deployed player. Store the amounts at victory
+-- One durable entitlement per registered player who entered the live battle.
+-- Store the amounts at victory
 -- so changing future prizes never changes an offline player's payout.
 create table if not exists public.world_boss_rewards (
   player_id uuid not null references auth.users(id) on delete cascade,
@@ -108,9 +109,6 @@ begin
       or p_troops[1]+p_troops[2]+p_troops[3]+p_troops[4] not between 1 and 3 then
       raise exception 'Choose one to three troops';
     end if;
-    if exists(select from public.world_boss_battles where event_day=d and hp=0) then
-      raise exception 'Gurulu Raksha already defeated';
-    end if;
     select save_data->'soldiers' into roster from public.player_saves where user_id=uid;
     for i in 0..3 loop
       if p_troops[i+1]>(select count(*) from jsonb_array_elements(roster) u
@@ -124,6 +122,13 @@ begin
       values(d,uid,p_troops) on conflict(event_day,player_id) do update set troops=excluded.troops
       where not public.world_boss_entries.deployed;
     if not found then raise exception 'Squad already deployed'; end if;
+    -- Match sync's entry-then-battle lock order. A simultaneous killing blow
+    -- either sees this registration or closes the event before it commits.
+    perform 1 from public.world_boss_battles where event_day=d for share;
+    if exists(select from public.world_boss_battles where event_day=d and hp=0) then
+      raise exception 'Gurulu Raksha already defeated';
+    end if;
+    if clock_timestamp()>=starts+interval '10 minutes' then raise exception 'Registration closed';end if;
   end if;
   return jsonb_build_object('day',d,'nowMs',floor(extract(epoch from stamp)*1000),
     'startMs',floor(extract(epoch from starts)*1000),
@@ -304,7 +309,7 @@ begin
     end loop;
     game.tick:=current_tick;
     if game.hp=0 then
-      prize:=jsonb_build_object('Gold',500,'Wood',1000,'Stone',1000,'Food',1000,'Coal',250,'XP',200);
+      prize:=jsonb_build_object('Gold',5000,'Wood',1000,'Stone',1000,'Food',1000,'Coal',500,'XP',0);
       insert into public.world_boss_rewards(player_id,event_day,prize)
         select e.player_id,p_day,prize from public.world_boss_entries e
         where e.event_day=p_day and e.deployed
@@ -416,6 +421,7 @@ begin
       where player_id=who and event_day=any(days);
     totals:=totals||jsonb_build_object(item,amount);
     if item='XP' then
+      if amount=0 then continue;end if;
       xp:=coalesce((village->>'playerXP')::bigint,jsonb_array_length(village->'completedMissions')*75,0);
       village:=jsonb_set(village,'{playerXP}',to_jsonb(xp+amount));
     else
