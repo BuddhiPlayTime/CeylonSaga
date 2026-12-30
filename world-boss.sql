@@ -30,6 +30,44 @@ alter table public.world_boss_battles add column if not exists swipe_side intege
 alter table public.world_boss_battles enable row level security;
 revoke all on public.world_boss_battles from public,anon,authenticated;
 
+-- One recording per event. No client can upload or directly query frames.
+create table if not exists public.world_boss_frames(
+  event_day date not null references public.world_boss_battles(event_day) on delete cascade,
+  tick integer not null,
+  frame jsonb not null,
+  primary key(event_day,tick)
+);
+alter table public.world_boss_frames enable row level security;
+revoke all on public.world_boss_frames from public,anon,authenticated;
+
+create or replace function public.world_boss_replay(p_day date,p_after integer default -1)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  stamp timestamptz:=clock_timestamp();
+  starts timestamptz:=(p_day+time '21:00') at time zone 'Asia/Colombo';
+  expires timestamptz:=starts+interval '23 hours 55 minutes';
+  battle public.world_boss_battles%rowtype;
+  frames jsonb;
+begin
+  if auth.uid() is null or starts is null or stamp<starts or stamp>=expires then
+    raise exception 'Replay unavailable';
+  end if;
+  select * into battle from public.world_boss_battles where event_day=p_day;
+  if not found or (battle.hp>0 and stamp<starts+interval '10 minutes') then
+    raise exception 'Replay unavailable';
+  end if;
+  select jsonb_agg(f.frame order by f.tick) into frames from (
+    select tick,frame from public.world_boss_frames
+    where event_day=p_day and tick>p_after order by tick limit 80
+  ) f;
+  return jsonb_build_object('frames',coalesce(frames,'[]'::jsonb),'players',battle.players,
+    'max',battle.capacity,'untilMs',floor(extract(epoch from expires-stamp)*1000),
+    'lastTick',(select max(tick) from public.world_boss_frames where event_day=p_day));
+end;
+$$;
+revoke all on function public.world_boss_replay(date,integer) from public,anon;
+grant execute on function public.world_boss_replay(date,integer) to authenticated;
+
 -- One durable entitlement per deployed player. Store the amounts at victory
 -- so changing future prizes never changes an offline player's payout.
 create table if not exists public.world_boss_rewards (
@@ -50,9 +88,13 @@ declare
   d date := (stamp at time zone 'Asia/Colombo')::date;
   starts timestamptz := (d + time '21:00') at time zone 'Asia/Colombo';
   roster jsonb;
+  replay_day date;
   i integer;
 begin
   if uid is null then raise exception 'Sign in required'; end if;
+  -- Expiry is enforced on every page read, even with no players online.
+  replay_day:=case when stamp>=starts then d else d-1 end;
+  delete from public.world_boss_frames where event_day<case when stamp>=starts-interval '5 minutes' then d else d-1 end;
   if stamp>=starts+interval '10 minutes' then
     d:=d+1;
     starts:=starts+interval '24 hours';
@@ -85,6 +127,12 @@ begin
   end if;
   return jsonb_build_object('day',d,'nowMs',floor(extract(epoch from stamp)*1000),
     'startMs',floor(extract(epoch from starts)*1000),
+    'replay',(select jsonb_build_object('day',b.event_day,'victory',b.hp=0,
+      'expiresMs',floor(extract(epoch from ((b.event_day+1+time '20:55') at time zone 'Asia/Colombo'))*1000))
+      from public.world_boss_battles b where b.event_day=replay_day
+      and stamp<((b.event_day+1+time '20:55') at time zone 'Asia/Colombo')
+      and (b.hp=0 or stamp>=((b.event_day+time '21:10') at time zone 'Asia/Colombo'))
+      and exists(select from public.world_boss_frames where event_day=b.event_day)),
     'pendingReward',exists(select from public.world_boss_rewards where player_id=uid and paid_at is null),
     'deployed',coalesce((select deployed from public.world_boss_entries where event_day=d and player_id=uid),false),
     'victory',exists(select from public.world_boss_battles where event_day=d and hp=0),
@@ -124,6 +172,7 @@ begin
   select * into game from public.world_boss_battles where event_day=p_day for update;
   if not found then
     select 3600 + 900 * greatest(count(*) - 1, 0) into initial from public.world_boss_entries where event_day=p_day;
+    delete from public.world_boss_frames where event_day<p_day;
     insert into public.world_boss_battles(event_day,tick,hp,capacity)
       values(p_day,floor(extract(epoch from stamp-starts)*5)::int,initial,initial)
       on conflict do nothing;
@@ -302,6 +351,18 @@ begin
     end loop;
   end if;
   if changed then
+    -- The locked battle row serializes writers. Sample the authoritative simulation
+    -- every two ticks, including late arrivals, impacts and the final outcome.
+    if n>0 and (game.hp=0 or current_tick=3000 or not entry.deployed
+       or game.impact->>'at'=current_tick::text
+       or not exists(select from public.world_boss_frames where event_day=p_day and tick>=current_tick-1)) then
+      insert into public.world_boss_frames(event_day,tick,frame)
+      values(p_day,current_tick,jsonb_build_object('tick',current_tick,'bx',game.bx,'bz',game.bz,
+        'hp',game.hp,'engaged',game.engaged,'warning',game.warning,'impact',game.impact,'flight',game.flight,
+        'units',(select jsonb_agg(jsonb_build_array(a[q][1],a[q][2],a[q][3],a[q][4],a[q][5],a[q][6],a[q][11]) order by q)
+          from generate_series(1,n) as q where current_tick-a[q][13]<=45 and a[q][6]>0)))
+      on conflict(event_day,tick) do update set frame=excluded.frame;
+    end if;
     update public.world_boss_battles set tick=game.tick,hp=game.hp,bx=game.bx,bz=game.bz,
       flight=game.flight,next_swipe=game.next_swipe,swipe_side=game.swipe_side,
       engaged=game.engaged,next_cast=game.next_cast,cycle=game.cycle,warning=game.warning,
