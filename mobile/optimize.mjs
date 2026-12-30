@@ -42,6 +42,13 @@ function tuneGame(file) {
       from=swapNO(from);
       to=swapNO(to);
     }
+    // Account for the remaining permutations of the same three local names.
+    if(!js.includes(from)){
+      for(const names of ['ont','ton','otn']){
+        const rename=text=>text.replace(/\b[nto]\b/g,id=>names['nto'.indexOf(id)]);
+        if(js.includes(rename(from))){from=rename(from);to=rename(to);break}
+      }
+    }
     if (!js.includes(from) || js.indexOf(from)!==js.lastIndexOf(from))
       throw Error('Review Android rendering hook for '+from);
     js=js.replace(from,()=>to);

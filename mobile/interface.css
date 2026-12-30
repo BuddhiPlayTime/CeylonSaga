@@ -106,6 +106,8 @@ main #globalChat:not([hidden]) {top:var(--top);bottom:auto!important;left:var(--
 main #chatInput {font-size:16px}
 main :is(#findBase,#expeditions){right:var(--right);bottom:var(--foot);width:var(--tap);height:var(--tap);padding:4px}
 main #expeditions {bottom:calc(var(--foot) + var(--step))}
+main #bossClock {right:var(--right);bottom:calc(var(--foot) + 2 * var(--step));width:var(--tap);height:var(--tap);scale:.89}
+main:not(.scouting):has(#bossClock) #scoutNotice:not(:empty){right:calc(var(--right) + var(--step));max-width:min(68vw,calc(100% - var(--step) - var(--right) - 12px))}
 main #onlinePlayers:not([hidden]) {bottom:calc(var(--foot) + 8px);right:calc(var(--right) + var(--step))}
 main #raidInbox {top:var(--row);max-width:30vw;font-size:13px}
 #fpsDisplay {top:var(--row);padding:3px 6px}
