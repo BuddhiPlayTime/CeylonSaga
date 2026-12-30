@@ -26,10 +26,11 @@
       image.alt=target.getAttribute('aria-label');
       return image;
     });
+    const valiant=target.cloneNode(false);
     let visible=target;
     function present(){
       if(!selected)return;
-      const next=!selected.soldier?villager:
+      const next=!selected.soldier?villager:selected.valiant?valiant:
         selected.horseman?(selected.archer?horseArcher:horseman):(selected.archer?archer:swordsman);
       if(next===visible)return;
       visible.replaceWith(next);
@@ -64,6 +65,7 @@
         }
         ctx.globalCompositeOperation='copy';
         ctx.drawImage(buffer,0,0,target.width,target.height);
+        if(actor.valiant){const dest=valiant.getContext("2d");dest.globalCompositeOperation="copy";dest.drawImage(buffer,0,0,valiant.width,valiant.height);}
       }
     };
   };
