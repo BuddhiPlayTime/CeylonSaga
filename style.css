@@ -384,7 +384,7 @@ main.storyMode #settingsButton {top:12px;z-index:52}
 #missionCamera:hover {border-color:#fff0be;filter:brightness(1.2)}
 #story:is(.talking,.tutorial,.council) #missionCamera {display:none}
 main.storyMode #graphicsPanel {top:56px;z-index:52;max-height:calc(100% - 64px);overflow:auto}
-#mist.panning {cursor:grabbing}
+#mist.panning,#duneScreen #duneHud.panning {cursor:grabbing}
 
 #story{position:absolute;inset:0;z-index:50;text-align:center;color:#fff2cd}
 #mist{cursor:default}
@@ -1423,7 +1423,8 @@ main.scouting #scoutBar #villageLike {
 }
 
 /* Daily world boss */
-#bossClock{position:absolute;z-index:3;right:calc(2% + 57px);bottom:76px;width:50px;height:50px;border:1px solid #ecc477;border-radius:50%;display:grid;justify-items:center;align-content:center;background:radial-gradient(#42462b,#0b211c);color:#ffdb87;padding:0;box-shadow:0 3px 10px #0006}
+#bossClock{position:absolute;z-index:3;right:2%;bottom:134px;width:48px;height:48px;border:1px solid #ecc477;border-radius:50%;display:grid;justify-items:center;align-content:center;background:radial-gradient(#42462b,#0b211c);color:#ffdb87;padding:0;box-shadow:0 3px 10px #0006}
+main:not(.scouting):has(#bossClock) #scoutNotice:not(:empty){right:calc(2% + 58px);max-width:calc(96% - 58px)}
 #bossClock svg{width:26px;height:21px}
 #bossClock span{font:bold 12px/15px Arial;font-variant-numeric:tabular-nums}
 #bossClock.ready{background:radial-gradient(#a54824,#481a13);box-shadow:0 0 0 3px #edaf4540,0 0 15px #ffb337}
@@ -1448,7 +1449,7 @@ main:is(.scouting,.raiding,.raidReplay,.fortressBattle,.fortressEditing) #bossCl
 #bossEvent footer button{min-height:40px;background:#efcb7b;color:#13291e}
 #bossEvent button:disabled{opacity:.55}
 @media(pointer:coarse),(max-height:500px){
- main #bossClock{right:calc(var(--right,12px) + var(--step,54px));bottom:calc(var(--foot,14px) + var(--step,54px));scale:.91}
+
  #bossEvent{padding:8px;width:min(570px,94vw)}
  #bossEvent header{font-size:0}
  #bossEvent h2,#bossEvent strong{display:inline-block;font-size:18px;margin:0 6px}
@@ -1462,7 +1463,7 @@ main:is(.scouting,.raiding,.raidReplay,.fortressBattle,.fortressEditing) #bossCl
 @media(max-width:515px){#bossArmy{grid-template-columns:repeat(2,1fr)}#bossEvent strong{display:block}}
 #duneScreen[open]{position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;padding:0;margin:0;background:transparent;overflow:hidden;color:#ffebbb;font:14px Georgia,serif}
 #duneScreen::backdrop{background:transparent}
-#duneScreen > canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#duneScreen > canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
 #duneScreen :is(header,aside,article){position:absolute;left:50%;transform:translateX(-50%);box-sizing:border-box;text-align:center;background:linear-gradient(#30202af7,#161421f2);border:1px solid #dfae60;border-radius:10px;box-shadow:0 3px 12px #361b1444;padding:9px 15px}
 #duneScreen header{top:max(8px,env(safe-area-inset-top));width:min(440px,68vw);pointer-events:none;letter-spacing:1px}
 #duneScreen header progress{display:block;appearance:none;width:100%;height:9px;margin:5px auto;border:0;background:#090714}
@@ -1521,3 +1522,57 @@ body:has(#duneScreen[open]) > :not(main,#duneScreen),body:has(#duneScreen[open])
 @media(max-height:600px),(max-width:800px),(pointer:coarse){
   #routes .routeRecord{margin:0 5px 4px;padding:2px;gap:4px;font:700 11px/15px Arial}
 }
+
+#story .pathRunes{position:absolute;right:12px;top:46%;transform:translateY(-50%);display:grid;gap:6px;padding:6px;background:#0e251ee8;border:1px solid #a6894e;border-radius:26px;pointer-events:none}
+.pathRunes span{display:grid;place-items:center;width:clamp(32px,5vw,48px);aspect-ratio:1;border-radius:50%;color:#cdba8a;font:bold 21px Georgia;box-shadow:inset 0 0 0 1px #b29b6255}
+.pathRunes canvas{display:block;width:100%;border-radius:50%;filter:sepia(1)}
+.pathRunes .found{animation:discoverRune .55s ease-out}
+.pathRunes .pressed{box-shadow:0 0 9px 2px #60ffbe;outline:2px solid #60ffbe}
+#story.talking .pathRunes{display:none}
+@keyframes discoverRune{from{transform:translateX(140%) scale(.6);opacity:0}70%{transform:translateX(-12%) scale(1.1)}}
+
+#story.forgotten #march,#story.forgotten #waypoint[hidden],#story.talking .pathScouts,body:has(#story.forgotten) #developerStats{display:none!important}
+#story .pathScouts{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:12px;display:flex;gap:4px;padding:5px;border-radius:12px;border:1px solid #977742;background:#102820ee}
+.pathScouts button{min-width:44px;min-height:42px;padding:5px;font:700 16px Georgia}
+.pathScouts button[aria-pressed=true]{color:#222716;background:linear-gradient(#ffe7a4,#d29a42)}
+@media(max-height:580px){
+ #story.forgotten .mission{width:min(32vw,225px);padding:6px 9px}
+ #story.forgotten .chapterLabel{display:none}
+ #story.forgotten #missionTitle{font:700 16px/18px Georgia;margin:0 0 3px}
+ #story.forgotten #objective{font:700 12px/15px Arial}
+}
+
+#story.faithValley{pointer-events:auto;touch-action:manipulation}
+#story.faithValley :is(#mist,#march,#waypoint,.mission){display:none!important}
+#story.faithValley #speech{background:linear-gradient(transparent 25%,#05140ee0)}
+#story.faithValley.talking{background:transparent}
+.sluiceControls{position:absolute;inset:0;pointer-events:none}
+.sluiceControls:not([data-phase=puzzle]) button,.sluiceControls:not(:is([data-phase=puzzle],[data-phase=drain])) .faithHint{display:none}
+.sluiceControls button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;border:0;background:none;box-shadow:none;padding:0;width:clamp(56px,6vw,86px);height:clamp(56px,6vw,86px);border-radius:50%}
+.sluiceControls button::before{content:'';position:absolute;inset:10%;border-radius:50%;border:2px dashed #ffda80;box-shadow:0 0 11px #ffd36f99}
+.sluiceControls button b,.sluiceControls button span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;color:#fff1c5;background:#10291df2;font:bold 14px Arial;border:1px solid #c8a965;border-radius:7px;padding:5px 9px}
+.sluiceControls button b{bottom:100%}
+.sluiceControls button span{top:100%;color:#ffb593}
+.sluiceControls button[aria-pressed=true] span{color:#b2ec94}
+.faithHint{position:absolute;left:50%;top:4%;transform:translateX(-50%);width:max-content;max-width:92%;padding:10px 14px;background:#12261ff0;color:#ffdf96;border:1px solid #c8a965;border-radius:8px;font:700 17px Georgia}
+@media(max-height:500px),(max-width:650px){
+ .faithHint{font-size:13px;padding:6px 10px}
+ .sluiceControls button b,.sluiceControls button span{font-size:11px;padding:4px 5px}
+}
+body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:none!important}
+#story.faithValley{overflow:hidden;touch-action:none}
+.sluiceControls[data-phase=blackout]{background:#000;pointer-events:auto}
+.sluiceControls canvas{position:absolute;transform:translate(-50%,-50%);max-width:none;pointer-events:none}
+.sluiceControls:not([data-phase=puzzle]) canvas,.sluiceControls button[hidden]{display:none!important}
+#arrivalIntro{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;background:#080906;overflow:hidden;touch-action:manipulation}
+#arrivalIntro::backdrop{background:black}
+#arrivalIntro section,#arrivalIntro img,#arrivalIntro section::before{position:absolute;inset:0;width:100%;height:100%}
+#arrivalIntro section{background-size:cover;background-position:center}
+#arrivalIntro section::before{content:"";background:inherit;filter:blur(20px) brightness(.46);transform:scale(1.1)}
+#arrivalIntro img{object-fit:contain}
+#arrivalIntro button{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));background:#081b16d9;border-color:#dfba76;color:#ffedc4;min-height:42px}
+
+#arrivalIntro button{z-index:4}
+#arrivalIntro section{overflow:hidden}
+
+#arrivalIntro .arrivalPlay{top:50%;right:50%;transform:translate(50%,-50%)}

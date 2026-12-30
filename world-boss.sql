@@ -23,6 +23,10 @@ create table if not exists public.world_boss_battles(
   cycle integer not null default 0, warning jsonb, impact jsonb,
   players jsonb not null default '{}', army float8[][] not null default '{}'
 );
+-- Keep the flight record after landing so reconnects cannot trigger it again.
+alter table public.world_boss_battles add column if not exists flight jsonb;
+alter table public.world_boss_battles add column if not exists next_swipe integer not null default 0;
+alter table public.world_boss_battles add column if not exists swipe_side integer not null default 0;
 alter table public.world_boss_battles enable row level security;
 revoke all on public.world_boss_battles from public,anon,authenticated;
 
@@ -63,7 +67,7 @@ begin
       raise exception 'Choose one to three troops';
     end if;
     if exists(select from public.world_boss_battles where event_day=d and hp=0) then
-      raise exception 'Kavara already defeated';
+      raise exception 'Gurulu Raksha already defeated';
     end if;
     select save_data->'soldiers' into roster from public.player_saves where user_id=uid;
     for i in 0..3 loop
@@ -105,6 +109,7 @@ declare
   i int; j int; k int; n int; t int; current_tick int; initial int; slot int:=0;
   distance float8; nearest float8; target int; x float8; z float8; dx float8; dz float8;
   ratio float8; reach float8; ranged boolean; strike int; rage boolean; wind int; action int;
+  airborne boolean;
   prize jsonb;
   roster jsonb; display_name text; changed boolean:=false; spawn_x float8; spawn_z float8;
 begin
@@ -118,7 +123,7 @@ begin
   if stamp>=starts+interval '10 minutes' and not entry.deployed then raise exception 'Event closed'; end if;
   select * into game from public.world_boss_battles where event_day=p_day for update;
   if not found then
-    select greatest(1800,900*count(*)) into initial from public.world_boss_entries where event_day=p_day;
+    select 3600 + 900 * greatest(count(*) - 1, 0) into initial from public.world_boss_entries where event_day=p_day;
     insert into public.world_boss_battles(event_day,tick,hp,capacity)
       values(p_day,floor(extract(epoch from stamp-starts)*5)::int,initial,initial)
       on conflict do nothing;
@@ -133,6 +138,14 @@ begin
   if current_tick>game.tick and game.hp>0 then
     changed:=true;
     for t in greatest(game.tick+1,current_tick-49)..least(current_tick,2999) loop
+      airborne:=false;
+      if game.flight is not null and t<=(game.flight->>'at')::int+30 then
+        ratio:=least(1,(t-(game.flight->>'at')::int)/30.0);
+        airborne:=ratio<1;
+        ratio:=ratio*ratio*(3-2*ratio);
+        game.bx:=(game.flight->>'x')::float8*(1-ratio);
+        game.bz:=(game.flight->>'z')::float8*(1-ratio)+(game.flight->>'toZ')::float8*ratio;
+      end if;
       rage:=game.hp*5<=game.capacity*2;
       target:=0;nearest:=1e6;
       for i in 1..n loop
@@ -142,12 +155,19 @@ begin
           ranged:=a[i][3]::int%2=1;
           reach:=case when ranged then 13.6 else 6.3 end;
           dx:=game.bx-x; dz:=game.bz-z;
-          if a[i][8]<>1 and dx*dx+dz*dz<=reach*reach then
+          if not airborne and a[i][8]<>1 and dx*dx+dz*dz<=reach*reach then
             if t>=a[i][7] then
               strike:=least(game.hp,case when ranged then 17 else 20 end);
               game.hp:=game.hp-strike;
               a[i][7]:=t+6;a[i][11]:=a[i][11]+1;a[i][12]:=a[i][12]+strike;
               exit when game.hp=0;
+              if game.flight is null and game.hp*2<=game.capacity and (game.hp+strike)*2>game.capacity then
+                game.flight:=jsonb_build_object('at',t,'x',game.bx,'z',game.bz,'toZ',case when game.bz> -65 then -129 else 15 end);
+                airborne:=true;
+                game.warning:=null;
+                game.next_cast:=t+40;
+                game.next_swipe:=t+32;
+              end if;
             end if;
             -- Fan out instead of stacking every attacker at the nearest edge.
             if a[i][8]=2 then
@@ -181,19 +201,23 @@ begin
         end if;
       end loop;
       exit when game.hp=0;
+      if airborne or t=(game.flight->>'at')::int+30 then continue;end if;
       if game.warning is not null then
         if t>=(game.warning->>'at')::int then
           for i in 1..n loop
             if a[i][6]<=0 then continue;end if;
             for area in select value from jsonb_array_elements(game.warning->'areas') loop
               if (a[i][4]-(area->>'x')::float8)^2+(a[i][5]-(area->>'z')::float8)^2<=(area->>'r')::float8^2 then
-                a[i][6]:=greatest(0,a[i][6]-case when rage then 24 else 17 end);
+                a[i][6]:=greatest(0,a[i][6]-case when (game.warning->>'type')::int>=3 then 16 when rage then 48 else 34 end);
                 exit;
               end if;
             end loop;
           end loop;
           game.impact:=game.warning;game.warning:=null;
-          game.next_cast:=t+case when rage then 10 else 16 end;
+          game.next_swipe:=t+4;
+          if (game.impact->>'type')::int<3 then
+            game.next_cast:=t+case when rage then 10 else 16 end;
+          end if;
         end if;
       elsif target>0 then
         nearest:=sqrt(nearest);
@@ -222,6 +246,10 @@ begin
             zones:=jsonb_build_array(jsonb_build_object('x',a[target][4],'z',a[target][5],'r',8));
           end if;
           game.warning:=jsonb_build_object('type',action,'areas',zones,'at',t+wind,'wind',wind);
+        elsif game.engaged and nearest<=6.5 and t>=game.next_swipe and game.next_cast>=t+5 then
+          zones:=jsonb_build_array(jsonb_build_object('x',a[target][4],'z',a[target][5],'r',3));
+          game.warning:=jsonb_build_object('type',3+game.swipe_side,'areas',zones,'at',t+5,'wind',5);
+          game.swipe_side:=1-game.swipe_side;
         end if;
       end if;
     end loop;
@@ -275,6 +303,7 @@ begin
   end if;
   if changed then
     update public.world_boss_battles set tick=game.tick,hp=game.hp,bx=game.bx,bz=game.bz,
+      flight=game.flight,next_swipe=game.next_swipe,swipe_side=game.swipe_side,
       engaged=game.engaged,next_cast=game.next_cast,cycle=game.cycle,warning=game.warning,
       impact=game.impact,players=game.players,army=a where event_day=p_day;
   end if;
@@ -285,7 +314,7 @@ begin
   end if;
   return jsonb_build_object('reward',prize,'seat',entry.seat,'tick',game.tick,'hp',game.hp,'max',game.capacity,
     'bx',game.bx,'bz',game.bz,'engaged',game.engaged,'players',game.players,
-    'warning',game.warning,'impact',game.impact,'units',a,
+    'flight',game.flight,'warning',game.warning,'impact',game.impact,'units',a,
     'remaining',greatest(0,600000-floor(extract(epoch from stamp-starts)*1000)));
 end;
 $$;
