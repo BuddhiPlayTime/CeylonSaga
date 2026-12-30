@@ -1576,3 +1576,7 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 #arrivalIntro section{overflow:hidden}
 
 #arrivalIntro .arrivalPlay{top:50%;right:50%;transform:translate(50%,-50%)}
+#bossEvent .bossReplay:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;width:100%;padding:10px 6px;margin:8px 0;background:linear-gradient(110deg,#513813,#24392a);border-color:#daad57;color:#ffda83}
+#bossEvent .bossReplay span{font:13px Arial;color:#ffefd1}
+#duneScreen.replaying nav button{min-width:54px}
+@media(max-height:500px){#bossEvent .bossReplay:not([hidden]){font-size:14px;padding:6px;margin:4px 0}#bossEvent .bossReplay span{font-size:11px}}
