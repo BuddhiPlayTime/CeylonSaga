@@ -159,7 +159,7 @@ declare
   ratio float8; reach float8; ranged boolean; strike int; rage boolean; wind int; action int;
   airborne boolean;
   prize jsonb;
-  roster jsonb; display_name text; changed boolean:=false; spawn_x float8; spawn_z float8;
+  valiant_count int; roster jsonb; display_name text; changed boolean:=false; spawn_x float8; spawn_z float8;
 begin
   if who is null or starts is null or stamp<starts or stamp>=starts+interval '11 minutes' then
     raise exception 'World boss event is not active';
@@ -206,7 +206,7 @@ begin
           dx:=game.bx-x; dz:=game.bz-z;
           if not airborne and a[i][8]<>1 and dx*dx+dz*dz<=reach*reach then
             if t>=a[i][7] then
-              strike:=least(game.hp,case when ranged then 17 else 20 end);
+              strike:=least(game.hp,case when ranged then 17 when a[i][3]=4 then 30 else 20 end);
               game.hp:=game.hp-strike;
               a[i][7]:=t+6;a[i][11]:=a[i][11]+1;a[i][12]:=a[i][12]+strike;
               exit when game.hp=0;
@@ -237,13 +237,13 @@ begin
               dx:=dx+sin(ratio)*(reach-1); dz:=dz+cos(ratio)*(reach-1);
             end if;
             distance:=sqrt(dx*dx+dz*dz);
-            ratio:=least(1,(case when a[i][3]>=2 then 1.8 else 1.4 end)/greatest(distance,.001));
+            ratio:=least(1,(case when a[i][3] in (2,3) then 1.8 else 1.4 end)/greatest(distance,.001));
             x:=greatest(-220,least(220,x+dx*ratio));z:=greatest(-200,least(200,z+dz*ratio));
             a[i][4]:=round(x*100)/100;a[i][5]:=round(z*100)/100;
             if ratio=1 and a[i][8]=1 then a[i][8]:=0;end if;
           end if;
           if (x+72)^2+(z-51)^2<100 or (x-98)^2+(z+75)^2<100 or (x+138)^2+(z+105)^2<100 then
-            a[i][6]:=least(120,round(a[i][6]*10+24)/10);
+            a[i][6]:=least(case when a[i][3]=4 then 180 else 120 end,round(a[i][6]*10+24)/10);
           end if;
           distance:=(game.bx-x)^2+(game.bz-z)^2;
           if distance<nearest then nearest:=distance;target:=i;end if;
@@ -317,6 +317,10 @@ begin
             nullif(btrim(save_data->>'ownerName'),''),'Player '||entry.seat),32)
         into roster,display_name from public.player_saves s join auth.users u on u.id=s.user_id where s.user_id=who;
       if roster is null then raise exception 'Village unavailable';end if;
+      -- Type 4 is a veteran within the existing swordsman selection.
+      select count(*) into valiant_count from jsonb_array_elements(roster) u
+        where u->'valiant'='true'::jsonb and coalesce((u->>'hp')::numeric,1)>0
+          and u->'archer' is distinct from 'true'::jsonb and u->'horseman' is distinct from 'true'::jsonb;
       -- Keep parties in separate files through the southern gate.
       j:=(select count(*) from jsonb_object_keys(game.players));
       spawn_x:=((j%5)-2)*9+floor(j/45.0)*.7;
@@ -329,7 +333,7 @@ begin
           raise exception 'Troops unavailable';
         end if;
         for j in 1..entry.troops[k+1] loop
-          unit:=array[entry.seat,slot,k,spawn_x+(slot-1)*3,spawn_z,120,0,0,0,0,0,0,current_tick]::float8[];
+          unit:=array[entry.seat,slot,case when k=0 and j<=valiant_count then 4 else k end,spawn_x+(slot-1)*3,spawn_z,case when k=0 and j<=valiant_count then 180 else 120 end,0,0,0,0,0,0,current_tick]::float8[];
           a:=array_cat(a,array[unit]);slot:=slot+1;n:=n+1;
         end loop;
       end loop;

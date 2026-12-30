@@ -1338,6 +1338,10 @@ main #rankBoard[open] {width:min(840px,95vw);height:min(820px,92dvh)}
 .scouting #scoutBar #scoutProfile {position:static;order:-1;display:grid;grid-template-columns:42px minmax(0,1fr);gap:9px;padding:0 5px 0 0;min-width:0;height:auto;border:0;box-shadow:none;background:none;transform:none}
 #scoutBar .royalPortrait {position:static;width:42px;height:42px;padding:2px}
 #scoutBar .playerDetails {font-size:16px;min-width:0;gap:2px}
+#scoutProfile .playerDetails[data-last-seen]::after {
+  content:attr(data-last-seen);font:normal 11px/1.2 Arial,sans-serif;
+  color:#c3d4bd;letter-spacing:0;text-transform:none;
+}
 #scoutBar #scoutOwner {max-width:100%;overflow-wrap:anywhere;white-space:normal}
 #scoutBar button {padding:0;display:grid;place-items:center;height:44px;border-radius:10px}
 #scoutBar #returnHome {background:#233f32;color:#ffe0a3}
@@ -1580,3 +1584,14 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 #bossEvent .bossReplay span{font:13px Arial;color:#ffefd1}
 #duneScreen.replaying nav button{min-width:54px}
 @media(max-height:500px){#bossEvent .bossReplay:not([hidden]){font-size:14px;padding:6px;margin:4px 0}#bossEvent .bossReplay span{font-size:11px}}
+
+/* Keep the presence light outside the portrait crop without shifting the row. */
+#rankRows li.playerOnline .royalPortrait,
+#scoutBar #scoutProfile.playerOnline .royalPortrait {
+  position:relative;left:auto;overflow:visible;
+}
+:is(#rankRows li,#scoutProfile).playerOnline .royalPortrait::after {
+  content:"";position:absolute;bottom:0;right:0;width:24%;aspect-ratio:1;
+  border-radius:50%;background:#5bf178;box-shadow:0 0 0 2px #10291f,0 0 5px #55ee7777;
+  pointer-events:none;
+}

@@ -19,7 +19,8 @@ as $ranking$
     where auth.uid() is not null and s.save_data->>'version'='1'
   ), ranked as (
     select row_number() over(order by xp desc,player_name,user_id) as position,
-      player_name,xp,guild,village_token,user_id=auth.uid() as mine from players
+      player_name,xp,guild,village_token,user_id=auth.uid() as mine,
+      encode(sha256(convert_to('TalesOfLanka/online/'||user_id::text,'UTF8')),'hex') as presence_key from players
   ), entries as (
     select * from ranked order by position
     limit 25 offset (greatest(1,page_number)::bigint-1)*25
@@ -38,6 +39,7 @@ returns jsonb language sql stable security definer set search_path = ''
 as $scout$
   with candidates as (
     select md5(s.user_id::text) as token, s.save_data as village,
+      encode(sha256(convert_to('TalesOfLanka/online/'||s.user_id::text,'UTF8')),'hex') as presence_key,
       left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''), nullif(btrim(s.save_data->>'ownerName'),'')),32) as owner_name
     from public.player_saves s
     join auth.users u on u.id = s.user_id
@@ -49,6 +51,7 @@ as $scout$
   )
   select jsonb_build_object(
     'token',token,
+    'presence_key',presence_key,
     'ownerName',owner_name,
     'raidVersion',1,
     'walls',(select jsonb_agg(jsonb_build_object('x',w->'x','z',w->'z','type',w->'type','dir',w->'dir'))
@@ -65,7 +68,7 @@ as $scout$
       from jsonb_array_elements(village->'sites') as buildings(b)),
     'units',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle'))
       from jsonb_array_elements(village->'units') as people(u)),
-    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle',u->'archer',u->'horseman',u->'y'))
+    'soldiers',(select jsonb_agg(jsonb_build_array(u->'x',u->'z',u->'angle',u->'archer',u->'horseman',u->'y',u->'valiant'))
       from jsonb_array_elements(village->'soldiers') as army(u))
   ) from candidates;
 $scout$;
