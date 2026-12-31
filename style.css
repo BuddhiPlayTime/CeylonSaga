@@ -1698,5 +1698,12 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 .raidMeter::-webkit-progress-bar{background:#08180f}
 .raidMeter::-webkit-progress-value{background:linear-gradient(90deg,#efac39,#ffe39a)}
 
-#scoutBar #raidPreview{grid-column:1/-1;text-align:center;color:#ffda86;font:700 13px/1.35 Arial;font-variant-numeric:tabular-nums;border-top:1px solid #bf99585e;padding:4px 2px 1px}
+#scoutBar #raidPreview{
+  grid-column:1/-1;order:-2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+  gap:2px 7px;padding:4px 8px;background:linear-gradient(90deg,transparent,#97641842,transparent);
+  border-bottom:1px solid #bf99585e;color:#f7dfac;font:600 13px/1.3 Arial;font-variant-numeric:tabular-nums
+}
+#raidPreview svg{width:24px;height:24px}
+#raidPreview strong{color:#ffda76;font:bold 16px Georgia}
+#raidPreview span{white-space:nowrap}
 @media(max-width:470px){#scoutBar #raidPreview{font-size:12px}}
