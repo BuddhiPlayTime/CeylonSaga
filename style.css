@@ -1707,3 +1707,15 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 #raidPreview strong{color:#ffda76;font:bold 16px Georgia}
 #raidPreview span{white-space:nowrap}
 @media(max-width:470px){#scoutBar #raidPreview{font-size:12px}}
+
+#upgradeFort{background:linear-gradient(#416544,#213d2d);border:1px solid #edc46c;border-radius:7px;color:#ffe7ad;font:bold 15px Georgia;padding:8px;white-space:nowrap}
+#upgradeFort small,#upgradeFort span{display:flex;align-items:center;justify-content:center;gap:4px}
+#upgradeFort small{font: bold 13px Arial;margin-top:5px;gap:8px}
+#upgradeFort svg{width:18px;height:18px}
+#upgradeFort:disabled{opacity:.6}
+@media(max-width:650px){
+ #fortPanel:not([hidden]){flex-wrap:wrap;justify-content:center;padding:6px}
+ #fortPanel #fortPortrait{width:50px}
+ #fortPanel #fortName{font-size:15px}
+ #fortPanel #closeFort{order:-1}
+}
