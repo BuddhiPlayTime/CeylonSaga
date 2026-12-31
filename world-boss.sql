@@ -61,6 +61,12 @@ begin
     where event_day=p_day and tick>p_after order by tick limit 80
   ) f;
   return jsonb_build_object('frames',coalesce(frames,'[]'::jsonb),'players',battle.players,
+    'damageBySeat',case when p_after=-1 then (
+      select jsonb_object_agg(t.seat,t.damage) from (
+        select battle.army[i][1]::int as seat,sum(battle.army[i][12])::int as damage
+        from generate_subscripts(battle.army,1) i group by 1
+      ) t
+    ) end,
     'max',battle.capacity,'untilMs',floor(extract(epoch from expires-stamp)*1000),
     'lastTick',(select max(tick) from public.world_boss_frames where event_day=p_day));
 end;

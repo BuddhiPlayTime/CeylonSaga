@@ -1719,3 +1719,70 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
  #fortPanel #fortName{font-size:15px}
  #fortPanel #closeFort{order:-1}
 }
+
+/* World boss standings */
+#duneScreen.showReport{background:#130e1bb0}
+#duneScreen.showReport header{display:none}
+#duneScreen article.bossReport:not([hidden]){
+  zoom:1;width:min(52em,95vw);max-height:94dvh;display:flex;flex-direction:column;
+  font-size:clamp(14px,1.04vw,21px);padding:1.35em;gap:.75em;
+  background:radial-gradient(ellipse at top,#62403080,transparent 56%),linear-gradient(155deg,#30202a,#16141f 80%);
+  border:1px solid #efc77c;outline:1px solid #d4a85155;outline-offset:-6px;border-radius:17px;
+  box-shadow:0 18px 70px #120912aa;color:#fff1d1;letter-spacing:normal
+}
+#duneScreen .bossReport h2{margin:0;font:bold 2em/1.04 Georgia,serif;color:#ffe4a1}
+#duneScreen .escaped h2{color:#ffae91}
+.bossKicker,.bossHero small,.bossMetrics small,.bossScores>.bossScore{
+  text-transform:uppercase;font:bold .76em Arial,sans-serif;letter-spacing:.1em;color:#e6bc78
+}
+.bossBreakdown{display:grid;grid-template-columns:2fr 3fr;gap:1em;min-height:10em;text-align:left}
+.bossOverview,.bossScores{min-width:0}
+.bossOverview{display:flex;flex-direction:column;gap:.6em}
+.bossHero{flex:1;display:grid;justify-items:center;align-content:center;text-align:center;gap:.25em;
+  background:radial-gradient(ellipse at top,#ac702c66,transparent 79%),#38252a;
+  border:1px solid #c09553;border-radius:10px;padding:.8em;color:#ffda88}
+.bossHero svg{width:2.5em;filter:drop-shadow(0 2px 4px #21101a)}
+.bossLeader{font:bold 1.45em Georgia,serif;overflow-wrap:anywhere;color:#fff2cd;max-height:2.4em;overflow:auto}
+.bossHero span,.bossScore{font:600 .92em Arial,sans-serif;font-variant-numeric:tabular-nums}
+.bossMetrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#d9a96e35;border-radius:8px;overflow:hidden}
+.bossMetrics div{background:#211b26;padding:.7em;text-align:center}
+.bossMetrics small{letter-spacing:.03em}
+.bossMetrics b{display:block;font:bold 1.3em Georgia,serif;margin-top:.12em}
+.bossScores{display:flex;flex-direction:column;background:#100f1a70;border:1px solid #d8ae7044;border-radius:10px;overflow:hidden}
+.bossList{overflow:auto;max-height:min(37dvh,22em);touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ba915a transparent}
+.bossScore{display:grid;grid-template-columns:8% 1fr 24% 19%;align-items:center;text-align:right;padding:.88em 3%;border-bottom:1px solid #eed59e1a}
+.bossScores>.bossScore{background:#ffe0a012;letter-spacing:.04em}
+.bossScore>:nth-child(-n+2){text-align:left}
+.bossScore>:last-child{color:#d9bd96}
+.bossList .bossScore{background:linear-gradient(90deg,#efb15530 var(--share),transparent var(--share))}
+.bossList .isMine{box-shadow:inset 3px 0 #8ce6cd;color:#9cf6d9;background-color:#378c7b26}
+.bossName{display:flex;align-items:center;gap:.4em;min-width:0}
+.bossName b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bossName small{color:#ffdc86;font:bold .8em Arial}
+.bossMissing{padding:1em}
+#duneScreen .bossReport .dunePrize{font-size:.92em;margin:0;padding:.45em 0;line-height:1.4}
+#duneScreen .bossReport .dunePrize strong{font-size:1.12em;margin:0}
+#duneScreen article.bossReport button{align-self:center;background:linear-gradient(#ffe7a1,#df9d44);color:#281724;min-width:12em;font-size:1.03em;flex-shrink:0}
+@media(max-height:560px),(max-width:600px){
+ #duneScreen article.bossReport:not([hidden]){font-size:12px;gap:.42em;padding:12px;max-height:96dvh}
+ #duneScreen .bossReport h2{font-size:1.55em}
+ .bossBreakdown{gap:.6em;min-height:14em;flex-shrink:0}
+ .bossHero,.bossMetrics div{padding:.36em}
+ .bossHero svg{width:1.8em}
+ .bossList{max-height:min(43dvh,15em)}
+ .bossScore{padding-block:.7em}
+ #duneScreen .bossReport .dunePrize strong{display:inline;margin-right:.6em}
+ #duneScreen article.bossReport button{min-height:36px}
+}
+@media(max-width:540px){
+ .bossBreakdown{grid-template-columns:1fr}
+ .bossMetrics{grid-template-columns:repeat(4,1fr)}
+ .bossMetrics div{display:grid;align-content:space-between}
+ .bossList{max-height:30dvh}
+}
+
+/* Keep the quantity controls aligned when a Valiant name wraps. */
+:is(#partyRows,#coopRows)>div{align-content:space-between}
+#bossArmy>div{display:flex;flex-direction:column;align-items:center}
+#bossArmy label{flex:1}
+#bossArmy small{display:block;font:12px Arial,sans-serif;color:#c1d7b2;margin-top:3px}
