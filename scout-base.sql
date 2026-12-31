@@ -37,7 +37,7 @@ as $scout$
     'presence_key',presence_key,
     'ownerName',owner_name,
     'raidVersion',1,
-    'walls',(select jsonb_agg(jsonb_build_object('x',w->'x','z',w->'z','type',w->'type','dir',w->'dir'))
+    'walls',(select jsonb_agg(jsonb_build_object('x',w->'x','z',w->'z','type',w->'type','dir',w->'dir','level',w->'level'))
       from jsonb_array_elements(case when jsonb_typeof(village->'walls')='array' then village->'walls' else '[]'::jsonb end) as tiles(w)
       where w->>'pending' is distinct from 'true'),
     'playerXP',village->'playerXP',
