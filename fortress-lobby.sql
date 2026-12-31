@@ -153,6 +153,9 @@ begin
   return jsonb_build_object('id',room.id,'host',room.host,'me',me,'leader',room.host=me,
     'joined',coalesce(seat.joined,false) or room.host=me or operation='accept',
     'seats',(select jsonb_agg(jsonb_build_object('id',member,'joined',joined,'army',army,
+      'eliteBow',(select count(*) from jsonb_array_elements(s.save_data->'soldiers') unit where unit->'valiant'='true'::jsonb and coalesce((unit->>'hp')::numeric,1)>0 and unit->'archer'='true'::jsonb and coalesce(unit->'horseman'='true'::jsonb,false)=false),
+      'eliteHorse',(select count(*) from jsonb_array_elements(s.save_data->'soldiers') unit where unit->'valiant'='true'::jsonb and coalesce((unit->>'hp')::numeric,1)>0 and unit->'archer' is distinct from 'true'::jsonb and unit->'horseman'='true'::jsonb),
+      'eliteRider',(select count(*) from jsonb_array_elements(s.save_data->'soldiers') unit where unit->'valiant'='true'::jsonb and coalesce((unit->>'hp')::numeric,1)>0 and unit->'archer'='true'::jsonb and coalesce(unit->'horseman'='true'::jsonb,false)=true),
       'valiant',least(fs.army[1],(select count(*) from jsonb_array_elements(s.save_data->'soldiers') unit where unit->'valiant'='true'::jsonb and coalesce((unit->>'hp')::numeric,1)>0 and unit->'archer' is distinct from 'true'::jsonb and unit->'horseman' is distinct from 'true'::jsonb)),
       'ready',ready,'name',left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''),
        nullif(btrim(s.save_data->>'ownerName'),''),'Ally'),32)) order by slot)
