@@ -1786,3 +1786,13 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 #bossArmy>div{display:flex;flex-direction:column;align-items:center}
 #bossArmy label{flex:1}
 #bossArmy small{display:block;font:12px Arial,sans-serif;color:#c1d7b2;margin-top:3px}
+
+#newYearGift {box-sizing:border-box;width:min(380px,94vw);max-height:94dvh;overflow:auto;text-align:center;padding:clamp(12px,4vh,28px);border:3px double #eaba62;border-radius:16px;background:radial-gradient(ellipse at top,#405537,#10271e 75%);color:#fff0cd;box-shadow:0 12px 42px #0009}
+#newYearGift::backdrop {background:#04120dcc}
+#newYearGift small {letter-spacing:.22em;color:#ffdb80}
+#newYearGift h2 {margin:6px 0;font: bold 28px Georgia}
+#newYearGift svg {width:clamp(38px,12vh,78px);vertical-align:middle;margin-right:10px;filter:drop-shadow(0 3px 8px #ffbc3844)}
+#newYearGift strong {font:bold 24px Georgia;color:#ffdb80;vertical-align:middle}
+#newYearGift p {font:14px/1.4 Arial;margin:10px auto}
+#newYearGift button {min-height:42px;padding:6px 16px}
+#newYearGift .primary {background:linear-gradient(#ffe49e,#dea64a);color:#231805}
