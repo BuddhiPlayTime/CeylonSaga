@@ -96,8 +96,8 @@ update public.convoy_world set next_wave=greatest(metres,case wave when 35 then 
  where id=1 and finished is null and wave in (35,36);
 
 -- Apply the same balance to enemies already on the road.
-update public.convoy_units set damage=case kind when 8 then 5 when 9 then 8 when 12 then 7 when 13 then 20 end
- where owner is null and kind in (8,9,12,13);
+update public.convoy_units set damage=case kind when 8 then 5 when 9 then 8 when 12 then 7 when 13 then 20 when 14 then 10 end
+ where owner is null and kind in (8,9,12,13,14);
 
 -- Called only under the shared world lock. Five steps per second, with separate damage and scoring clocks.
 create or replace function public.convoy_step(t timestamptz) returns void
@@ -128,13 +128,14 @@ begin
          values(12,life,life,w.metres+4,case when random()<.5 then -8.5 else 8.5 end,7,12);
      end if;
      wave_size:=2+(w.wave-1)/5+n-1;
+     -- Roll once for the first melee slot. Keep the final wave reserved for the boss.
      for i in 1..wave_size loop
-       k:=case when w.wave=37 and i=1 then 13 when i%4=0 then 9 else 8 end;
-       life:=case k when 13 then 1200+160*(n-1) when 9 then 110 else 120 end;
+       k:=case when w.wave=37 and i=1 then 13 when i=1 and random()<.25 then 14 when i%4=0 then 9 else 8 end;
+       life:=case k when 13 then 1200+160*(n-1) when 14 then 300 when 9 then 110 else 120 end;
        insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
          values(k,life,life,least(749,w.metres+(case when w.wave=37 then 26 else 8 end)+2*((i-1)/5)),
            (mod(i-1,5)-(least(5,wave_size-5*((i-1)/5))-1)*.5)*1.9,
-           case k when 13 then 20 when 9 then 8 else 5 end,case when k=9 then 8 else 2 end);
+           case k when 13 then 20 when 14 then 10 when 9 then 8 else 5 end,case when k=9 then 8 else 2 end);
      end loop;
    end if;
  end if;
@@ -184,7 +185,7 @@ begin
    end if;
  end if;
 
- -- Roster kinds 0..3, elites 4..7. Enemies 8..13.
+ -- Roster kinds 0..3, elites 4..7. Enemies 8..14 (13 boss, 14 elite giant).
  for a in select u.* from convoy_units u
    where u.owner is null or u.owner=any(seats) order by u.id loop
    if not exists(select from convoy_units where id=a.id) then continue; end if;
@@ -409,13 +410,13 @@ begin
            or hit_tick-attacker.last_hit<6 or (cmd->>'damage')::int is distinct from attacker.damage then continue;end if;
          damage_done:=least(victim.hp,attacker.damage);
          if damage_done=victim.hp then
-           if attacker.owner=g.seat and victim.owner is null and victim.kind in (8,9,13) and random()<.30 then
+           if attacker.owner=g.seat and victim.owner is null and victim.kind in (8,9,13,14) and random()<.30 then
              insert into convoy_loot(enemy,owner,pos,lane,resource,amount)
              values(victim.id,g.seat,victim.pos,victim.lane,case when random()<.5 then 'Gold' else 'Coal' end,
                case when random()<.5 then 1 else 2 end);
            end if;
            delete from convoy_units where id=victim.id;
-           if victim.kind>=10 then w.cleared:=array_append(w.cleared,w.wave);end if;
+           if victim.kind between 10 and 13 then w.cleared:=array_append(w.cleared,w.wave);end if;
          else
            update convoy_units set hp=hp-damage_done where id=victim.id;
          end if;
