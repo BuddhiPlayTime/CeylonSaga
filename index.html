@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CeylonSaga</title>
   <link rel="icon" type="image/png" href="ceylon_saga_logo.png">
-  <link rel="stylesheet" href="style.css?v=convoy-12">
+  <link rel="stylesheet" href="style.css?v=campaign-eras-1">
 </head>
 <body>
   <dialog id="dailyRewards" aria-labelledby="dailyTitle">
@@ -324,14 +324,33 @@
       <button class="view primary">View mission</button>
     </dialog>
     <dialog id="campaignBook" aria-labelledby="bookTitle">
-      <form method="dialog"><button aria-label="Close campaign book">×</button></form>
-      <div class="chapterLabel">CeylonSaga</div>
-      <h2 id="bookTitle">Campaign Book</h2>
-      <div id="bookProgress"></div>
-      <button id="bookFeatured" hidden></button>
-      <nav id="bookTabs" aria-label="Campaign chapters"></nav>
-      <ol id="bookMissions"></ol>
-      <p id="bookNote" role="status">Only marked missions can be replayed. Replay changes are discarded.</p>
+      <header>
+        <h2 id="bookTitle"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M16 6Q9 1 2 4v19q7-3 14 2 7-5 14-2V4Q23 1 16 6v19M6 9l6 1m-6 4 6 1m8-5 6-1m-6 6 6-1"/></svg>Campaign Book</h2>
+        <nav id="bookEras" aria-label="Campaign eras">
+          <button aria-pressed="true">MahaNaga</button>
+          <button aria-pressed="false">Kawantissa</button>
+        </nav>
+        <form method="dialog"><button aria-label="Close campaign book">×</button></form>
+      </header>
+      <div class="eraCover">
+        <div class="eraCaption">
+          <small>ERA I</small><h3>MahaNaga Era</h3>
+          <div id="bookProgress"></div>
+          <progress aria-label="MahaNaga Era progress"></progress>
+        </div>
+        <nav id="bookTabs" aria-label="MahaNaga chapters"></nav>
+      </div>
+      <div class="eraPages">
+        <div class="eraHeading"><small></small><h3></h3></div>
+        <button id="bookFeatured" hidden></button>
+        <ol id="bookMissions"></ol>
+        <p id="bookNote" role="status"></p>
+      </div>
+      <div class="eraSoon" hidden>
+        <small>ERA II</small><h3>Kawantissa Era</h3>
+        <strong>Coming soon</strong>
+        <button>Return to MahaNaga</button>
+      </div>
     </dialog>
     <button id="exitReplay" hidden>Exit replay</button>
     <button id="accountButton" aria-label="Account" title="Account" aria-controls="accountPanel" aria-expanded="false"><span class="royalPortrait"><img src="Story/Chapter/Prologue_TheArrival/MahaNaga_Dialogue_2.png" alt=""></span>
@@ -469,8 +488,8 @@
       <path fill="#ffcf64" d="M19 12 23 15 19 18 15 15Z"/>
     </svg>
   </div>
-  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.7da38ee087b87f33.min.js"></script><script src="dist/assets.f7a290c33d469524.min.js"></script><script src="dist/assets.2fb24bcc79b235b4.min.js"></script><script src="dist/assets.2945e84cfadef741.min.js"></script><script src="dist/assets.472c8d6cfc7504e7.min.js"></script><script src="dist/assets.361c836c68a8fab4.min.js"></script><script src="dist/assets.8596377d887f1589.min.js"></script><script src="dist/assets.2c6f0e20e93749ba.min.js"></script><script src="dist/assets.d85e52a958893c2b.min.js"></script><script src="dist/assets.26404c5f3c6785e4.min.js"></script><script src="dist/assets.172fc84b5a03fe3b.min.js"></script><script src="dist/assets.29947297b20d3226.min.js"></script><script src="dist/assets.02206590d5b78c28.min.js"></script><script src="dist/assets.5d4babec2cad2bbd.min.js"></script><script src="dist/assets.d1380dd24350e301.min.js"></script><script src="dist/game.c874e02bf19f13ce.min.js"></script></template>
-<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.e2e99d60cd4c292e.min.js"></script></template>
+  <template id="gameScripts"><script src="dist/assets.95b3222d47258917.min.js"></script><script src="dist/assets.7da38ee087b87f33.min.js"></script><script src="dist/assets.f7a290c33d469524.min.js"></script><script src="dist/assets.2fb24bcc79b235b4.min.js"></script><script src="dist/assets.2945e84cfadef741.min.js"></script><script src="dist/assets.472c8d6cfc7504e7.min.js"></script><script src="dist/assets.361c836c68a8fab4.min.js"></script><script src="dist/assets.8596377d887f1589.min.js"></script><script src="dist/assets.2c6f0e20e93749ba.min.js"></script><script src="dist/assets.d85e52a958893c2b.min.js"></script><script src="dist/assets.26404c5f3c6785e4.min.js"></script><script src="dist/assets.172fc84b5a03fe3b.min.js"></script><script src="dist/assets.29947297b20d3226.min.js"></script><script src="dist/assets.02206590d5b78c28.min.js"></script><script src="dist/assets.5d4babec2cad2bbd.min.js"></script><script src="dist/assets.d1380dd24350e301.min.js"></script><script src="dist/game.4e7f2effb167b3a1.min.js"></script></template>
+<template id="startupScripts"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="dist/login.ce5eb53376216475.min.js"></script></template>
 <script src="dist/entry.d27a320dff397e1d.min.js"></script>
 </body>
 </html>
