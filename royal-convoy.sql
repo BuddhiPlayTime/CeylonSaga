@@ -95,6 +95,10 @@ $course$;
 update public.convoy_world set next_wave=greatest(metres,case wave when 35 then 710 else 720 end)
  where id=1 and finished is null and wave in (35,36);
 
+-- Apply the same balance to enemies already on the road.
+update public.convoy_units set damage=case kind when 8 then 5 when 9 then 8 when 12 then 7 when 13 then 20 end
+ where owner is null and kind in (8,9,12,13);
+
 -- Called only under the shared world lock. Five steps per second, with separate damage and scoring clocks.
 create or replace function public.convoy_step(t timestamptz) returns void
 language plpgsql set search_path=public,pg_temp as $$
@@ -121,7 +125,7 @@ begin
      if w.wave in (4,10,16,22,28,34) then
        life:=200+40*(n-1);
        insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
-         values(12,life,life,w.metres+4,case when random()<.5 then -8.5 else 8.5 end,8,12);
+         values(12,life,life,w.metres+4,case when random()<.5 then -8.5 else 8.5 end,7,12);
      end if;
      wave_size:=2+(w.wave-1)/5+n-1;
      for i in 1..wave_size loop
@@ -130,7 +134,7 @@ begin
        insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
          values(k,life,life,least(749,w.metres+(case when w.wave=37 then 26 else 8 end)+2*((i-1)/5)),
            (mod(i-1,5)-(least(5,wave_size-5*((i-1)/5))-1)*.5)*1.9,
-           case k when 13 then 25 when 9 then 14 else 9 end,case when k=9 then 8 else 2 end);
+           case k when 13 then 20 when 9 then 8 else 5 end,case when k=9 then 8 else 2 end);
      end loop;
    end if;
  end if;
@@ -165,7 +169,7 @@ begin
    for i in 0..n+1 loop
      life:=case when i=0 then 110 else 120 end;
      insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
-     values(case when i=0 then 9 else 8 end,life,life,w.metres+6+i%3,-40+i/3*1.4,case when i=0 then 14 else 9 end,case when i=0 then 6 else 2 end);
+     values(case when i=0 then 9 else 8 end,life,life,w.metres+6+i%3,-40+i/3*1.4,case when i=0 then 8 else 5 end,case when i=0 then 6 else 2 end);
    end loop;
  elsif w.rescue=1 and not exists(select from convoy_units where owner is null) then
    w.rescue:=2;
@@ -214,7 +218,7 @@ begin
      stride:=case when a.kind in (10,11,12) then 0 else 5 end;
      if a.kind=11 and w.substep=0 and w.march%12=0 and
        (select count(*) from convoy_units where owner is null)<=18 then
-       insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach) values(8,120,120,a.pos,-1,9,2),(8,120,120,a.pos,1,9,2);
+       insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach) values(8,120,120,a.pos,-1,5,2),(8,120,120,a.pos,1,5,2);
      end if;
    end if;
    gap:=sqrt((goal-a.pos)^2+(side_goal-a.lane)^2);
