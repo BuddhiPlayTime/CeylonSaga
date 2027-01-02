@@ -79,9 +79,9 @@ declare w convoy_world%rowtype;
 begin
  select * into w from convoy_world where id=1 for update;
  if w.tree_first is null then
-   update convoy_units set pos=pos-w.metres,destination=destination-w.metres;
+   update convoy_units set pos=pos-w.metres,destination=destination-w.metres where w.metres<>0;
    update convoy_loot set pos=pos-w.metres where not collected;
-   update convoy_guards set seen=0;
+   update convoy_guards set seen=0 where seen<>0;
    update convoy_world set tree_first=case when rescue is not null then true when rockfall is not null then false else random()<.5 end,
      events_started=case when rescue is not null or rockfall is not null then 1 else 0 end,
      metres=case when finished is null then 0 else 750 end,wave=0,next_wave=20,checkpoint=0,cleared='{}' where id=1;
@@ -305,10 +305,17 @@ begin
  -- Roll the shared journey once under the world lock. Keep unclaimed credits
  -- and daily completion dates independent of the next convoy.
  if w.finished<=t-interval '60 seconds' and p_action in ('view','join') then
-   delete from convoy_units;
+   -- All units belong to the single locked world. Only clear the expired run.
+   delete from convoy_units where exists (
+     select 1 from convoy_world cw where cw.id=w.id and cw.finished=w.finished
+       and cw.finished<=t-interval '60 seconds'
+   );
    delete from convoy_loot where not collected;
    update convoy_guards set score=0,seen=0,pushed=null,lease=null,session_key=null,cycle=null,
-     spent=array[0,0,0,0],deployed=0,picked_gold=0,picked_coal=0,focus_id=null;
+     spent=array[0,0,0,0],deployed=0,picked_gold=0,picked_coal=0,focus_id=null
+   where cycle is not null or session_key is not null or lease is not null or pushed is not null
+      or score<>0 or seen<>0 or deployed<>0 or spent<>array[0,0,0,0]
+      or picked_gold<>0 or picked_coal<>0 or focus_id is not null;
    update convoy_world set seed=floor(random()*1000000)::int,metres=0,march=0,substep=0,checkpoint=0,
      wave=0,next_wave=20,cleared='{}',tree_first=random()<.5,events_started=0,rescue=null,rockfall=null,
      total=0,finished=null,tick=t,reason='Waiting for escorts' where id=1 returning * into w;

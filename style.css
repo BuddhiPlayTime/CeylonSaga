@@ -799,12 +799,12 @@ main.scouting #onlinePlayers:not([hidden]) {display:none}
 main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidden])) #onlinePlayers {
   bottom:auto;top:262px;right:2%;
 }
-:is(#expeditions.questTarget,#convoyEntry) {
+:is(#expeditions.questTarget,#convoyEntry.occupied) {
   border-color:#fff1b2;
   box-shadow:0 0 0 2px #e7ac43,0 0 14px #ffc44ba6,0 4px 16px #0005;
 }
 @media (prefers-reduced-motion:no-preference) {
-  :is(#expeditions.questTarget,#convoyEntry)::before {
+  :is(#expeditions.questTarget,#convoyEntry.occupied)::before {
     content:"";position:absolute;inset:-4px;pointer-events:none;
     border:2px solid #ffe297;border-radius:50%;
     animation:expeditionPulse 1.9s ease-out infinite;
