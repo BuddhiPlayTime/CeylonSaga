@@ -10,10 +10,24 @@ create table if not exists public.raid_reports (
   seen boolean not null default false,
   check (attacker <> defender)
 );
+-- Match the full raid pool in pvp.js, excluding the protected Stupa (kind 11).
+create or replace function public.scout_raid_value(sites jsonb)
+returns double precision language sql immutable parallel safe set search_path=''
+as $value$
+  select 10 * sum(case when b->>'level' ~ '^[1-9][0-9]{0,5}$'
+    then (b->>'level')::double precision else 1 end)
+  from jsonb_array_elements(case when jsonb_typeof(sites)='array' then sites else '[]'::jsonb end) b
+  where b->>'kind' is distinct from '11';
+$value$;
+revoke all on function public.scout_raid_value(jsonb) from public,anon,authenticated;
+
 create or replace function public.raid_view(after_base text, revenge_id uuid)
-returns jsonb language sql stable security definer set search_path = ''
+returns jsonb language sql volatile security definer set search_path = ''
 as $scout$
-  with candidates as (
+  with home as materialized (
+    select public.scout_raid_value(save_data->'sites') as worth
+    from public.player_saves where user_id=auth.uid() and revenge_id is null
+  ), candidates as (
     select md5(s.user_id::text) as token, s.save_data as village,
       encode(sha256(convert_to('TalesOfLanka/online/'||s.user_id::text,'UTF8')),'hex') as presence_key,
       left(coalesce(nullif(btrim(u.raw_user_meta_data->>'in_game_name'),''), nullif(btrim(s.save_data->>'ownerName'),'')),32) as owner_name
@@ -29,7 +43,11 @@ as $scout$
   ), chosen as (
     select * from candidates
     where token is distinct from after_base
-    order by (token > coalesce(after_base, md5(auth.uid()::text))) desc, token
+    -- Exponential race with weight (lower value / higher value)^3.
+    -- Missing home data gives every candidate equal odds.
+    order by case when revenge_id is null then
+      -ln(1-random()) * coalesce(exp(3 * abs(ln(public.scout_raid_value(village->'sites')
+        / (select worth from home)))),1) end
     limit 1
   )
   select jsonb_build_object(
@@ -58,13 +76,13 @@ $scout$;
 revoke all on function public.raid_view(text,uuid) from public,anon,authenticated;
 
 create or replace function public.revenge_base(report_id uuid)
-returns jsonb language sql stable strict security definer set search_path=''
+returns jsonb language sql volatile strict security definer set search_path=''
 as $revenge$ select public.raid_view(null,report_id); $revenge$;
 revoke all on function public.revenge_base(uuid) from public,anon;
 grant execute on function public.revenge_base(uuid) to authenticated;
 
 create or replace function public.scout_base(after_base text default null)
-returns jsonb language sql stable security definer set search_path=''
+returns jsonb language sql volatile security definer set search_path=''
 as $normal$ select public.raid_view(after_base,null); $normal$;
 revoke all on function public.scout_base(text) from public, anon;
 grant execute on function public.scout_base(text) to authenticated;

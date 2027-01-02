@@ -263,9 +263,11 @@ begin
  if w.metres>=750 and w.wave=37 and not exists(select from convoy_units where owner is null) then
    w.finished:=t; w.reason:='Dockyard reached';
    update convoy_guards set pushed=null where pushed is not null;
-   update convoy_guards set reward=case when paid is null then reward else 0 end+
-       1000+floor(10000.0*score/greatest(1,w.total))::int,paid=null,
-       completed_day=(t at time zone 'Asia/Colombo')::date,lease=null where lease>t;
+   -- Keep outstanding rewards from earlier days. Score does not affect the prize.
+   update convoy_guards set reward=5000+case when paid is null then coalesce(reward,0) else 0 end,
+       paid=null,completed_day=(t at time zone 'Asia/Colombo')::date
+     where lease>t and completed_day is distinct from (t at time zone 'Asia/Colombo')::date;
+   update convoy_guards set lease=null where lease>t;
  end if;
  update convoy_world set events_started=w.events_started,rockfall=w.rockfall,rescue=w.rescue,substep=w.substep,march=w.march,metres=w.metres,wave=w.wave,next_wave=w.next_wave,cleared=w.cleared,
    checkpoint=w.checkpoint,reason=w.reason,total=w.total,finished=w.finished,tick=greatest(w.tick+interval '200 milliseconds',t-interval '1 second') where id=1;
