@@ -21,6 +21,16 @@ as $value$
 $value$;
 revoke all on function public.scout_raid_value(jsonb) from public,anon,authenticated;
 
+-- Only normal searches contribute to a player's current round.
+create table if not exists public.scout_round (
+  player uuid not null references auth.users(id) on delete cascade,
+  token text not null,
+  visited_at timestamptz not null default clock_timestamp(),
+  primary key(player,token)
+);
+alter table public.scout_round enable row level security;
+revoke all on public.scout_round from public,anon,authenticated;
+
 create or replace function public.raid_view(after_base text, revenge_id uuid)
 returns jsonb language sql volatile security definer set search_path = ''
 as $scout$
@@ -41,11 +51,13 @@ as $scout$
       and s.save_data->>'version' = '1'
       and s.save_data->'sites' @> '[{"kind":5}]'::jsonb
   ), chosen as (
-    select * from candidates
-    where token is distinct from after_base
+    select c.* from candidates c
+    left join public.scout_round r on revenge_id is null and r.player=auth.uid() and r.token=c.token
+    -- Exhaust unseen villages first. Avoid repeating the last one across rounds.
+    order by (r.token is not null), (c.token is not distinct from after_base),
     -- Exponential race with weight (lower value / higher value)^3.
     -- Missing home data gives every candidate equal odds.
-    order by case when revenge_id is null then
+    case when revenge_id is null then
       -ln(1-random()) * coalesce(exp(3 * abs(ln(public.scout_raid_value(village->'sites')
         / (select worth from home)))),1) end
     limit 1
@@ -82,8 +94,28 @@ revoke all on function public.revenge_base(uuid) from public,anon;
 grant execute on function public.revenge_base(uuid) to authenticated;
 
 create or replace function public.scout_base(after_base text default null)
-returns jsonb language sql volatile security definer set search_path=''
-as $normal$ select public.raid_view(after_base,null); $normal$;
+returns jsonb language plpgsql volatile security definer set search_path=''
+as $normal$
+declare
+  uid uuid := auth.uid();
+  previous_token text;
+  result jsonb;
+begin
+  if uid is null then return null; end if;
+  -- Serialize searches from the same account, including simultaneous tabs.
+  perform pg_advisory_xact_lock(hashtext('scout_round'),hashtext(uid::text));
+  select token into previous_token from public.scout_round
+    where player=uid order by visited_at desc limit 1;
+  result := public.raid_view(coalesce(after_base,previous_token),null);
+  if result is null then return null; end if;
+  -- A seen target can only win when every currently eligible village was seen.
+  if exists(select from public.scout_round where player=uid and token=result->>'token') then
+    delete from public.scout_round where player=uid;
+  end if;
+  insert into public.scout_round(player,token) values(uid,result->>'token');
+  return result;
+end;
+$normal$;
 revoke all on function public.scout_base(text) from public, anon;
 grant execute on function public.scout_base(text) to authenticated;
 

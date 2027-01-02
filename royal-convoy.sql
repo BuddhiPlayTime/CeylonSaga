@@ -39,6 +39,7 @@ alter table public.convoy_world add column if not exists rescue int;
 alter table public.convoy_world add column if not exists rockfall int;
 alter table public.convoy_world add column if not exists tree_first boolean;
 alter table public.convoy_world add column if not exists events_started int not null default 0;
+alter table public.convoy_guards add column if not exists reinforce_at timestamptz;
 alter table public.convoy_guards add column if not exists completed_day date;
 -- NULL means the player has not joined this journey. Earlier distances are unknown.
 alter table public.convoy_guards add column if not exists pushed numeric;
@@ -101,6 +102,8 @@ begin
  n:=cardinality(seats);
  if n is null or w.finished is not null then return; end if;
  old_m:=w.metres;
+ -- Forest towers harass passing escorts but never block a melee-only party.
+ delete from convoy_units where owner is null and kind=12 and pos<w.metres-14;
  if w.rescue is null and w.rockfall is null and not exists(select from convoy_units where owner is null) then
    if (w.events_started=0 and w.metres>=230) or (w.events_started=1 and w.metres>=490) then
      if w.tree_first=(w.events_started=0) then w.rescue:=0;else w.rockfall:=0;end if;
@@ -109,14 +112,19 @@ begin
      w.wave:=w.wave+1;
      w.next_wave:=(w.wave+1)*20;
      -- Grow the formation every five waves. The final rank brings the commander.
+     if w.wave in (4,10,16,22,28,34) then
+       life:=200+40*(n-1);
+       insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
+         values(12,life,life,w.metres+4,case when random()<.5 then -8.5 else 8.5 end,8,12);
+     end if;
      wave_size:=2+(w.wave-1)/5+n-1;
      for i in 1..wave_size loop
        k:=case when w.wave=37 and i=1 then 13 when i%4=0 then 9 else 8 end;
-       life:=case when k=13 then 480+160*(n-1) else 85 end;
+       life:=case k when 13 then 1200+160*(n-1) when 9 then 110 else 120 end;
        insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
          values(k,life,life,least(749,w.metres+8+2*((i-1)/5)),
            (mod(i-1,5)-(least(5,wave_size-5*((i-1)/5))-1)*.5)*1.9,
-           case when k=13 then 12 else 3 end,case when k=9 then 8 else 2 end);
+           case k when 13 then 25 when 9 then 14 else 9 end,case when k=9 then 8 else 2 end);
      end loop;
    end if;
  end if;
@@ -149,8 +157,9 @@ begin
      and (pos-w.metres-5)^2+(lane-3)^2<=9) then
    w.rescue:=1;
    for i in 0..n+1 loop
+     life:=case when i=0 then 110 else 120 end;
      insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
-     values(case when i=0 then 9 else 8 end,85,85,w.metres+6+i%3,-40+i/3*1.4,6,case when i=0 then 6 else 2 end);
+     values(case when i=0 then 9 else 8 end,life,life,w.metres+6+i%3,-40+i/3*1.4,case when i=0 then 14 else 9 end,case when i=0 then 6 else 2 end);
    end loop;
  elsif w.rescue=1 and not exists(select from convoy_units where owner is null) then
    w.rescue:=2;
@@ -171,7 +180,8 @@ begin
    if not exists(select from convoy_units where id=a.id) then continue; end if;
    if a.owner is not null then
      -- Idle and moving troops never acquire a target on their own.
-     select * into b from convoy_units where id=a.enemy_id and owner is null and a.destination is null;
+     select * into b from convoy_units where id=a.enemy_id and owner is null and a.destination is null
+       and (kind<>12 or a.reach>5);
      goal:=coalesce(a.destination,b.pos,a.pos);
      side_goal:=coalesce(a.dest_lane,b.lane,a.lane);
      stride:=case when a.kind%4>=2 then 9 else 7 end;
@@ -198,7 +208,7 @@ begin
      stride:=case when a.kind in (10,11,12) then 0 else 5 end;
      if a.kind=11 and w.substep=0 and w.march%12=0 and
        (select count(*) from convoy_units where owner is null)<=18 then
-       insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach) values(8,75,75,a.pos,-1,6,2),(8,75,75,a.pos,1,6,2);
+       insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach) values(8,120,120,a.pos,-1,9,2),(8,120,120,a.pos,1,9,2);
      end if;
    end if;
    gap:=sqrt((goal-a.pos)^2+(side_goal-a.lane)^2);
@@ -218,7 +228,7 @@ begin
      end if;
    end if;
  end loop;
- update convoy_guards g set lease=null where seat=any(seats) and not exists(select from convoy_units where owner=g.seat);
+ update convoy_guards g set lease=null,reinforce_at=t+interval '1 hour' where seat=any(seats) and not exists(select from convoy_units where owner=g.seat);
  -- The world lock serializes pickups. Consume the ground row once even when
  -- multiple troops reach it together, then award the same roll to each live seat.
  with picked as (
@@ -245,7 +255,7 @@ begin
  elsif w.rescue is not null then
    w.reason:=case when w.rescue=0 then 'Fallen tree' when w.rescue=1 then 'Bandit camp'
      when w.rescue<82 then 'Villager rescued' else 'Clearing the road' end;
- elsif exists(select from convoy_units where owner is null) then
+ elsif exists(select from convoy_units where owner is null and kind<>12) then
    w.reason:=case when w.wave=37 then 'Final boss' else 'Wave '||w.wave||' / 37' end;
  elsif escorts=0 then w.reason:='Waiting for troops';
  else
@@ -281,7 +291,7 @@ create or replace function public.royal_convoy(p_action text default 'view',p_se
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare
  uid uuid:=auth.uid(); w convoy_world%rowtype; g convoy_guards%rowtype; t timestamptz;
- h timestamptz; roster jsonb; label_text text; seats int[]; k int; count_in int; elite int;
+ roster jsonb; label_text text; seats int[]; k int; count_in int; elite int;
  qty int; life int; typ int; attacker convoy_units%rowtype; victim convoy_units%rowtype; damage_done int; hit_tick bigint; cmd jsonb; slot int:=0; away numeric; active boolean; online jsonb;
 begin
  if uid is null then raise exception 'Sign in required'; end if;
@@ -291,7 +301,7 @@ begin
  end if;
  select * into strict w from convoy_world where id=1 for update;
  t:=clock_timestamp();
- h:=date_trunc('hour',t at time zone 'Asia/Colombo') at time zone 'Asia/Colombo';
+
  -- Roll the shared journey once under the world lock. Keep unclaimed credits
  -- and daily completion dates independent of the next convoy.
  if w.finished<=t-interval '60 seconds' and p_action in ('view','join') then
@@ -304,6 +314,13 @@ begin
      total=0,finished=null,tick=t,reason='Waiting for escorts' where id=1 returning * into w;
  end if;
  select * into g from convoy_guards where player=uid;
+ -- Refresh a defeated squad only after its personal cooldown. Old saves
+ -- without a recorded defeat time can redeploy if they have no survivors.
+ if g.reinforce_at<=t or (g.reinforce_at is null and g.deployed>0 and w.finished is null
+     and not exists(select from convoy_units where owner=g.seat)) then
+   update convoy_guards set reinforce_at=null,cycle=null,spent=array[0,0,0,0],deployed=0,
+     picked_gold=0,picked_coal=0,focus_id=null where seat=g.seat returning * into g;
+ end if;
  if p_action='leave' and g.session_key=p_session then
    update convoy_guards set lease=null,session_key=null where seat=g.seat;
    return '{}';
@@ -312,6 +329,7 @@ begin
    if g.completed_day=(t at time zone 'Asia/Colombo')::date then
      raise exception 'Convoy completed today. Return after midnight in Sri Lanka.';
    end if;
+   if g.reinforce_at>t then raise exception 'Reinforcements are still on cooldown'; end if;
    if p_session is null then raise exception 'Missing session'; end if;
    if (select count(*) from convoy_guards where lease>t and player<>uid)>=4 then raise exception 'Convoy full';end if;
    if not exists(select from convoy_guards where lease>t) then
@@ -322,11 +340,6 @@ begin
      from player_saves s join auth.users u on s.user_id=u.id where s.user_id=uid;
    insert into convoy_guards(player,label,seen) values(uid,label_text,w.metres)
      on conflict(player) do update set label=excluded.label returning * into g;
-   if g.cycle is distinct from h then
-     delete from convoy_units where owner=g.seat;
-     update convoy_guards set cycle=h,picked_gold=0,picked_coal=0,spent=array[0,0,0,0],deployed=0,focus_id=null where seat=g.seat;
-     g.deployed:=0;g.spent:=array[0,0,0,0];
-   end if;
    if p_counts is not null then
      if array_ndims(p_counts) is distinct from 1 or array_lower(p_counts,1)<>1 or cardinality(p_counts)<>4 or
        exists(select from unnest(p_counts) x where x is null or x<0 or x>5) then raise exception 'Invalid squad';end if;
@@ -353,9 +366,10 @@ begin
    if not exists(select from convoy_units where owner=g.seat) then raise exception 'No surviving troops';end if;
    update convoy_units set destination=null,dest_lane=null,enemy_id=null,target=null,swing=null,
      pos=case when pos<w.metres-23 then w.metres else pos end where owner=g.seat;
-   update convoy_guards set pushed=coalesce(pushed,0),session_key=p_session,lease=least(h+interval '1 hour',t+interval '6 seconds') where seat=g.seat;
+   -- The hour refreshes the next deployment, never the live squad's connection.
+   update convoy_guards set cycle=coalesce(cycle,t),pushed=coalesce(pushed,0),session_key=p_session,lease=t+interval '6 seconds' where seat=g.seat;
  elsif p_action='sync' and g.session_key=p_session and g.lease>t and w.finished is null then
-   update convoy_guards set lease=least(h+interval '1 hour',t+interval '6 seconds') where seat=g.seat;
+   update convoy_guards set lease=t+interval '6 seconds' where seat=g.seat;
    if p_commands is not null then
      if jsonb_array_length(p_commands)>32 then raise exception 'Too many commands';end if;
      for cmd in select value from jsonb_array_elements(p_commands) loop
@@ -392,7 +406,7 @@ begin
            w.total:=w.total+damage_done;
            update convoy_world set total=w.total,cleared=w.cleared where id=1;
          elsif not exists(select from convoy_units where owner=g.seat) then
-           update convoy_guards set lease=null where seat=g.seat;
+           update convoy_guards set lease=null,reinforce_at=t+interval '1 hour' where seat=g.seat;
          end if;
          update convoy_units set last_hit=hit_tick,
            impact=jsonb_build_array(hit_tick,victim.id,victim.pos,victim.lane)
@@ -435,16 +449,17 @@ begin
  'restart',ceil(extract(epoch from w.finished+interval '60 seconds'-t)),
  'reason',w.reason,'rescue',w.rescue,'rockfall',w.rockfall,'total',w.total,'finished',w.finished,'score',coalesce(g.score,0),'reward',coalesce(g.reward,0),
  'paid',g.paid,'seat',g.seat,'active',active,'online',coalesce(online,'[]'),'away',floor(away),
- 'picked',jsonb_build_object('Gold',case when g.cycle=h then g.picked_gold else 0 end,
-                              'Coal',case when g.cycle=h then g.picked_coal else 0 end),
+ 'picked',jsonb_build_object('Gold',case when g.reinforce_at is null then coalesce(g.picked_gold,0) else 0 end,
+                              'Coal',case when g.reinforce_at is null then coalesce(g.picked_coal,0) else 0 end),
  'lootReady',exists(select from convoy_loot where owner=g.seat and collected),
  'drops',coalesce((select jsonb_agg(jsonb_build_object('id',enemy,'x',pos,'lane',lane,'item',resource,'amount',amount))
    from convoy_loot where active and not collected),'[]'::jsonb),
- 'reset',ceil(extract(epoch from h+interval '1 hour'-t)),
- 'spent',case when g.cycle=h then g.spent else array[0,0,0,0] end,
+ 'cooldown',coalesce(g.reinforce_at>t,false),
+ 'reset',greatest(0,ceil(extract(epoch from g.reinforce_at-t))),
+ 'spent',coalesce(g.spent,array[0,0,0,0]),
  'units',coalesce((select jsonb_agg(jsonb_build_object('id',id,'owner',owner,'kind',kind,'hp',hp,
  'max',max_hp,'x',round(pos::numeric,2),'lane',round(lane::numeric,2),'target',target,'tx',destination,'tz',dest_lane,'enemy',enemy_id,'hit',last_hit,'damage',damage,'impact',impact,'reach',reach) order by id) from convoy_units
- where owner is null or owner=any(seats) or (owner=g.seat and g.cycle=h)),'[]'));
+ where owner is null or owner=any(seats) or owner=g.seat),'[]'));
 end;
 $$;
 revoke all on function public.royal_convoy(text,uuid,int[],text,bigint,jsonb) from public,anon;
