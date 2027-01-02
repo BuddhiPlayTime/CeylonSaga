@@ -174,7 +174,8 @@ main.storyMode #fpsDisplay:not([hidden]) {display:block!important}
 #game {cursor:default}
 #game.pan {cursor:grab}
 #game.dragging {cursor:grabbing}
-#selectionBox {position:fixed;pointer-events:none;border:1px solid #edffb5;background:#adff5b24;box-shadow:0 0 0 1px #25351880;z-index:5}
+#selectionBox,.cvSelectionBox {position:fixed;pointer-events:none;border:1px solid #edffb5;background:#adff5b24;box-shadow:0 0 0 1px #25351880;z-index:5}
+.cvSelectionBox{position:absolute;z-index:2}
 #groupPanel {position:absolute;bottom:16px;left:2%;padding:14px 18px;border:1px solid #cfaf70;border-radius:10px;background:#14281ffa;color:#ffe0a1;pointer-events:none}
 #groupPanel p {margin-top:6px}
 
@@ -1809,6 +1810,18 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 .cvDrop{top:0;left:0;z-index:1;display:flex;gap:2px;padding:2px 5px 2px 2px;align-items:center}
 .cvDrop svg{width:21px;height:21px}
 .cvPickup:empty{display:none}
+#royalConvoy .cvLoot{align-self:center;z-index:3;pointer-events:none;display:flex;gap:10px;padding:4px 10px;background:#132e28;border:1px solid #bd9455;border-radius:20px;color:#ffdf92;font:bold 14px Arial;font-variant-numeric:tabular-nums}
+#royalConvoy.onRoad .cvLoot{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--pad) + 74px);background:var(--plate)}
+.cvLoot span{display:flex;align-items:center;gap:4px}
+.cvLoot span+span{border-left:1px solid #bc9e6555;padding-left:9px}
+.cvLoot svg{width:21px;height:21px}
+.cvLoot small{color:#efe5c9;font:12px Arial}
+@media(max-height:550px),(max-width:760px){
+  #royalConvoy .cvLoot{padding:3px 7px;font-size:12px}
+  #royalConvoy.onRoad .cvLoot{top:calc(var(--pad) + 62px)}
+  .cvLoot small{display:none}
+  .cvLoot svg{width:17px;height:17px}
+}
 .cvPickup:not(:empty){z-index:5;bottom:30%;left:50%;transform:translateX(-50%);padding:6px 12px}
 #convoyEntry.occupied span::before{content:"";display:inline-block;width:6px;height:6px;margin:0 3px 1px 0;border-radius:50%;background:#99f579;box-shadow:0 0 5px #68f681}
 #convoyEntry:hover,#convoyEntry:focus-visible{border-color:#fff0ab;background:#394834}
@@ -1823,8 +1836,15 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 #royalConvoy button:is(.primary,[aria-pressed=true]){background:#f4c86c;color:#182319}
 .cvJourney{width:50%;font-size:13px}
 .cvJourney progress{display:block;width:100%;accent-color:#ffcb65;height:12px}
-#royalConvoy section{display:grid;grid-template-columns:1fr min(28%,230px);min-height:210px;flex:1;gap:10px}
+#royalConvoy .cvStage{display:grid;grid-template-columns:1fr min(28%,230px);min-height:210px;flex:1;gap:10px}
 #royalConvoy aside{overflow:auto;background:#091a1488;padding:12px;border-radius:8px;overflow-wrap:anywhere}
+#royalConvoy aside [data-pushed]{display:block;margin-top:6px}
+#royalConvoy aside [data-escorts]{display:block;max-height:136px;overflow:auto;font-size:13px;color:#c2cec5}
+[data-escorts]>div{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #ffffff18}
+[data-escorts]>div:before{content:"";width:7px;height:7px;border-radius:50%;background:#87958e;flex:none}
+[data-escorts]>.online:before{background:#89db93}
+[data-escorts] span{flex:1;min-width:0}
+[data-escorts] b{color:#ffe1a3;white-space:nowrap;font-variant-numeric:tabular-nums}
 #royalConvoy p{margin:5px 0 10px}
 #royalConvoy [data-hp]{font-size:12px;margin:5px 0}
 .cvMap{position:relative;min-width:0;overflow:hidden;border-radius:8px;border:1px solid #887b4e}
@@ -1833,6 +1853,7 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 #royalConvoy .cvMarker{box-sizing:border-box;position:absolute;left:0;top:0;background:none;border:0;box-shadow:none;width:36px;height:38px;padding:0;pointer-events:none;transition:none}
 #royalConvoy button.cvMarker{pointer-events:auto}
 .cvMarker:before{content:"";position:absolute;left:5px;top:2px;width:26px;height:4px;background:var(--bar);border:1px solid #302719}
+.cvPlayerName{position:absolute;left:50%;transform:translateX(-50%);top:-15px;max-width:108px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:bold 12px/15px Arial;color:#a6edff;-webkit-text-stroke:3px #142132;paint-order:stroke fill;pointer-events:none}
 .cvRows{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
 .cvRows>div{display:grid;justify-content:center;text-align:center;padding:6px;background:#ffffff0c;border-radius:6px}
 .cvRows canvas{display:none}
@@ -1844,8 +1865,8 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
  #royalConvoy{padding:6px;font-size:12px;gap:4px}
  #royalConvoy h2{font-size:18px}
  #royalConvoy header small{display:none}
- #royalConvoy section{min-height:155px}
- #royalConvoy:has(.cvLobby:not([hidden])) section{flex:none;height:165px}
+ #royalConvoy .cvStage{min-height:155px}
+ #royalConvoy:has(.cvLobby:not([hidden])) .cvStage{flex:none;height:165px}
  #royalConvoy aside{padding:6px}
  #royalConvoy button{padding:4px 8px}
  .cvJourney{font-size:11px}
@@ -1853,7 +1874,7 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 }
 @media(max-width:600px){
  .cvRows{grid-template-columns:repeat(2,1fr)}
- #royalConvoy section,#royalConvoy:has(.cvLobby:not([hidden])) section{grid-template-columns:1fr;grid-template-rows:minmax(155px,1fr) auto;height:auto;min-height:260px}
+ #royalConvoy .cvStage,#royalConvoy:has(.cvLobby:not([hidden])) .cvStage{grid-template-columns:1fr;grid-template-rows:minmax(155px,1fr) auto;height:auto;min-height:260px}
  #royalConvoy aside{max-height:100px}
  #royalConvoy aside>*{display:inline;margin-right:6px}
 }
@@ -1867,10 +1888,18 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
  linear-gradient(to right,#0b1a33 calc(var(--edge,0px) - var(--mist,65px)),transparent var(--edge,0px)),
  radial-gradient(ellipse 76% 78% at var(--vision,40%) 50%,transparent 46%,#0b1a3355 70%,#0b1a33 100%);}
 .cvMap>b,.cvMap .cvMarker{z-index:1}
+.cvRescue:has(span:empty){display:none}
+#royalConvoy .cvRescue button{pointer-events:auto;margin-left:8px;background:#f4c86c;color:#182319;font-weight:bold;min-height:28px}
+.cvRescue,.cvQuestPin{position:absolute;z-index:2;pointer-events:none;background:#102721ed;border:1px solid #d9ac5d;color:#fff1cd;border-radius:9px;text-align:center}
+.cvRescue{left:50%;transform:translateX(-50%);bottom:calc(var(--pad) + 83px);width:max-content;max-width:min(88vw,490px);padding:7px 12px;font:600 14px/1.35 Georgia}
+.cvQuestPin{top:0;left:0;white-space:nowrap;color:#ffdc79;padding:2px 6px;font:bold 12px Arial}
+#royalConvoy .cvKit{pointer-events:auto;cursor:pointer;min-height:28px;border-color:#ffcd5d;color:#ffedaa;background:#17342df5;box-shadow:0 0 12px #fcae4080}
+#royalConvoy .cvKit:hover{background:#654726}
+@media(max-height:520px){.cvRescue{bottom:var(--pad);max-width:39vw;padding:4px;font-size:12px}}
 
 #royalConvoy:not(.onRoad) :is(.cvSquad,.cvTeam){display:none}
 #royalConvoy.onRoad[open]{width:100vw;height:100dvh;border:none;border-radius:0;overflow:hidden;padding:0;display:block;--pad:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));--plate:linear-gradient(120deg,#132e28f5,#081e1bec)}
-#royalConvoy.onRoad section,#royalConvoy.onRoad .cvMap{position:absolute;inset:0;display:block;border:0;border-radius:0}
+#royalConvoy.onRoad .cvStage,#royalConvoy.onRoad .cvMap{position:absolute;inset:0;display:block;border:0;border-radius:0}
 #royalConvoy.onRoad aside,#royalConvoy.onRoad header small{display:none}
 #royalConvoy.onRoad header{position:absolute;z-index:3;inset:var(--pad) var(--pad) auto;align-items:start;pointer-events:none}
 #royalConvoy.onRoad :is(.cvSquad,.cvTeam,.cvJourney,header>div:first-child,[data-exit],.cvMap>b,.cvStatus:not(:empty)){background:var(--plate);border:1px solid #d9ac5d99;box-shadow:0 3px 10px #06150d44;border-radius:10px;color:#fff0cd;padding:9px 14px}
@@ -1883,9 +1912,12 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 #royalConvoy.onRoad .cvMap>b.blocked{color:#ffdf9c;background:#552519ed;border-color:#d79357}
 #royalConvoy.onRoad :is(.cvSquad,.cvTeam,.cvStatus){position:absolute;z-index:3;bottom:max(var(--pad),env(safe-area-inset-bottom))}
 #royalConvoy.onRoad .cvStatus{left:50%;transform:translateX(-50%);bottom:23%}
-.cvSquad{left:var(--pad);text-align:center;pointer-events:none}
-.cvSquad div{display:flex;justify-content:center;gap:4px;margin-bottom:4px}
-.cvSquad span{font:bold 17px/28px Georgia;min-width:31px;border-radius:5px;background:linear-gradient(to right,#aade67 var(--health),#513025 var(--health)) bottom/100% 3px no-repeat,#315047;padding-bottom:4px}
+#royalConvoy.onRoad .cvSquad{right:var(--pad);top:calc(var(--pad) + 48px);bottom:auto;text-align:center;padding:4px 7px}
+.cvSquad small{display:block;margin-top:3px}
+#royalConvoy .cvSquad button{min-height:26px;padding:3px 7px}
+#royalConvoy #fieldStats{z-index:3;left:var(--pad);bottom:max(var(--pad),env(safe-area-inset-bottom));max-width:calc(100% - 200px)}
+#royalConvoy #fieldStats strong{font:bold 16px Georgia;margin:0 0 5px}
+#royalConvoy:has(#fieldStats:not([hidden])) .cvRescue{bottom:calc(var(--pad) + 190px)}
 .cvTeam{right:var(--pad);max-width:42%;overflow-wrap:anywhere}
 .cvTeam summary{cursor:pointer;color:#ffd993;font-weight:bold}
 .cvTeam[open] summary{margin-bottom:6px}
@@ -1894,7 +1926,6 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
  #royalConvoy.onRoad .cvJourney span{font-size:10px}
  #royalConvoy.onRoad h2{font-size:14px}
  #royalConvoy.onRoad .cvMap>b{top:calc(var(--pad) + 33px);font-size:11px}
- .cvSquad span{min-width:23px;font:14px/21px Georgia}
  .cvTeam summary{line-height:26px}
 }
 @media(max-width:540px){
@@ -1902,6 +1933,20 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
  #royalConvoy.onRoad .cvJourney{left:0;transform:none;width:65%}
  #royalConvoy.onRoad .cvMap>b{top:calc(var(--pad) + 66px)}
 }
-#royalConvoy.onRoad .cvSquad div{pointer-events:auto;cursor:pointer}
-#royalConvoy .cvSquad span.picked{outline:1px solid #e6c477;background-color:#526038}
+@media(max-width:760px){
+ #royalConvoy.onRoad .cvSquad{top:calc(var(--pad) + 92px)}
+ #royalConvoy #fieldStats{max-width:calc(100% - 2 * var(--pad));width:calc(100% - 2 * var(--pad))}
+ #royalConvoy:has(#fieldStats:not([hidden])) .cvTeam{bottom:calc(var(--pad) + 188px)}
+ #royalConvoy:has(#fieldStats:not([hidden])) .cvRescue{bottom:calc(var(--pad) + 235px)}
+}
+@media(max-height:570px){
+ #royalConvoy #fieldStats{height:auto;max-width:55vw;font-size:10px;padding:5px;gap:5px}
+ #royalConvoy #fieldStats .unitCounts,#royalConvoy #fieldStats .stanceCommands:before{display:none}
+ #royalConvoy #fieldStats .unitMetrics{gap:1px 6px}
+ #royalConvoy #fieldStats .unitMetrics span:nth-child(n+3){display:none}
+ #royalConvoy #fieldStats .stanceCommands button{min-height:24px;padding:2px;font-size:10px;flex-direction:row}
+ #royalConvoy #fieldStats .stanceCommands{padding-left:4px;gap:3px}
+ #royalConvoy:has(#fieldStats:not([hidden])) .cvTeam{bottom:var(--pad)}
+ #royalConvoy:has(#fieldStats:not([hidden])) .cvRescue{bottom:calc(var(--pad) + 88px)}
+}
 #royalConvoy .cvMap canvas{touch-action:none}
