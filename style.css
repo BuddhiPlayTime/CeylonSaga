@@ -521,6 +521,8 @@ main.assignQuest #crew .tutorialAssign:enabled {border-color:#ffd475;box-shadow:
 main.raiding #findBase,main.raiding #relocate,main.raidWarning > :not(#game,#story){display:none!important}
 main.raidWarning #story.tutorial{pointer-events:auto}
 .raidBubble{position:absolute;transform:translate(-50%,-100%);pointer-events:none}
+.workerBubble{position:fixed;z-index:48;pointer-events:none;transform:translate(-50%,-100%);box-sizing:border-box;width:min(260px,calc(100vw - 20px));padding:10px 13px;background:#142d22;color:#fff1cc;border:1px solid #edbf65;border-radius:12px;text-align:center;font:600 14px/1.4 Georgia,serif;box-shadow:0 4px 14px #0006}
+.workerBubble::after{content:"";position:absolute;top:100%;left:calc(50% + var(--tip));margin-left:-8px;border:8px solid transparent;border-top-color:#edbf65}
 .raidBubble{background:#142d22;color:#fff1cc;border:1px solid #edbf65;border-radius:12px;padding:10px 16px;font:bold 18px Georgia,serif;white-space:nowrap;box-shadow:0 4px 14px #0008}
 .raidBubble:after{content:"";position:absolute;top:100%;left:50%;margin-left:-8px;border:8px solid transparent;border-top-color:#edbf65}
 .raidHealth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

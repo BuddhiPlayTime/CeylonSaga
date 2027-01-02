@@ -230,7 +230,7 @@ begin
      end if;
    end if;
  end loop;
- update convoy_guards g set lease=null,reinforce_at=t+interval '1 hour' where seat=any(seats) and not exists(select from convoy_units where owner=g.seat);
+ update convoy_guards g set lease=null,reinforce_at=t+interval '15 minutes' where seat=any(seats) and not exists(select from convoy_units where owner=g.seat);
  -- The world lock serializes pickups. Consume the ground row once even when
  -- multiple troops reach it together, then award the same roll to each live seat.
  with picked as (
@@ -416,7 +416,7 @@ begin
            w.total:=w.total+damage_done;
            update convoy_world set total=w.total,cleared=w.cleared where id=1;
          elsif not exists(select from convoy_units where owner=g.seat) then
-           update convoy_guards set lease=null,reinforce_at=t+interval '1 hour' where seat=g.seat;
+           update convoy_guards set lease=null,reinforce_at=t+interval '15 minutes' where seat=g.seat;
          end if;
          update convoy_units set last_hit=hit_tick,
            impact=jsonb_build_array(hit_tick,victim.id,victim.pos,victim.lane)
