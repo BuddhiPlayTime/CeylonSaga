@@ -105,7 +105,7 @@ language plpgsql set search_path=public,pg_temp as $$
 declare
  w convoy_world%rowtype; a record; b convoy_units%rowtype;
  seats int[]; n int; escorts int; k int; life int; hit int; points int;
- side_goal float8; gap float8; rate float8; goal float8; stride float8; wave_size int; old_m numeric;
+ side_goal float8; gap float8; rate float8; goal float8; stride float8; wave_size int; wave_lead int; old_m numeric;
 begin
  select * into w from convoy_world where id=1 for update;
  select array_agg(seat) into seats from convoy_guards where lease>t;
@@ -128,12 +128,14 @@ begin
          values(12,life,life,w.metres+4,case when random()<.5 then -8.5 else 8.5 end,7,12);
      end if;
      wave_size:=2+(w.wave-1)/5+n-1;
+     -- Roll once per wave. Allow room for three ranks and the first pursuit steps.
+     wave_lead:=14+floor(random()*3)::int;
      -- Roll once for the first melee slot. Keep the final wave reserved for the boss.
      for i in 1..wave_size loop
        k:=case when w.wave=37 and i=1 then 13 when i=1 and random()<.25 then 14 when i%4=0 then 9 else 8 end;
        life:=case k when 13 then 1200+160*(n-1) when 14 then 300 when 9 then 110 else 120 end;
        insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
-         values(k,life,life,least(749,w.metres+(case when w.wave=37 then 26 else 8 end)+2*((i-1)/5)),
+         values(k,life,life,least(749,w.metres+wave_lead+2*((i-1)/5)),
            (mod(i-1,5)-(least(5,wave_size-5*((i-1)/5))-1)*.5)*1.9,
            case k when 13 then 20 when 14 then 10 when 9 then 8 else 5 end,case when k=9 then 8 else 2 end);
      end loop;
