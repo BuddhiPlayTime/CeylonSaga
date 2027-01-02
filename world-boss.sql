@@ -315,7 +315,7 @@ begin
     end loop;
     game.tick:=current_tick;
     if game.hp=0 then
-      prize:=jsonb_build_object('Gold',5000,'Wood',1000,'Stone',1000,'Food',1000,'Coal',500,'XP',0);
+      prize:=jsonb_build_object('Gold',5000,'Wood',1000,'Stone',1000,'Food',1000,'Coal',500,'XP',500);
       insert into public.world_boss_rewards(player_id,event_day,prize)
         select e.player_id,p_day,prize from public.world_boss_entries e
         where e.event_day=p_day and e.deployed

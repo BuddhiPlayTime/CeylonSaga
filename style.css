@@ -144,6 +144,12 @@ canvas.building { cursor:crosshair; }
 #destroyFort{background:#673627;border:1px solid #bf8451;color:#ffedbc;padding:10px;border-radius:6px;font:bold 16px Georgia}
 #fortRefund{display:block;font:12px Arial;margin-top:5px;white-space:nowrap}
 #closeFort{align-self:flex-start}
+#fortPanel:not([hidden]){flex-wrap:wrap;box-sizing:border-box}
+#fortPanel .buildingActions{margin:0}
+#fortPanel .buildingActions:has([hidden]){display:none}
+#fortMoveTools button{min-height:44px;padding:8px 14px;border:1px solid #e1b568;border-radius:7px;background:#284937;color:#ffe7ac;font:bold 16px Georgia}
+#moveFort:disabled{opacity:.5}
+#fortMoveTools:not([hidden]){display:flex;position:absolute;z-index:6;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;box-sizing:border-box;align-items:center;gap:8px;padding:7px 10px;background:#10281ff5;border:1px solid #cba560;border-radius:10px;font:14px Arial;color:#ffdfa0}
 #crew div {display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid #84795188;margin-top:10px;padding-top:9px;font:14px/1.5 Arial,sans-serif}
 #crew div span {min-width:0;flex:1}
 #crew div button {flex:none;min-width:78px}
@@ -1003,8 +1009,8 @@ main:has(#build:not([hidden]),#buildingPanel:not([hidden]),#groupPanel:not([hidd
 #chatToggle[aria-expanded=true],#chatToggle:hover{background:#395439;border-color:#ffe298}
 #chatToggle[aria-expanded=false]:hover::after{content:attr(aria-label);position:absolute;top:50%;transform:translateY(-50%);left:54px;background:#10251e;padding:6px 10px;border:1px solid #cfaf70;border-radius:5px;white-space:nowrap;font-size:14px;pointer-events:none}
 #globalChat:not([hidden]){display:flex;flex-direction:column;z-index:12;width:min(365px,96vw);overflow:auto;overscroll-behavior:contain;border-radius:11px;padding:12px;background:linear-gradient(150deg,#214134fa,#0d211bfC);font:14px Arial,sans-serif}
-#globalChat header,#chatForm{display:flex;gap:9px;align-items:center}
-#globalChat header{border-bottom:1px solid #bc9c5b73;padding-bottom:9px}
+#globalChat .chatHeading,#chatForm{display:flex;gap:9px;align-items:center}
+#globalChat .chatHeading{border-bottom:1px solid #bc9c5b73;padding-bottom:9px}
 #globalChat strong{font:bold 19px Georgia;color:#ffdf9e}
 #chatLive{margin-right:auto;color:#b8d895}
 #globalChat button{padding:6px 9px}
@@ -1471,7 +1477,7 @@ main:is(.scouting,.raiding,.raidReplay,.fortressBattle,.fortressEditing) :is(#bo
 #duneScreen[open]{position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;padding:0;margin:0;background:transparent;overflow:hidden;color:#ffebbb;font:14px Georgia,serif}
 #duneScreen::backdrop{background:transparent}
 #duneScreen > canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
-#duneScreen :is(header,aside,article){position:absolute;left:50%;transform:translateX(-50%);box-sizing:border-box;text-align:center;background:linear-gradient(#30202af7,#161421f2);border:1px solid #dfae60;border-radius:10px;box-shadow:0 3px 12px #361b1444;padding:9px 15px}
+#duneScreen > :is(header,aside,article){position:absolute;left:50%;transform:translateX(-50%);box-sizing:border-box;text-align:center;background:linear-gradient(#30202af7,#161421f2);border:1px solid #dfae60;border-radius:10px;box-shadow:0 3px 12px #361b1444;padding:9px 15px}
 #duneScreen header{top:max(8px,env(safe-area-inset-top));width:min(440px,68vw);pointer-events:none;letter-spacing:1px}
 #duneScreen header progress{display:block;appearance:none;width:100%;height:9px;margin:5px auto;border:0;background:#090714}
 #duneScreen header progress::-webkit-progress-bar{background:#090714}
@@ -1480,14 +1486,14 @@ main:is(.scouting,.raiding,.raidReplay,.fortressBattle,.fortressEditing) :is(#bo
 #duneScreen aside{top:88px;font:13px Arial;pointer-events:none;padding:5px 10px;max-width:78vw;width:max-content}
 #duneScreen nav,#duneScreen .duneLeave{position:absolute;right:max(10px,env(safe-area-inset-right))}
 #duneScreen nav{bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:5px}
-#duneScreen :is(nav,article) button,#duneScreen .duneLeave{background:#251d28f5;color:#ffdfa0;border:1px solid #ddb568;border-radius:9px;min-height:43px;padding:7px 14px;font:bold 15px Georgia}
+#duneScreen > :is(nav,article) button,#duneScreen .duneLeave{background:#251d28f5;color:#ffdfa0;border:1px solid #ddb568;border-radius:9px;min-height:43px;padding:7px 14px;font:bold 15px Georgia}
 #duneScreen nav button:last-child{color:#271a15;background:#ffd07b}
 #duneScreen .duneLeave{top:max(9px,env(safe-area-inset-top))}
-#duneScreen article{top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);padding:24px}
+#duneScreen > article{top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);padding:24px}
 @media(max-height:520px),(max-width:600px){
  #duneScreen header{padding:5px;font-size:12px;width:min(340px,60vw)}
  #duneScreen aside{top:72px;font-size:11px}
- #duneScreen :is(nav,article) button,#duneScreen .duneLeave{font-size:13px;padding:6px 9px}
+ #duneScreen > :is(nav,article) button,#duneScreen .duneLeave{font-size:13px;padding:6px 9px}
  #bossEvent footer{gap:5px;font-size:12px}
  #bossEvent footer button{font-size:13px;padding:4px 9px}
 }
@@ -1498,17 +1504,17 @@ body:has(#duneScreen[open]) > :not(main,#duneScreen),body:has(#duneScreen[open])
 @keyframes bossPaid{from{opacity:0;transform:translate(-50%,-12px)}}
 #bossPayout strong,#duneScreen .dunePrize strong{display:block;font:bold 18px Georgia,serif;color:#ffce71;margin-bottom:4px}
 #duneScreen .dunePrize{border-block:1px solid #ce984588;margin:12px auto;padding:10px 0}
-#duneScreen article:not([hidden]){max-height:94dvh;overflow:auto;z-index:2}
-@media(max-height:500px){#duneScreen article:not([hidden]){padding:10px 15px}#duneScreen article :is(h2,p){margin:6px 0}#duneScreen .dunePrize{font-size:12px;margin:6px auto;padding:5px 0}}
-#duneScreen:has(article:not([hidden])) :is(aside,nav,.duneLeave){display:none}
-#duneScreen:has(article:not([hidden])) canvas{visibility:hidden}
-#duneScreen:has(article:not([hidden])){background:rgba(24,14,19,.34)}
+#duneScreen > article:not([hidden]){max-height:94dvh;overflow:auto;z-index:2}
+@media(max-height:500px){#duneScreen > article:not([hidden]){padding:10px 15px}#duneScreen > article :is(h2,p){margin:6px 0}#duneScreen .dunePrize{font-size:12px;margin:6px auto;padding:5px 0}}
+#duneScreen:has(> article:not([hidden])) :is(aside,nav,.duneLeave){display:none}
+#duneScreen:has(> article:not([hidden])) canvas{visibility:hidden}
+#duneScreen:has(> article:not([hidden])){background:rgba(24,14,19,.34)}
 
 #duneHud.panning{cursor:grabbing}
 #duneScreen #missionCamera{right:max(100px,calc(env(safe-area-inset-right) + 96px));top:max(9px,env(safe-area-inset-top));height:43px;width:43px;z-index:3}
 #duneScreen #fieldStats{bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));max-width:calc(100% - 210px)}
 #duneScreen header{width:min(440px,calc(100% - 320px))}
-#duneScreen:has(article:not([hidden])) :is(#missionCamera,#fieldStats,#movePing){display:none!important}
+#duneScreen:has(> article:not([hidden])) :is(#missionCamera,#fieldStats,#movePing){display:none!important}
 @media(max-width:750px){
  #duneScreen header{width:calc(100% - 270px);letter-spacing:0}
  #duneScreen #missionCamera{right:80px}
@@ -1589,7 +1595,7 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 #duneScreen > :is(header,aside,nav,article,.duneLeave,#missionCamera){zoom:var(--ui-scale)}
 #duneScreen.replaying nav button{min-width:54px}
 #duneScreen.replaying nav{bottom:max(10px,env(safe-area-inset-bottom));flex-direction:row}
-#duneScreen article{max-height:92dvh;overflow:auto}
+#duneScreen > article{max-height:92dvh;overflow:auto}
 @media(max-width:540px){
   #duneScreen.replaying header{width:calc(100% - 170px);padding:4px;font-size:11px}
   #duneScreen.replaying header span{font-size:11px}
@@ -1726,7 +1732,7 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 /* World boss standings */
 #duneScreen.showReport{background:#130e1bb0}
 #duneScreen.showReport header{display:none}
-#duneScreen article.bossReport:not([hidden]){
+#duneScreen > article.bossReport:not([hidden]){
   zoom:1;width:min(52em,95vw);max-height:94dvh;display:flex;flex-direction:column;
   font-size:clamp(14px,1.04vw,21px);padding:1.35em;gap:.75em;
   background:radial-gradient(ellipse at top,#62403080,transparent 56%),linear-gradient(155deg,#30202a,#16141f 80%);
@@ -1765,9 +1771,9 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
 .bossMissing{padding:1em}
 #duneScreen .bossReport .dunePrize{font-size:.92em;margin:0;padding:.45em 0;line-height:1.4}
 #duneScreen .bossReport .dunePrize strong{font-size:1.12em;margin:0}
-#duneScreen article.bossReport button{align-self:center;background:linear-gradient(#ffe7a1,#df9d44);color:#281724;min-width:12em;font-size:1.03em;flex-shrink:0}
+#duneScreen > article.bossReport button{align-self:center;background:linear-gradient(#ffe7a1,#df9d44);color:#281724;min-width:12em;font-size:1.03em;flex-shrink:0}
 @media(max-height:560px),(max-width:600px){
- #duneScreen article.bossReport:not([hidden]){font-size:12px;gap:.42em;padding:12px;max-height:96dvh}
+ #duneScreen > article.bossReport:not([hidden]){font-size:12px;gap:.42em;padding:12px;max-height:96dvh}
  #duneScreen .bossReport h2{font-size:1.55em}
  .bossBreakdown{gap:.6em;min-height:14em;flex-shrink:0}
  .bossHero,.bossMetrics div{padding:.36em}
@@ -1775,7 +1781,7 @@ body:has(#story.faithValley) > :is(#developerStats,aside:has(button)){display:no
  .bossList{max-height:min(43dvh,15em)}
  .bossScore{padding-block:.7em}
  #duneScreen .bossReport .dunePrize strong{display:inline;margin-right:.6em}
- #duneScreen article.bossReport button{min-height:36px}
+ #duneScreen > article.bossReport button{min-height:36px}
 }
 @media(max-width:540px){
  .bossBreakdown{grid-template-columns:1fr}
@@ -2040,3 +2046,23 @@ body main dialog#campaignBook[open] {
 @media(min-height:620px){
   #campaignBook .eraPages:has(#conditions-legacyOfFaith){background:linear-gradient(#183529 40%,#10261fc9 88%,#10261f),url("Story/Storybook/EndOfChapter3/7.png") center bottom/100% auto no-repeat,#10261f}
 }
+
+/* The live chat moves into the active event dialog, above its map controls. */
+:is(#bossEvent,#royalConvoy,#duneScreen) > :is(#chatToggle,#globalChat){
+  position:fixed;z-index:80;zoom:1;box-sizing:border-box;text-align:left;
+  left:max(12px,env(safe-area-inset-left))!important;right:auto!important;bottom:auto!important;
+  top:50%!important;transform:translateY(-50%);pointer-events:auto;
+}
+:is(#bossEvent,#royalConvoy,#duneScreen) > #chatToggle{
+  width:46px;height:46px;min-width:0;padding:0;text-align:center;
+}
+#bossEvent > #chatToggle{position:absolute;top:12px!important;transform:none}
+:is(#bossEvent,#royalConvoy,#duneScreen) > #globalChat:not([hidden]){
+  width:min(365px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)))!important;
+  height:min(440px,calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))!important;
+  margin:0;letter-spacing:normal;touch-action:pan-y;
+}
+dialog #globalChat .chatHeading{flex-wrap:wrap}
+dialog #globalChat #chatFeed p{margin:0;font:14px/1.5 Arial,sans-serif;color:#fff3d9}
+dialog #globalChat button{min-height:0}
+dialog #globalChat #chatInput{font-size:16px}

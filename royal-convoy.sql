@@ -42,6 +42,8 @@ alter table public.convoy_world add column if not exists events_started int not 
 alter table public.convoy_guards add column if not exists reinforce_at timestamptz;
 alter table public.convoy_guards add column if not exists completed_day date;
 -- NULL means the player has not joined this journey. Earlier distances are unknown.
+alter table public.convoy_guards add column if not exists distance_xp int not null default 0;
+alter table public.convoy_guards add column if not exists finish_xp int not null default 0;
 alter table public.convoy_guards add column if not exists pushed numeric;
 update public.convoy_guards set pushed=0 where cycle is not null and pushed is null
   and exists(select from public.convoy_world where finished is null);
@@ -259,11 +261,12 @@ begin
    w.reason:=case when w.wave=37 then 'Final boss' else 'Wave '||w.wave||' / 37' end;
  elsif escorts=0 then w.reason:='Waiting for troops';
  else
-   -- Scale the existing escort speed by online players: 190% solo, 200% with help.
-   w.metres:=least(750,w.next_wave,w.metres+.2*least(.65,.18+.035*escorts)*least(2.0,1.9+.3*(n-1)));
+   -- Boost player scaling by 50% before capping at 350%: 285%, 330%, 350%, 350%.
+   w.metres:=least(750,w.next_wave,w.metres+.2*least(.65,.18+.035*escorts)*least(3.5,1.5*(1.9+.3*(n-1))));
    w.reason:='On the move';
    -- Credit each escort once per movement tick, regardless of squad size.
    update convoy_guards set pushed=coalesce(pushed,0)+(w.metres-old_m),
+     distance_xp=distance_xp+50*(floor((coalesce(pushed,0)+(w.metres-old_m))/100)-floor(coalesce(pushed,0)/100))::int,
      score=score+case when w.substep=0 then 1 else 0 end
      where seat in (select owner from convoy_units where owner=any(seats) and (pos-old_m)^2+lane^2<=25);
    get diagnostics k = row_count;
@@ -274,7 +277,7 @@ begin
    w.finished:=t; w.reason:='Dockyard reached';
    update convoy_guards set pushed=null where pushed is not null;
    -- Keep outstanding rewards from earlier days. Score does not affect the prize.
-   update convoy_guards set reward=5000+case when paid is null then coalesce(reward,0) else 0 end,
+   update convoy_guards set finish_xp=250+case when paid is null then finish_xp else 0 end, reward=5000+case when paid is null then coalesce(reward,0) else 0 end,
        paid=null,completed_day=(t at time zone 'Asia/Colombo')::date
      where lease>t and completed_day is distinct from (t at time zone 'Asia/Colombo')::date;
    update convoy_guards set lease=null where lease>t;
@@ -454,11 +457,11 @@ begin
    from convoy_guards where pushed is not null),'[]'::jsonb) end,
  'completed',coalesce(g.completed_day=(t at time zone 'Asia/Colombo')::date,false),
  'restart',ceil(extract(epoch from w.finished+interval '60 seconds'-t)),
- 'reason',w.reason,'rescue',w.rescue,'rockfall',w.rockfall,'total',w.total,'finished',w.finished,'score',coalesce(g.score,0),'reward',coalesce(g.reward,0),
+ 'reason',w.reason,'rescue',w.rescue,'rockfall',w.rockfall,'total',w.total,'finished',w.finished,'score',coalesce(g.score,0),'finishXP',g.finish_xp,'reward',coalesce(g.reward,0),
  'paid',g.paid,'seat',g.seat,'active',active,'online',coalesce(online,'[]'),'away',floor(away),
  'picked',jsonb_build_object('Gold',case when g.reinforce_at is null then coalesce(g.picked_gold,0) else 0 end,
                               'Coal',case when g.reinforce_at is null then coalesce(g.picked_coal,0) else 0 end),
- 'lootReady',exists(select from convoy_loot where owner=g.seat and collected),
+ 'lootReady',coalesce(g.distance_xp,0)>0 or exists(select from convoy_loot where owner=g.seat and collected),
  'drops',coalesce((select jsonb_agg(jsonb_build_object('id',enemy,'x',pos,'lane',lane,'item',resource,'amount',amount))
    from convoy_loot where active and not collected),'[]'::jsonb),
  'cooldown',coalesce(g.reinforce_at>t,false),
@@ -474,19 +477,22 @@ grant execute on function public.royal_convoy(text,uuid,int[],text,bigint,jsonb)
 
 create or replace function public.receive_convoy_reward(expected_time timestamptz)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
-declare uid uuid:=auth.uid(); prize int; village jsonb; stamp timestamptz; gold numeric;
+declare uid uuid:=auth.uid(); prize int; bonus int; village jsonb; stamp timestamptz; gold numeric;
 begin
- update convoy_guards set paid=clock_timestamp() where player=uid and reward>0 and paid is null returning reward into prize;
+ update convoy_guards set paid=clock_timestamp() where player=uid and reward>0 and paid is null returning reward,finish_xp into prize,bonus;
  if not found then return null;end if;
  select save_data,updated_at into strict village,stamp from player_saves where user_id=uid for update;
  if stamp is distinct from expected_time then raise exception 'Reload village before receiving rewards';end if;
  gold:=(village#>>'{resources,Gold}')::numeric;
  if gold is null then raise exception 'Missing balance';end if;
+ if bonus>0 then
+   village:=jsonb_set(village,'{playerXP}',to_jsonb(coalesce((village->>'playerXP')::bigint,jsonb_array_length(village->'completedMissions')*75,0)+bonus));
+ end if;
  village:=jsonb_set(jsonb_set(village,'{resources,Gold}',to_jsonb(gold+prize)),'{writeId}',to_jsonb(gen_random_uuid()));
  update player_saves set save_data=village,updated_at=greatest(clock_timestamp(),stamp+interval '1 millisecond')
    where user_id=uid returning updated_at into stamp;
  return jsonb_build_object('save_data',village,'updated_at',stamp,'totals',
- jsonb_build_object('Gold',prize,'Wood',0,'Stone',0,'Coal',0,'Food',0,'XP',0));
+ jsonb_build_object('Gold',prize,'Wood',0,'Stone',0,'Coal',0,'Food',0,'XP',bonus));
 end;
 $$;
 revoke all on function public.receive_convoy_reward(timestamptz) from public,anon;
@@ -494,25 +500,31 @@ grant execute on function public.receive_convoy_reward(timestamptz) to authentic
 -- Bank only server-confirmed pickups. A stale village write rolls back the deletion too.
 create or replace function public.receive_convoy_loot(expected_time timestamptz)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
-declare uid uuid:=auth.uid(); village jsonb; stamp timestamptz; coins int; coal int;
+declare uid uuid:=auth.uid(); village jsonb; stamp timestamptz; coins int; coal int; bonus int;
 begin
+ select distance_xp into bonus from convoy_guards where player=uid for update;
+ if not found then return null;end if;
+ if bonus>0 then update convoy_guards set distance_xp=0 where player=uid;end if;
  with picked as (
    delete from convoy_loot where owner=(select seat from convoy_guards where player=uid)
      and collected returning resource,amount
  )
  select coalesce(sum(amount) filter(where resource='Gold'),0),coalesce(sum(amount) filter(where resource='Coal'),0)
  into coins,coal from picked;
- if coins+coal=0 then return null; end if;
+ if coins+coal+bonus=0 then return null; end if;
  select save_data,updated_at into strict village,stamp from player_saves where user_id=uid for update;
  if stamp is distinct from expected_time then raise exception 'Reload village before receiving loot'; end if;
  if village#>>'{resources,Gold}' is null then raise exception 'Missing balance'; end if;
+ if bonus>0 then
+   village:=jsonb_set(village,'{playerXP}',to_jsonb(coalesce((village->>'playerXP')::bigint,jsonb_array_length(village->'completedMissions')*75,0)+bonus));
+ end if;
  village:=jsonb_set(village,'{resources,Gold}',to_jsonb((village#>>'{resources,Gold}')::numeric+coins));
  village:=jsonb_set(village,'{resources,Coal}',to_jsonb(coalesce((village#>>'{resources,Coal}')::numeric,0)+coal));
  village:=jsonb_set(village,'{writeId}',to_jsonb(gen_random_uuid()));
  update player_saves set save_data=village,updated_at=greatest(clock_timestamp(),stamp+interval '1 millisecond')
    where user_id=uid returning updated_at into stamp;
  return jsonb_build_object('save_data',village,'updated_at',stamp,'totals',
-   jsonb_build_object('Gold',coins,'Coal',coal,'Wood',0,'Stone',0,'Food',0,'XP',0));
+   jsonb_build_object('Gold',coins,'Coal',coal,'Wood',0,'Stone',0,'Food',0,'XP',bonus));
 end;
 $$;
 revoke all on function public.receive_convoy_loot(timestamptz) from public,anon;
