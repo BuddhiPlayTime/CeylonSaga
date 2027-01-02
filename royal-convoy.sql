@@ -91,6 +91,10 @@ begin
 end;
 $course$;
 
+-- Bring unfinished journeys onto the new final approach without moving the cart back.
+update public.convoy_world set next_wave=greatest(metres,case wave when 35 then 710 else 720 end)
+ where id=1 and finished is null and wave in (35,36);
+
 -- Called only under the shared world lock. Five steps per second, with separate damage and scoring clocks.
 create or replace function public.convoy_step(t timestamptz) returns void
 language plpgsql set search_path=public,pg_temp as $$
@@ -112,7 +116,7 @@ begin
      w.events_started:=w.events_started+1;
    elsif w.wave<37 and w.metres>=w.next_wave then
      w.wave:=w.wave+1;
-     w.next_wave:=(w.wave+1)*20;
+     w.next_wave:=case w.wave when 35 then 710 when 36 then 720 else (w.wave+1)*20 end;
      -- Grow the formation every five waves. The final rank brings the commander.
      if w.wave in (4,10,16,22,28,34) then
        life:=200+40*(n-1);
@@ -124,7 +128,7 @@ begin
        k:=case when w.wave=37 and i=1 then 13 when i%4=0 then 9 else 8 end;
        life:=case k when 13 then 1200+160*(n-1) when 9 then 110 else 120 end;
        insert into convoy_units(kind,hp,max_hp,pos,lane,damage,reach)
-         values(k,life,life,least(749,w.metres+8+2*((i-1)/5)),
+         values(k,life,life,least(749,w.metres+(case when w.wave=37 then 26 else 8 end)+2*((i-1)/5)),
            (mod(i-1,5)-(least(5,wave_size-5*((i-1)/5))-1)*.5)*1.9,
            case k when 13 then 25 when 9 then 14 else 9 end,case when k=9 then 8 else 2 end);
      end loop;
